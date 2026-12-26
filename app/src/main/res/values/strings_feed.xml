@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- ── Your feed: filters for Home and Subscriptions (0.6.0) ─────────────── -->
+
     <string name="feed_title">Your feed</string>
-    <!-- The header's filter button (for screen readers). -->
+
     <string name="feed_filters">Feed filters</string>
     <plurals name="feed_hiding">
         <item quantity="one">Hiding %1$s video right now</item>
@@ -13,26 +13,26 @@
     <string name="feed_hide_watched_line">Watched to the end in YooTube, or nearly</string>
     <string name="feed_shorter_than">Hide videos shorter than</string>
     <string name="feed_off">Off</string>
-    <!-- "3 min" -->
+
     <string name="feed_minutes">%1$s min</string>
     <string name="feed_muted_words">Muted words</string>
     <string name="feed_add">Add</string>
     <string name="feed_word_hint">A word or phrase</string>
     <string name="feed_add_word">Add word</string>
-    <!-- Remove a muted word or channel (for screen readers). -->
+
     <string name="feed_unmute">Unblock %1$s</string>
     <string name="feed_muted_channels">Blocked channels</string>
     <string name="feed_muted_channels_none">Hold any video to block its channel</string>
     <string name="feed_subscription_shorts">Shorts from subscriptions</string>
     <string name="feed_subscription_shorts_line">A row of your subscriptions\' Shorts on Home and Subscriptions, even with the Shorts tab off</string>
-    <!-- Long-press menu row, and its note. -->
+
     <string name="feed_mute_channel">Block this channel</string>
     <string name="feed_muted">%1$s blocked</string>
     <string name="feed_filtered_out_title">Everything here is filtered out</string>
     <string name="feed_filtered_out_body">Your filters hide every video loaded so far.</string>
     <string name="feed_edit_filters">Edit filters</string>
     <string name="feed_load_more">Load more</string>
-    <!-- ── Subscription groups ── -->
+
     <string name="feed_group_all">All</string>
     <string name="feed_group_add">Group</string>
     <string name="feed_group_new">New group</string>
@@ -49,7 +49,7 @@
     <string name="feed_unwatched_only">Unwatched only</string>
     <string name="feed_group_empty_title">Nothing new in %1$s</string>
     <string name="feed_group_empty_body">Nothing from these channels in the uploads loaded so far.</string>
-    <!-- ── Watch later by length ── -->
+
     <string name="feed_wl_any">Any length</string>
     <string name="feed_wl_under10">Under 10 min</string>
     <string name="feed_wl_10to30">10–30 min</string>

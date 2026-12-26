@@ -5,7 +5,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Video Memory (P1): local moment notes, replacement, export links and timestamps. */
 class MemoryTest {
     @Test
     fun jsonCodecRoundTripsSortedMoments() {

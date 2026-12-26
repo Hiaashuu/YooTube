@@ -79,35 +79,28 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.text.Normalizer
 
-/** A channel's id from a card's channel link ("https://www.youtube.com/channel/UC…"), or null. */
 internal fun VideoItem.channelId(): String? = channelUrl?.substringAfter("/channel/", "")?.takeIf { it.startsWith("UC") }?.substringBefore('/')
 
-/** Case and accents don't matter ("Reação" is muted by "reacao"). */
 internal fun foldWords(s: String) = Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase()
 
-/**
- * "Your feed" (0.6.0; the author approved section 2 of docs/design/skipjack-2.html without DeArrow): rules nbtube applies
- * itself to Home and Subscriptions — never to History, playlists, search or channel pages. Kept on the phone
- * (prefs "feed"); the account isn't told.
- */
 object FeedFilters {
     private var prefs: SharedPreferences? = null
     var hideWatched by mutableStateOf(false)
         private set
-    /** Videos shorter than this many seconds are hidden; 0 = off. A video of unknown length always shows. */
+
     var minSeconds by mutableIntStateOf(0)
         private set
-    /** Videos YouTube labels as made with AI are left out (Home and Subscriptions). */
+
     var hideAi by mutableStateOf(false)
         private set
-    /** A channel hidden for a week; the expiry is epoch millis. */
+
     data class Snoozed(val ref: ChannelRef, val until: Long)
     var snoozed by mutableStateOf<List<Snoozed>>(emptyList())
         private set
-    /** Thumbnails stay blurred until played: all channels, or just the picked ones. */
+
     var antiSpoiler by mutableStateOf(false)
         private set
-    /** Empty = every channel. */
+
     var spoilerChannels by mutableStateOf<Set<String>>(emptySet())
         private set
     private var spoilerChannelNames by mutableStateOf<Set<String>>(emptySet())
@@ -115,7 +108,7 @@ object FeedFilters {
         private set
     var mutedChannels by mutableStateOf<List<ChannelRef>>(emptyList())
         private set
-    /** GitHub #96: the subscriptions' Shorts as a row on Subscriptions and Home, even with the Shorts tab off. */
+
     var subscriptionShorts by mutableStateOf(false)
         private set
     val minChoices = listOf(0, 60, 180, 600)
@@ -134,8 +127,7 @@ object FeedFilters {
     )
 
     fun init(context: Context) {
-        // Reading preferences and decoding the JSON rule lists happens off the main thread; the result
-        // is applied on main before the network page usually lands.
+
         StartupIo.loadPrefs("feed filters", context, "feed", { p ->
             val now = System.currentTimeMillis()
             FilterSnapshot(
@@ -179,7 +171,6 @@ object FeedFilters {
         }
     }
 
-    /** Any rule is on (feeds page on past pages that show nothing new, [FeedList] `filtered`). */
     val active get() = hideWatched || hideAi || antiSpoiler || snoozed.isNotEmpty() || minSeconds > 0 || mutedWords.isNotEmpty() || mutedChannels.isNotEmpty()
 
     fun chooseHideWatched(on: Boolean) { hideWatched = on; prefs?.edit()?.putBoolean("hide_watched", on)?.apply() }
@@ -208,13 +199,11 @@ object FeedFilters {
         prefs?.edit()?.putString("muted_words", JSONArray(mutedWords).toString())?.apply()
     }
 
-    /** Blocks [video]'s channel (a card's long-press). Returns it, for the Undo; null if the card has no channel. */
     fun muteChannelOf(video: VideoItem): ChannelRef? {
         val id = video.channelId() ?: return null
         return blockChannel(ChannelRef(id, video.channel, video.avatar))
     }
 
-    /** Blocks [channel] (a channel page). Returns it unless it already was; null then. */
     fun blockChannel(channel: ChannelRef): ChannelRef? {
         if (channel.id.isBlank() || mutedChannels.any { it.id == channel.id }) return null
         mutedChannels = listOf(channel) + mutedChannels
@@ -227,7 +216,6 @@ object FeedFilters {
         writeChannels()
     }
 
-    /** Hides a channel for a week, then lets it back in on its own. */
     fun snoozeChannel(channel: ChannelRef): ChannelRef? {
         if (channel.id.isBlank()) return null
         snoozed = listOf(Snoozed(channel, System.currentTimeMillis() + 7 * 86_400_000L)) + snoozed.filterNot { it.ref.id == channel.id }
@@ -254,7 +242,6 @@ object FeedFilters {
         prefs?.edit()?.putString("muted_channels", a.toString())?.apply()
     }
 
-    /** The channel is blocked: it stays out of every place that recommends (feeds, search, More videos). */
     fun blocksChannel(id: String?, name: String = ""): Boolean =
         (mutedChannels.isNotEmpty() && mutedChannels.any { (id != null && it.id == id) || (id == null && name.isNotBlank() && it.name == name) }) ||
             snoozedChannel(id) != null || (id == null && name.isNotBlank() && snoozed.any { it.ref.name == name && it.until > System.currentTimeMillis() })
@@ -275,7 +262,6 @@ object FeedFilters {
 
     fun apply(videos: List<VideoItem>): List<VideoItem> = if (!active) videos else videos.filterNot(::hides).map(::spoilerize)
 
-    /** The card keeps its title; only its thumbnail is blurred until played. */
     private fun spoilerize(v: VideoItem): VideoItem {
         if (!antiSpoiler) return v
         val picked = spoilerChannels.isEmpty() || v.channelId()?.let { it in spoilerChannels } == true ||
@@ -284,14 +270,9 @@ object FeedFilters {
     }
 }
 
-/** A group of subscribed channels, made on the phone (Subscriptions' chips). */
 @Immutable
 data class SubscriptionGroup(val id: String, val name: String, val channels: Set<String>)
 
-/**
- * Subscription groups and "Unwatched only" (0.6.0; section 7 of docs/design/skipjack-2.html). Local only
- * (prefs "sub_groups"): nothing changes on the account. [selected] is this run's pick.
- */
 object SubscriptionGroups {
     private var prefs: SharedPreferences? = null
     var groups by mutableStateOf<List<SubscriptionGroup>>(emptyList())
@@ -325,7 +306,6 @@ object SubscriptionGroups {
 
     fun chooseUnwatchedOnly(on: Boolean) { unwatchedOnly = on; prefs?.edit()?.putBoolean("unwatched_only", on)?.apply() }
 
-    /** Adds or replaces (same id) a group. */
     fun save(group: SubscriptionGroup) {
         groups = if (groups.any { it.id == group.id }) groups.map { if (it.id == group.id) group else it } else groups + group
         write()
@@ -343,7 +323,6 @@ object SubscriptionGroups {
         prefs?.edit()?.putString("groups", a.toString())?.apply()
     }
 
-    /** What Subscriptions shows under the chosen group and "Unwatched only". */
     fun apply(videos: List<VideoItem>): List<VideoItem> {
         val g = current
         return videos.filter { v ->
@@ -354,9 +333,6 @@ object SubscriptionGroups {
     val narrowing get() = current != null || unwatchedOnly
 }
 
-// ── UI ─────────────────────────────────────────────────────────────────────────
-
-/** Sheet's section label: primary, bold (as the Settings group labels). */
 @Composable
 internal fun SheetLabel(text: String, modifier: Modifier = Modifier) {
     Text(
@@ -365,7 +341,6 @@ internal fun SheetLabel(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** A title and a line with a switch; the whole row toggles. On an RTL-language phone the switch sits left (as Settings). */
 @Composable
 internal fun SheetSwitch(title: String, line: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -391,7 +366,6 @@ internal fun SheetSwitch(title: String, line: String?, checked: Boolean, onChang
     }
 }
 
-/** A removable chip: the word (or a channel with its avatar) and a ✕; primary container. */
 @Composable
 internal fun RemovableChip(label: String, avatar: String? = null, description: String, onRemove: () -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -407,7 +381,6 @@ internal fun RemovableChip(label: String, avatar: String? = null, description: S
     }
 }
 
-/** A tonal "+ label" pill (adds something). */
 @Composable
 internal fun AddPill(label: String, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -421,7 +394,6 @@ internal fun AddPill(label: String, onClick: () -> Unit) {
     }
 }
 
-/** Muted words: "+ Add" first (always in reach), then the words; Add opens a field in its place (Done adds). */
 @Composable
 internal fun MutedWords() {
     val c = MaterialTheme.colorScheme
@@ -437,7 +409,7 @@ internal fun MutedWords() {
         adding = false
         focusManager.clearFocus(force = true)
         keyboard?.hide()
-        // Rule 4: the window-level hide after the IME's own handling.
+
         view.postDelayed({ view.context.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(view.windowToken, 0) }, 120)
     }
     val reduced = rememberReducedMotion()
@@ -477,10 +449,6 @@ internal fun MutedWords() {
     }
 }
 
-/**
- * A subscription group, new ([group] null) or edited: its name and a checklist of the subscribed channels (a search
- * over them once there are many). Save needs a name and a channel; editing also offers Delete.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GroupEditorSheet(group: SubscriptionGroup?, channels: List<ChannelRef>, onDismiss: () -> Unit) {
@@ -494,7 +462,7 @@ fun GroupEditorSheet(group: SubscriptionGroup?, channels: List<ChannelRef>, onDi
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = c.surfaceContainerLow,
     ) {
-        // Read INSIDE the sheet: it's its own window, and the page's keyboard / view can't hide this one's (0.5.127).
+
         val keyboard = LocalSoftwareKeyboardController.current
         val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
         val view = LocalView.current
@@ -560,7 +528,6 @@ fun GroupEditorSheet(group: SubscriptionGroup?, channels: List<ChannelRef>, onDi
     }
 }
 
-/** A round check that fills primary when on (Save to playlist's look). */
 @Composable
 internal fun CheckCircle(on: Boolean) {
     val c = MaterialTheme.colorScheme
@@ -573,7 +540,6 @@ internal fun CheckCircle(on: Boolean) {
     }
 }
 
-/** A sheet's text field: a 52 dp pill; Done hides the keyboard (rule 4). */
 @Composable
 internal fun SheetField(value: String, onValue: (String) -> Unit, hint: String, icon: Boolean = false, onDone: () -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -596,7 +562,6 @@ internal fun SheetField(value: String, onValue: (String) -> Unit, hint: String, 
     }
 }
 
-/** Subscriptions' group chips: All · groups · + Group (a long-press on a group edits it). A row that scrolls (0.5.65). */
 @Composable
 fun SubscriptionGroupChips(onEdit: (SubscriptionGroup?) -> Unit) {
     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 2.dp, bottom = 10.dp)) {
@@ -612,7 +577,6 @@ fun SubscriptionGroupChips(onEdit: (SubscriptionGroup?) -> Unit) {
     }
 }
 
-/** "Unwatched only", under the channel row: primary container with a check while on. */
 @Composable
 fun UnwatchedChip() {
     val c = MaterialTheme.colorScheme
@@ -629,7 +593,6 @@ fun UnwatchedChip() {
     }
 }
 
-/** The Home header's bell: YouTube's notification history. */
 @Composable
 fun NotificationsAction(onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -638,7 +601,6 @@ fun NotificationsAction(onClick: () -> Unit) {
     }
 }
 
-/** Everything loaded is hidden by the phone's rules: say so, with the way to change them and to look further. */
 @Composable
 fun FilteredOut(title: String, body: String, editLabel: String, onEdit: () -> Unit, onMore: (() -> Unit)?) {
     EmptyState(
@@ -648,7 +610,7 @@ fun FilteredOut(title: String, body: String, editLabel: String, onEdit: () -> Un
         action = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 PillButton(editLabel, onEdit)
-                // Only while the feed has more pages to look through.
+
                 if (onMore != null) {
                     Spacer(Modifier.height(10.dp))
                     Text(
@@ -661,7 +623,6 @@ fun FilteredOut(title: String, body: String, editLabel: String, onEdit: () -> Un
     )
 }
 
-/** Subscriptions' Shorts (#96) on Subscriptions and Home, when "Shorts from subscriptions" is on: 9:16 tiles in a row; a tap plays them in the Shorts pager. */
 @Composable
 fun SubscriptionShortsRow(shorts: List<VideoItem>, onOpen: (Int) -> Unit) {
     Column(Modifier.padding(bottom = 8.dp)) {
@@ -679,7 +640,6 @@ fun SubscriptionShortsRow(shorts: List<VideoItem>, onOpen: (Int) -> Unit) {
     }
 }
 
-/** [SubscriptionShortsRow]'s own frame while the subscriptions' Shorts are on their way. */
 @Composable
 fun ShortsShelfSkeleton() {
     val phase = rememberSkeletonPhase()

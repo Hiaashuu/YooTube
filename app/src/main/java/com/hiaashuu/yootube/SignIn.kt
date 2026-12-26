@@ -67,16 +67,10 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.launch
 
-// Google's page in the app's language (nothing on it is parsed); YouTube's landing stays English.
 private fun signInUrl() =
     "https://accounts.google.com/ServiceLogin?service=youtube&uilel=3&passive=true&hl=${AppLanguage.webTag}" +
         "&continue=https%3A%2F%2Fwww.youtube.com%2Fsignin%3Faction_handle_signin%3Dtrue%26app%3Dm%26hl%3Den%26next%3D%252F"
 
-/**
- * Google's own sign-in page. nbtube never sees the password; once the page lands back on
- * YouTube signed in, the youtube.com cookies are taken over (encrypted) and the WebView's
- * copy is wiped.
- */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun SignInScreen(onDone: () -> Unit, onCancel: () -> Unit) {
@@ -116,7 +110,7 @@ fun SignInScreen(onDone: () -> Unit, onCancel: () -> Unit) {
                 modifier = Modifier.fillMaxSize(),
                 factory = { context ->
                     val cookies = CookieManager.getInstance()
-                    // Start clean so a half-finished earlier attempt can't leak in.
+
                     cookies.removeAllCookies(null)
                     cookies.setAcceptCookie(true)
                     WebView(context).apply {
@@ -124,8 +118,7 @@ fun SignInScreen(onDone: () -> Unit, onCancel: () -> Unit) {
                         cookies.setAcceptThirdPartyCookies(this, true)
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
-                        // Google refuses sign-in from user agents that announce an embedded
-                        // WebView ("; wv"); this is the same Chrome engine without the marker.
+
                         settings.userAgentString = WebSettings.getDefaultUserAgent(context).replace("; wv", "")
                         fun checkCookies() {
                             if (finishing) return
@@ -177,12 +170,10 @@ fun SignInScreen(onDone: () -> Unit, onCancel: () -> Unit) {
     }
 }
 
-/** The account switcher's sheet: open flag, set by the avatar's double tap and by Settings › Account. */
 object AccountSwitcher {
     var open by mutableStateOf(false)
 }
 
-/** Every saved account (the active one first, ticked), then "Add account". A tap switches, like Instagram. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AccountSwitcherSheet(onDismiss: () -> Unit, onAdd: () -> Unit) {
@@ -193,7 +184,7 @@ fun AccountSwitcherSheet(onDismiss: () -> Unit, onAdd: () -> Unit) {
     val unlockLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) GuestMode.set(false)
     }
-    // Turning guest mode off asks for the phone's screen lock (PIN, pattern or biometrics) first.
+
     fun turnOffGuest() {
         val activity = context.findActivity()
         val keyguard = activity?.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
@@ -266,7 +257,6 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     else -> null
 }
 
-/** Shows the system biometric/PIN prompt; false when it can't (no biometric/PIN, old phone) so the caller falls back. */
 @RequiresApi(30)
 private fun confirmWithBiometrics(activity: Activity, title: String, line: String, onOk: () -> Unit): Boolean {
     val allowed = BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
@@ -287,7 +277,6 @@ private fun confirmWithBiometrics(activity: Activity, title: String, line: Strin
     return true
 }
 
-/** Account button in the headers: the avatar when signed in, a person icon otherwise. A double tap switches accounts. */
 @Composable
 fun AccountAction(onClick: () -> Unit) {
     val profile = Account.profile
@@ -297,7 +286,7 @@ fun AccountAction(onClick: () -> Unit) {
         Box(
             Modifier
                 .size(40.dp)
-                // One tap opens Settings as before; two, or a long press, the account list.
+
                 .pointerInput(Account.accounts.size) {
                     detectTapGestures(
                         onTap = { onClick() },

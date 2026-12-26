@@ -1,0 +1,50 @@
+# Gradle / build
+.gradle/
+.kotlin/
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Local machine config and secrets
+local.properties
+keystore.properties
+*.jks
+*.keystore
+
+# IDE / OS
+.idea/
+*.iml
+.DS_Store
+
+# Added by CodXFuse — Security
+*.p12
+*.pfx
+*.pem
+*.key
+*.p8
+*.ppk
+*.pk8
+*.der
+*.crt
+*.cer
+*.kdbx
+*.mobileprovision
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+key.properties
+signing.properties
+secrets.properties
+google-services*.json
+firebase-adminsdk*.json
+service-account*.json
+serviceAccountKey.json
+credentials.json
+auth.json
+token.json
+.npmrc
+.pypirc
+.netrc

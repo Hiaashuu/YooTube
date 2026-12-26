@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- NBTUBE home and library hierarchy. -->
+
     <string name="home_search_entry">Search videos, scenes, notes</string>
     <string name="home_continue_watching">Continue watching</string>
     <string name="library_study_title">Study shelf</string>

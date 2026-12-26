@@ -35,7 +35,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Fits as many unseen videos as possible into [minutes], shortest first, without going over. */
 internal fun fitVideos(videos: List<VideoItem>, minutes: Int): List<VideoItem> {
     val budget = minutes * 60L
     if (budget <= 0) return emptyList()

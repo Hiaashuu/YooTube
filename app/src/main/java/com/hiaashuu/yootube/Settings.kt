@@ -207,15 +207,6 @@ import androidx.compose.material.icons.rounded.BugReport
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 
-/**
- * Settings (the author, 2026-11-02: example 4 "Big title that folds" in docs/design/settings-merged.html, Ledgii's
- * settings page merged with Android's own). A page of its own over the app, opened from the header avatar.
- * The large title and the search field fold into a small bar as the page scrolls (search becomes an icon
- * there). Up front: the account card and four quick toggles; then every category as a tile with a summary
- * of what's set, tiles in a group joined into one block. Search finds any setting in any category; a
- * result opens its category scrolled to that setting, which lights up. A category is one level deep and
- * slides in Ledgii's way (shared axis X).
- */
 enum class SettingsPage(@StringRes val titleRes: Int, val icon: ImageVector) {
     Playback(R.string.settings_playback, Icons.Rounded.PlayCircle),
     Downloads(R.string.settings_downloads, Icons.Rounded.Download),
@@ -231,7 +222,6 @@ enum class SettingsPage(@StringRes val titleRes: Int, val icon: ImageVector) {
     Account(R.string.settings_account, Icons.Rounded.Person),
 }
 
-/** The nine NBTUBE Settings groups, in the landing page's order. */
 enum class SettingsGroup(@StringRes val titleRes: Int, val icon: ImageVector) {
     AccountPrivacy(R.string.settings_group_account_privacy, Icons.Rounded.Person),
     Playback(R.string.settings_group_playback, Icons.Rounded.PlayCircle),
@@ -259,25 +249,15 @@ enum class SettingsGroup(@StringRes val titleRes: Int, val icon: ImageVector) {
 internal fun settingsGroupOf(page: SettingsPage): SettingsGroup =
     SettingsGroup.entries.first { page in it.pages }
 
-/** A calm NBTUBE-native Settings frame: fixed top bar, one readable scroll column, no folded hero. */
 private val SettingsCardCorner = 16.dp
 private val BarHeight = 64.dp
 private val OuterCorner = 21.dp
 private val InnerCorner = 7.dp
 private val JoinGap = 3.dp
-// Update YOUR_USERNAME to your GitHub username when you publish YooTube.
+
 private const val SourceUrl = "https://github.com/Hiaashuu/YooTube"
 private const val DonateUrl = ""
 
-/**
- * The NBTUBE Settings experience: a searchable landing page with a compact account summary,
- * quick controls and nine clearly named groups. Each group opens a focused hub (or its single
- * page), with country discovery under Discovery & country. Back goes one level up; every
- * existing setting and action stays one search away.
- *
- * [wide] keeps the group list on the left and the selected group/page on the right. All state
- * lives above the switch, so resizing carries on where the person was.
- */
 @Composable
 fun SettingsScreen(
     player: PlayerState,
@@ -286,11 +266,11 @@ fun SettingsScreen(
     onSignIn: () -> Unit,
     onSignedOut: () -> Unit,
     wide: Boolean = false,
-    /** Open on this category (Downloads' gear, Home's feed filters); null = the landing page. */
+
     startPage: SettingsPage? = null,
-    /** Settings › Downloads › Manage downloads. */
+
     onOpenDownloads: () -> Unit = {},
-    /** Subscribed channels, for the anti-spoiler's per-channel pick. */
+
     channels: List<ChannelRef> = emptyList(),
 ) {
     val c = MaterialTheme.colorScheme
@@ -298,18 +278,15 @@ fun SettingsScreen(
     var page by rememberSaveable { mutableStateOf(startPage) }
     var group by rememberSaveable { mutableStateOf<SettingsGroup?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
-    /** The setting a search result points at, lit once its group/page opens. */
+
     var target by remember { mutableStateOf<String?>(null) }
-    /** Counts search picks, so a result in the open screen still scrolls to its row. */
+
     var findSeq by remember { mutableIntStateOf(0) }
     val indexScroll = rememberScrollState()
     val searchFocus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val panelShift = with(LocalDensity.current) { 24.dp.roundToPx() }
 
-    // Every opening starts at the requested destination, even when the exit animation kept this
-    // composition alive across a quick close and reopen: avatar -> Account, gear -> landing.
-    // Rotation while open keeps the page the user navigated to.
     var wasActive by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(active, startPage) {
         if (active && (!wasActive || startPage != null)) {
@@ -511,7 +488,6 @@ fun SettingsScreen(
     }
 }
 
-/** The front page: search, compact account summary, quick controls and the nine groups (or search results). */
 @Composable
 private fun FrontPane(
     player: PlayerState,
@@ -537,10 +513,7 @@ private fun FrontPane(
     }
 }
 
-/** The light NBTUBE transition curve for search-result scrolling. */
 private val SettingsEase = CubicBezierEasing(0.2f, 0.85f, 0.22f, 1f)
-
-// ── The page frame: fixed top bar, one readable column ───────────────────────
 
 @Composable
 private fun SettingsPageFrame(
@@ -550,7 +523,7 @@ private fun SettingsPageFrame(
     find: Find?,
     onBack: () -> Unit,
     findSeq: Int = 0,
-    /** The wide page's panel: already clear of the status bar and on the panel's surface. */
+
     inPanel: Boolean = false,
     onSearch: (suspend () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
@@ -589,7 +562,7 @@ private fun SettingsPageFrame(
             content()
             Spacer(Modifier.height(36.dp))
         }
-        // Fixed top bar: stays clear of the status bar and shows a subtle hairline once scrolled.
+
         val scrolled = scroll.value > 0
         Column(
             Modifier
@@ -633,15 +606,13 @@ private fun SettingsPageFrame(
     }
 }
 
-// ── Front page ────────────────────────────────────────────────────────────────
-
 @Composable
 private fun SearchField(query: String, onQuery: (String) -> Unit, focus: FocusRequester) {
     val c = MaterialTheme.colorScheme
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     val view = LocalView.current
-    // Search dismisses the keyboard (rule 4; the window-level hide comes ~120 ms later or the IME undoes it).
+
     fun done() {
         focusManager.clearFocus(force = true)
         keyboard?.hide()
@@ -723,11 +694,6 @@ private fun CountrySettingCard() {
     )
 }
 
-/**
- * Separate creator-facing informational guide for planning titles, descriptions, captions, and
- * posting windows for a chosen target country & language. Never modifies CountryPreference or
- * claims to steer YouTube's recommendation engine.
- */
 @Composable
 private fun AudienceTargetingGuideCard() {
     val c = MaterialTheme.colorScheme
@@ -825,7 +791,6 @@ private fun AudienceTargetingGuideCard() {
     )
 }
 
-/** A group on the NBTUBE landing page: icon tile, name, live summary, chevron. */
 @Composable
 private fun GroupRow(
     icon: ImageVector,
@@ -879,7 +844,6 @@ private fun GroupRow(
     }
 }
 
-/** Ko-fi donations, right under the contact card. */
 @Composable
 private fun DonateCard(player: PlayerState) {
     val c = MaterialTheme.colorScheme
@@ -916,7 +880,6 @@ private fun DonateCard(player: PlayerState) {
     }
 }
 
-/** The way to reach the person behind the app, at the bottom of Settings; no address on screen. */
 @Composable
 private fun ContactCard(player: PlayerState) {
     val c = MaterialTheme.colorScheme
@@ -955,7 +918,6 @@ private fun ContactCard(player: PlayerState) {
     }
 }
 
-/** Ledgii's account card: primary container, the avatar, who's signed in, a chevron into Account. */
 @Composable
 private fun AccountCard(onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -995,7 +957,6 @@ private fun AccountCard(onClick: () -> Unit) {
     }
 }
 
-/** The most used switches, one tap from the front page (like Quick Settings). */
 @Composable
 private fun QuickToggles(player: PlayerState) {
     val context = LocalContext.current
@@ -1057,7 +1018,6 @@ private fun GroupLabel(text: String) {
     )
 }
 
-/** Rows that touch: 3 dp apart, small inner corners, the block's outer corners round. */
 @Composable
 private fun Joined(count: Int, item: @Composable (index: Int, shape: Shape) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(JoinGap)) {
@@ -1079,10 +1039,6 @@ private fun CategoryTiles(pages: List<SettingsPage>, selected: SettingsPage?, on
     }
 }
 
-/**
- * Ledgii's tile: an icon square, the title and a one-line summary, a chevron. [selected] (the wide page's open
- * category) turns it primary container, both tones opaque.
- */
 @Composable
 private fun Tile(
     icon: ImageVector,
@@ -1094,7 +1050,7 @@ private fun Tile(
     onClick: () -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
-    // A 0…1 blend rather than animated colours, so a theme change still lands at once.
+
     val lit by animateFloatAsState(if (selected) 1f else 0f, tween(260), label = "tileLit")
     val background = lerp(c.surfaceContainer, c.primaryContainer, lit)
     val content = lerp(LocalContentColor.current, c.onPrimaryContainer, lit)
@@ -1139,7 +1095,6 @@ private fun IconSquare(icon: ImageVector) {
     }
 }
 
-/** Opens [intent]; with no app on the phone to take it, says so instead. */
 internal fun android.content.Context.openOrSay(intent: Intent, onMessage: (String) -> Unit) {
     try {
         startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -1148,13 +1103,10 @@ internal fun android.content.Context.openOrSay(intent: Intent, onMessage: (Strin
     }
 }
 
-
-// ── Summaries (each tile's line, and under a category's title) ────────────────
-
 @Composable
 private fun summaryOf(page: SettingsPage): String = when (page) {
     SettingsPage.Playback -> listOfNotNull(
-        // A TV has neither (TvPlayer): its controls are the remote's.
+
         if (LocalWindowLayout.current.tv) null
         else stringResource(if (PlayerControls.inBar) R.string.ui_player_controls_pill else R.string.ui_player_controls_on_video),
         if (PlaybackSpeed.remember) stringResource(R.string.settings_speed_kept_summary, PlaybackSpeed.label(PlaybackSpeed.saved))
@@ -1216,7 +1168,6 @@ private fun summaryOf(page: SettingsPage): String = when (page) {
     SettingsPage.Account -> Account.profile?.let { p -> listOfNotNull(p.name, p.handle).joinDots() } ?: stringResource(R.string.ui_account_pitch_title)
 }
 
-/** The live one-line summary of a Settings group on the landing page. */
 @Composable
 private fun groupSummary(group: SettingsGroup): String {
     if (group == SettingsGroup.DiscoveryCountry) return countrySummary()
@@ -1255,13 +1206,6 @@ private fun phoneLanguageLabel(): String {
 private fun updateStatus(): String = AppUpdate.available?.let { stringResource(R.string.settings_update_available, it.version) }
     ?: stringResource(if (AppUpdate.checking) R.string.settings_checking else R.string.settings_up_to_date)
 
-// ── Search ────────────────────────────────────────────────────────────────────
-
-/**
- * One searchable setting: where it lives ([key] = its row there; null = the category itself) and
- * its words. Group-level entries (a group name, or the country picker under Discovery & country)
- * carry [group] instead of [page].
- */
 private class Entry(
     val page: SettingsPage?,
     val key: String?,
@@ -1278,7 +1222,6 @@ private class Hit(
     val group: SettingsGroup? = null,
 )
 
-/** Every setting, in the app's language. Built per search; cheap. */
 private fun entries(): List<Entry> = buildList {
     SettingsPage.entries.forEach { add(Entry(it, null, str(it.titleRes), emptyList())) }
     SettingsGroup.entries.forEach { add(Entry(null, null, str(it.titleRes), emptyList(), it)) }
@@ -1324,7 +1267,7 @@ private fun entries(): List<Entry> = buildList {
     add(Entry(fc, "focus_from", str(R.string.settings_focus_from), listOf(FocusMode.label(FocusMode.startMinute))))
     add(Entry(fc, "focus_to", str(R.string.settings_focus_to), listOf(FocusMode.label(FocusMode.endMinute))))
     val yf = SettingsPage.YourFeed
-    // The country picker lives under Discovery & country; search opens that group and lights it.
+
     add(Entry(null, "feed_country", str(R.string.country_setting_title), listOf(
         str(R.string.country_automatic), str(R.string.country_automatic_line), str(R.string.country_setting_note),
         str(R.string.country_words), CountryPreference.code?.let { it + " " + CountryPreference.displayName(it, AppLanguage.locale) }.orEmpty(),
@@ -1356,10 +1299,8 @@ private fun entries(): List<Entry> = buildList {
     add(Entry(ab, "source", str(R.string.settings_source), listOf(str(R.string.settings_source_line), "GitHub")))
 }
 
-/** Case and accents don't matter ("espanol" finds Español). */
 private fun fold(s: String) = Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase()
 
-/** Rows a TV doesn't show (PlaybackPage): never found by a search there. */
 private val PhoneOnlyRows = setOf("controls", "chapters", "pip", "zoom", "swipe_brightness", "swipe_volume", "live", "links")
 
 private fun hits(query: String, tv: Boolean = false): List<Hit> {
@@ -1371,7 +1312,7 @@ private fun hits(query: String, tv: Boolean = false): List<Hit> {
             else -> e.words.firstOrNull { fold(it).contains(q) }?.let { Hit(e.page, e.key, e.title, it, e.group) }
         }
     }.let { found ->
-        // A category and its own switch share a name (SponsorBlock, Shorts): keep the switch, it's the more exact spot.
+
         found.filterNot { hit -> hit.key == null && hit.group == null && found.any { it.key != null && it.page == hit.page && it.group == hit.group && it.title == hit.title } }
     }.take(24)
 }
@@ -1412,7 +1353,6 @@ private fun Results(query: String, onPick: (Hit) -> Unit) {
     }
 }
 
-/** [text] with every match of [query] marked (only when folding kept its length, so the spots line up). */
 private fun marked(text: String, query: String, style: SpanStyle): AnnotatedString = buildAnnotatedString {
     append(text)
     val folded = fold(text)
@@ -1427,9 +1367,6 @@ private fun marked(text: String, query: String, style: SpanStyle): AnnotatedStri
     }
 }
 
-// ── Finding a setting: scroll to it and light it up ───────────────────────────
-
-/** The setting a search result opened, found once the category has laid out. */
 private class Find(var key: String?, private val reduced: Boolean = false) {
     val rows = HashMap<String, LayoutCoordinates>()
     var content: LayoutCoordinates? = null
@@ -1439,9 +1376,9 @@ private class Find(var key: String?, private val reduced: Boolean = false) {
 
     suspend fun reach() {
         val key = key ?: return
-        // The same row picked again (wide: its category stays open) lights up again.
+
         lit = null
-        // Once the category has slid in.
+
         if (!reduced) delay(380)
         val row = rows[key]?.takeIf { it.isAttached } ?: return
         val page = content?.takeIf { it.isAttached } ?: return
@@ -1454,10 +1391,6 @@ private class Find(var key: String?, private val reduced: Boolean = false) {
 
 private val LocalFind = staticCompositionLocalOf<Find?> { null }
 
-/**
- * One setting's surface. [key] lets search find it: it then lights up (container → primary container and
- * back, both opaque) after the page scrolls to it.
- */
 @Composable
 private fun SettingBox(key: String?, shape: Shape, modifier: Modifier = Modifier, padding: Dp = 18.dp, content: @Composable ColumnScope.() -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -1482,7 +1415,6 @@ private fun SettingBox(key: String?, shape: Shape, modifier: Modifier = Modifier
     )
 }
 
-/** Title and line, with a switch; the whole row toggles. On an RTL-language phone the switch sits left, mirrored (0.5.64). */
 @Composable
 private fun SwitchSetting(
     key: String,
@@ -1502,7 +1434,7 @@ private fun SwitchSetting(
         }
     }
     SettingBox(key, shape, Modifier.pressable(enabled = enabled, pressedScale = 0.98f) { onChange(!checked) }) {
-        // Not available here (the line says why): dimmed, as SponsorBlock's segments are while it's off.
+
         Row(Modifier.graphicsLayer { alpha = if (enabled) 1f else 0.4f }, verticalAlignment = Alignment.CenterVertically) {
             if (rtl) {
                 toggle()
@@ -1525,7 +1457,6 @@ private fun SwitchSetting(
     }
 }
 
-/** A title (and line) over a row of choice chips. */
 @Composable
 private fun <T> ChipsSetting(
     key: String,
@@ -1557,7 +1488,6 @@ private fun <T> ChipsSetting(
     }
 }
 
-/** A row of choice chips; it scrolls, as every row of chips does (#24). */
 @Composable
 private fun <T> Chips(options: List<Pair<T, String>>, selected: T, enabled: Boolean = true, onPick: (T) -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -1568,8 +1498,7 @@ private fun <T> Chips(options: List<Pair<T, String>>, selected: T, enabled: Bool
                 Modifier
                     .pressable(enabled = enabled) { onPick(value) }
                     .clip(RoundedCornerShape(if (on) 18.dp else 10.dp))
-                    // Full primary when picked, as the quick toggles: secondaryContainer was too close to the
-                    // others' tone in some themes to tell which was on (the author).
+
                     .background(if (on) c.primary else c.surfaceContainerHighest)
                     .padding(horizontal = 16.dp, vertical = 9.dp),
             ) {
@@ -1579,7 +1508,6 @@ private fun <T> Chips(options: List<Pair<T, String>>, selected: T, enabled: Bool
     }
 }
 
-/** A row that goes somewhere (a link, a check). */
 @Composable
 private fun LinkSetting(key: String, shape: Shape, icon: ImageVector, title: String, line: String, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -1608,13 +1536,10 @@ private fun Note(text: String) {
     )
 }
 
-// ── Categories ────────────────────────────────────────────────────────────────
-
 @Composable
 private fun PlaybackPage(player: PlayerState) {
     val pipSupported = LocalPictureInPicture.current?.supported != false
-    // A TV (TvPlayer) has no playback pill, chapter list, picture-in-picture, pinch or live activity: only what still
-    // applies there is shown.
+
     val tv = LocalWindowLayout.current.tv
     val controls = when {
         tv -> listOf(1)
@@ -1623,7 +1548,7 @@ private fun PlaybackPage(player: PlayerState) {
     }
     val picture = if (tv) listOf(0, 1, 3, 4, 5) else listOf(0, 1, 2, 3, 4, 5)
     Spacer(Modifier.height(14.dp))
-    // The controls and how they behave.
+
     Joined(controls.size) { i, shape ->
         when (controls[i]) {
             0 -> ChipsSetting(
@@ -1634,7 +1559,7 @@ private fun PlaybackPage(player: PlayerState) {
                 PlayerControls.inBar,
                 icon = Icons.Rounded.Tune,
             ) { PlayerControls.set(it) }
-            // Its icon is the −/+ buttons' own glyph, so it changes with the pick (#36).
+
             1 -> ChipsSetting(
                 "seek", shape,
                 stringResource(R.string.settings_seek_step_title),
@@ -1660,7 +1585,7 @@ private fun PlaybackPage(player: PlayerState) {
         }
     }
     Spacer(Modifier.height(14.dp))
-    // Speed, picture and sound.
+
     Joined(picture.size) { i, shape ->
         when (picture[i]) {
             0 -> SwitchSetting(
@@ -1701,7 +1626,7 @@ private fun PlaybackPage(player: PlayerState) {
                 AudioOnly.enabled,
                 icon = Icons.Rounded.Headphones,
             ) { player.setAudioOnly(it) }
-            // GitHub #68: off = leaving the app or turning the screen off pauses (PiP and audio only excepted).
+
             else -> SwitchSetting(
                 "background", shape,
                 stringResource(R.string.settings_background_play_title),
@@ -1711,7 +1636,7 @@ private fun PlaybackPage(player: PlayerState) {
             ) { BackgroundPlay.set(it) }
         }
     }
-    // The quality every video starts at (Auto lets it climb with the connection); a video open now switches too.
+
     Spacer(Modifier.height(14.dp))
     var quality by remember { mutableStateOf(QualityPreference.height) }
     Joined(1) { _, shape ->
@@ -1736,7 +1661,7 @@ private fun PlaybackPage(player: PlayerState) {
         fontWeight = FontWeight.SemiBold,
         modifier = Modifier.padding(horizontal = 20.dp),
     )
-    // Fullscreen's side swipes (#62). A TV's player has no touch gestures.
+
     if (!tv) {
         Spacer(Modifier.height(14.dp))
         Joined(3) { i, shape ->
@@ -1765,7 +1690,7 @@ private fun PlaybackPage(player: PlayerState) {
             }
         }
     }
-    // Live streams (Live.kt): shown with scheduled ones, or left out everywhere as before 0.6.8.
+
     Spacer(Modifier.height(14.dp))
     Joined(1) { _, shape ->
         SwitchSetting(
@@ -1777,14 +1702,10 @@ private fun PlaybackPage(player: PlayerState) {
         ) { LiveSetting.set(it) }
     }
     Spacer(Modifier.height(14.dp))
-    // Off screen.
+
     if (!tv) LiveActivitySetting(player)
 }
 
-/**
- * Settings › Downloads (0.6.0; the author: built like the rest of Settings). The space used and Manage downloads; what
- * downloads by itself; the limits automatic downloads keep to.
- */
 @Composable
 private fun DownloadsPage(onManage: () -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -1858,7 +1779,6 @@ private fun DownloadsPage(onManage: () -> Unit) {
     Note(stringResource(R.string.dl_note))
 }
 
-/** Searchable picker for choosing a specific automatic dubbing language (Settings › Playback › Dub language). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DubLanguageSheet(selectedTag: String?, onPick: (String) -> Unit, onDismiss: () -> Unit) {
@@ -1886,18 +1806,17 @@ private fun DubLanguageSheet(selectedTag: String?, onPick: (String) -> Unit, onD
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = c.surfaceContainerLow,
     ) {
-        // Read inside the sheet: it's its own window, and the page's view / focus can't hide this keyboard.
+
         val keyboard = LocalSoftwareKeyboardController.current
         val focusManager = LocalFocusManager.current
         val view = LocalView.current
-        // Search dismisses the keyboard (rule 4; the window-level hide comes ~120 ms later or the IME undoes it).
+
         fun done() {
             focusManager.clearFocus(force = true)
             keyboard?.hide()
             view.postDelayed({ view.context.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(view.windowToken, 0) }, 120)
         }
-        // The sheet rises with the keyboard; capped so its top (the drag handle) always stays clear of the
-        // status bar. maxHeight here is what's left of the window under the handle and above the keyboard.
+
         val statusTop = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
         val cap = if (maxHeight == androidx.compose.ui.unit.Dp.Infinity) 560.dp
@@ -1908,7 +1827,7 @@ private fun DubLanguageSheet(selectedTag: String?, onPick: (String) -> Unit, onD
                 fontFamily = RoundedHeavy, fontWeight = FontWeight.ExtraBold, fontSize = 21.sp,
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 10.dp),
             )
-            // Compact pill search field matching Settings' search look.
+
             Row(
                 Modifier
                     .padding(horizontal = 16.dp)
@@ -2000,14 +1919,10 @@ private fun DubLanguageSheet(selectedTag: String?, onPick: (String) -> Unit, onD
     }
 }
 
-/**
- * Playback controls in a live activity once the app is off screen (LiveActivity.kt). Turning it on asks for
- * notifications (Android 13+); with Live Updates off for nbtube in Android's settings, a row under it opens that page.
- */
 @Composable
 private fun LiveActivitySetting(player: PlayerState) {
     val context = LocalContext.current
-    // Read again whenever the page comes back (from Android's settings, say).
+
     val supported = remember { LiveControls.supported(context) }
     var allowed by remember { mutableStateOf(LiveControls.canPromote(context)) }
     LifecycleResumeEffect(Unit) {
@@ -2084,7 +1999,7 @@ private fun CaptionsPage(player: PlayerState) {
                 CaptionSettings.sizes.map { it.first to stringResource(it.second) },
                 CaptionSettings.size,
             ) { CaptionSettings.chooseSize(it) }
-            // GitHub #87 / #7: auto-generated captions as each word is said (YouTube's app), instead of two whole lines.
+
             4 -> SwitchSetting(
                 "word_by_word", shape,
                 stringResource(R.string.captions_word_by_word_title),
@@ -2112,7 +2027,7 @@ private fun CaptionsPage(player: PlayerState) {
         }
     }
     Spacer(Modifier.height(14.dp))
-    // Dubbed audio tracks: defaults to Original so normal videos are never altered unless asked.
+
     var pickingDubLanguage by remember { mutableStateOf(false) }
     val audioMode = AudioTrackPreference.mode
     val chosenDubTag = AudioTrackPreference.preferredLanguage
@@ -2201,7 +2116,7 @@ private fun SponsorBlockPage() {
     }
     Spacer(Modifier.height(12.dp))
     val categories = SponsorBlock.Category.entries
-    // Off: the segments stay in place, dimmed, so a search can still point at one.
+
     Box(Modifier.graphicsLayer { alpha = if (SponsorBlock.enabled) 1f else 0.4f }) {
         Joined(categories.size) { i, shape ->
             val category = categories[i]
@@ -2236,7 +2151,6 @@ private fun ShortsPage() {
     }
 }
 
-/** This phone's feed rules and the channels it blocks, with one-tap unblocking. */
 @Composable
 private fun YourFeedPage(channels: List<ChannelRef> = emptyList()) {
     val c = MaterialTheme.colorScheme
@@ -2416,7 +2330,6 @@ private fun countrySummary(): String {
     return stringResource(R.string.country_active, CountryPreference.displayName(code, AppLanguage.locale), code)
 }
 
-/** Searchable country picker (Settings › Discovery & country): Automatic, then every ISO 3166-1 alpha-2 region. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CountrySheet(selectedCode: String?, onPick: (String?) -> Unit, onDismiss: () -> Unit) {
@@ -2636,7 +2549,6 @@ private fun ChannelRowSection(
     }
 }
 
-/** Focus mode (FocusMode.kt): on now, or between two hours every day. */
 @Composable
 private fun FocusPage() {
     val context = LocalContext.current
@@ -2684,7 +2596,7 @@ private fun AppearancePage() {
                 icon = Icons.Rounded.DarkMode,
             ) { ThemeSettings.chooseMode(it) }
         } else if (i == 1) {
-            // Applies whenever the app is dark (Dark, or System at night); Light never is, so it's dimmed there.
+
             val light = ThemeSettings.mode == "light"
             SwitchSetting(
                 "amoled", shape, stringResource(R.string.settings_amoled_title),
@@ -2692,7 +2604,7 @@ private fun AppearancePage() {
                 ThemeSettings.amoled, icon = Icons.Rounded.Contrast, enabled = !light,
             ) { ThemeSettings.chooseAmoled(it) }
         } else if (i == 3) {
-            // Ambient light (Ambient.kt): the player's background takes the video's colours.
+
             SwitchSetting(
                 "ambient", shape, stringResource(R.string.settings_ambient_title),
                 stringResource(R.string.settings_ambient_line),
@@ -2807,7 +2719,7 @@ private fun LanguagePage() {
         val on = tag == chosen
         SettingBox(if (i == 0) "lang" else null, shape, Modifier.pressable(pressedScale = 0.98f) { context.findActivity()?.let { AppLanguage.pick(it, tag) } }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                // Each language named in itself, so one picked by mistake is easy to undo.
+
                 Text(label, fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold, fontSize = 15.sp, modifier = Modifier.weight(1f))
                 Icon(
                     if (on) Icons.Rounded.RadioButtonChecked else Icons.Rounded.RadioButtonUnchecked,
@@ -2825,7 +2737,7 @@ private fun NotificationsPage(player: PlayerState) {
     val c = MaterialTheme.colorScheme
     val context = LocalContext.current
     val toggle = rememberBellToggle { player.actionMessage = it }
-    // The channels as the page opened: one turned off stays listed (bell off) so it can go back on.
+
     val channels = remember { Bells.on.values.sortedBy { it.name?.lowercase() ?: it.id } }
     Spacer(Modifier.height(14.dp))
     if (channels.isEmpty()) {
@@ -3063,8 +2975,7 @@ private fun AboutPage(player: PlayerState) {
                 if (AppUpdate.available != null) whatsNew = true else AppUpdate.checkNow()
             }
         } else if (i == 1) {
-            // GitHub #55 / #102: what nbtube noted lately, what crashed and how Android closed it (Diagnostics.kt),
-            // to paste into an issue or an e-mail.
+
             val line = stringResource(if (CrashLog.unshared) R.string.settings_crash_saved else R.string.settings_crash_none)
             LinkSetting("crash", shape, Icons.Rounded.BugReport, stringResource(R.string.settings_crash_title), line, onClick = sendReport)
         } else {
@@ -3084,16 +2995,14 @@ private fun AboutPage(player: PlayerState) {
             "install_permission", shape, Icons.Rounded.InstallMobile,
             stringResource(R.string.settings_install_title), stringResource(R.string.settings_install_line),
         ) {
-            // Android's own page for this app: allowed once, the in-app installer updates silently after.
+
             context.openOrSay(
                 Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")),
             ) { player.actionMessage = it }
         }
     }
     Note(stringResource(R.string.settings_update_note))
-    // GitHub #59: nbtube takes youtube.com / youtu.be links, but Android 12+ only hands them over once allowed
-    // under the app's "Open by default" (an app can't verify a domain that isn't its own), and never while the
-    // YouTube app still has its own links on (YouTubeLinks). Not on a TV (no links there).
+
     if (!LocalWindowLayout.current.tv) {
         Spacer(Modifier.height(14.dp))
         OpenLinksSetting(player)
@@ -3107,11 +3016,6 @@ private fun AboutPage(player: PlayerState) {
     if (whatsNew) AppUpdate.available?.let { WhatsNewSheet(it, onDismiss = { whatsNew = false }) }
 }
 
-/**
- * Who opens YouTube links now, read again whenever the page comes back from Android's settings. While another
- * app (the YouTube app) has them, two step rows: turn its links off, then add nbtube's — in that order, since
- * Android keeps the YouTube app's verified links over nbtube's.
- */
 @Composable
 private fun OpenLinksSetting(player: PlayerState) {
     val context = LocalContext.current

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Live streams (Live.kt, LiveChat.kt). -->
+
 <resources>
     <plurals name="live_watching">
         <item quantity="one">%1$s spettatore</item>

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- ── Home-screen widgets (0.6.0) ───────────────────────────────────── -->
+
     <string name="widget_player_name">Lecteur YooTube</string>
     <string name="widget_player_desc">Lecture en cours avec ses commandes, et quoi reprendre</string>
     <string name="widget_upnext_name">À suivre</string>

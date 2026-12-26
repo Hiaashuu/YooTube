@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- ── Search (0.6.0) ─────────────────────────────────────────────────── -->
+
     <string name="search_type_all">Tümü</string>
     <string name="search_type_videos">Videolar</string>
     <string name="search_type_channels">Kanallar</string>
@@ -25,7 +25,7 @@
     <string name="search_videos_only_note">Yükleme tarihi, uzunluk ve sıralama videolar için geçerlidir.</string>
     <string name="search_channel">Kanal</string>
     <string name="search_playlist">Oynatma listesi</string>
-    <!-- The arrow on a suggestion that copies it into the field (for screen readers). -->
+
     <string name="search_fill">“%1$s” yazısını doldur</string>
     <string name="search_more_failed">Daha fazla sonuç yüklenemedi</string>
     <string name="search_clear_filters">Filtreleri temizle</string>

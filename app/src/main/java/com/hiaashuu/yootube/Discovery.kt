@@ -14,28 +14,14 @@ import org.json.JSONObject
 import java.util.Base64
 import java.util.Locale
 
-/** One search query's next page inside a multi-topic public Explore fallback token. */
 internal data class ExploreMixCursor(val query: String, val token: String)
 
-/** Local continuation state for the multi-topic public Explore fallback, bound to a request context. */
 internal data class ExploreMixToken(val context: String, val cursors: List<ExploreMixCursor>)
 
-/**
- * Public Explore fallback used only when YouTube's anonymous FEwhat_to_watch returns no videos.
- *
- * It is deliberately not a claim of a verified country-trending feed: YouTube's supported search
- * endpoint is asked for a rotating mix of broad general topics ("news", "documentary", "science"...)
- * with the picked country as `gl` and English as `hl`. Each page mixes the topic answers
- * round-robin, drops dismissed/blocked videos and down-ranks likely music and short clips without
- * banning a category. Continuation tokens are local, opaque wrappers around the search answers'
- * real continuation tokens and carry their country/language context so they can never be reused
- * under another country.
- */
 internal object ExploreMix {
     const val QUERIES_PER_PAGE = 3
     const val TOKEN_PREFIX = "nbtube-mix-v1."
 
-    /** General-interest topics; no single category (e.g. music) owns the fallback. */
     val TOPICS = listOf(
         "news",
         "documentary",
@@ -54,7 +40,6 @@ internal object ExploreMix {
         "fitness",
     )
 
-    /** Rotates topics deterministically per country and refresh round so a refresh can bring fresh videos. */
     fun queriesFor(gl: String, round: Int): List<String> {
         val start = Math.floorMod(gl.hashCode() + round * QUERIES_PER_PAGE, TOPICS.size)
         return List(QUERIES_PER_PAGE) { i -> TOPICS[(start + i) % TOPICS.size] }
@@ -92,7 +77,6 @@ internal object ExploreMix {
         }.getOrNull()
     }
 
-    /** Mixes each search answer's videos round-robin, deduplicating by video id in first-seen topic order. */
     fun mixPages(pages: List<SearchPage>, skip: Set<String> = emptySet()): List<VideoItem> {
         val lists = pages.map { page ->
             page.hits.mapNotNull { (it as? SearchHit.Video)?.video }.filter { it.id !in skip }
@@ -114,7 +98,6 @@ internal object ExploreMix {
         return out.values.toList()
     }
 
-    /** Drops dismissed/blocked/filtered videos, deduplicates and applies the soft diversity ordering. */
     fun candidates(
         videos: List<VideoItem>,
         hidden: (VideoItem) -> Boolean = ::defaultHidden,
@@ -128,20 +111,13 @@ internal object ExploreMix {
         SafeFeedFilter.isBlocked(v) || Dismissed.hides(v) || FeedFilters.blocksChannel(v) || FeedFilters.hides(v)
 }
 
-/** Likely music from YouTube's own channel conventions ("Artist - Topic", VEVO channels). */
 internal fun likelyMusic(v: VideoItem): Boolean {
     val channel = v.channel.trim()
     return channel.endsWith(" - Topic", ignoreCase = true) || channel.endsWith("VEVO", ignoreCase = true)
 }
 
-/** Likely a Short or very short clip that should not flood a general discovery page. */
 internal fun likelyShortClip(v: VideoItem): Boolean = v.short || v.durationSec in 1..60
 
-/**
- * Soft diversity ordering: non-music, non-short videos from distinct channels first, then the
- * remaining candidates in their original order. Nothing is hard-banned, so if all that YouTube
- * returns is music or short clips they still show rather than leaving an empty page.
- */
 internal fun diverseDiscoveryOrder(videos: List<VideoItem>): List<VideoItem> {
     if (videos.size <= 1) return videos
     val preferred = ArrayList<VideoItem>(videos.size)
@@ -160,13 +136,6 @@ internal fun diverseDiscoveryOrder(videos: List<VideoItem>): List<VideoItem> {
     return preferred + deferred
 }
 
-
-/**
- * The open video's recommendation list, owned by [PlayerState] and kept deliberately separate
- * from stream extraction/playback. It is keyed by video id and the exact country/language
- * context: a duplicate load for the same video/context is ignored, a country change refreshes
- * only this list, and a late answer from an older video or context is discarded.
- */
 @Stable
 internal class RelatedFeed(
     private val scope: CoroutineScope,
@@ -202,8 +171,7 @@ internal class RelatedFeed(
             val result = runCatching { loader(id, gl) }
             if (!isActive || myOp != op) return@launch
             if (CountryPreference.contextKey != ctx) {
-                // The context changed while in flight without a replacement load yet: never show
-                // an old-country answer under the new one.
+
                 items = emptyList()
                 loaded = false
                 error = null

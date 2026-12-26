@@ -1,30 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- ── Downloads (0.6.0) ─────────────────────────────────────────────── -->
-    <!-- Notification channel name in Android's settings. -->
+
     <string name="dl_channel">ダウンロード</string>
-    <!-- The notification while videos download in the background. -->
+
     <string name="dl_notification_title">オフライン再生用にダウンロード中</string>
     <string name="dl_title">ダウンロード</string>
-    <!-- The player's action pill and the long-press menu row. -->
+
     <string name="dl_action">ダウンロード</string>
     <string name="dl_action_waiting">待機中</string>
     <string name="dl_action_done">ダウンロード済み</string>
-    <!-- The pill while downloading: "46%". -->
+
     <string name="dl_percent">%1$s%%</string>
-    <!-- The Download sheet. -->
+
     <string name="dl_sheet_title">ダウンロード</string>
     <string name="dl_sheet_line">通信なしで再生でき、字幕も含まれます</string>
     <string name="dl_video">動画</string>
     <string name="dl_sound_only">音のみ</string>
     <string name="dl_audio_only">音声のみ</string>
     <string name="dl_audio_only_line">ポッドキャストや音楽向け</string>
-    <!-- A size that is only an estimate: "About 412 MB". -->
+
     <string name="dl_size_about">約 %1$s</string>
     <string name="dl_button_wifi">Wi-Fi でダウンロード</string>
     <string name="dl_sheet_loading">サイズを確認中…</string>
     <string name="dl_sheet_unavailable">この動画は現在ダウンロードできません。</string>
-    <!-- Row states on the Downloads page. -->
+
     <string name="dl_waiting_wifi">Wi-Fi を待機中</string>
     <string name="dl_waiting_room">空き容量を待機中</string>
     <string name="dl_downloading">ダウンロード中 %1$s%%</string>
@@ -33,9 +32,9 @@
     <string name="dl_ready">準備完了</string>
     <string name="dl_offline">オフライン</string>
     <string name="dl_audio">音声</string>
-    <!-- Storage line on the Downloads page: "1.4 GB on this phone". -->
+
     <string name="dl_used">%2$s 中 %1$s</string>
-    <!-- "Automatic: 0.8 GB of 4 GB". -->
+
     <string name="dl_auto_used">自動: %1$s / %2$s</string>
     <plurals name="dl_count">
         <item quantity="other">%1$s 本の動画</item>
@@ -55,7 +54,7 @@
     <string name="dl_started_wifi">Wi-Fi でダウンロードします</string>
     <string name="dl_open">ダウンロードを開く</string>
     <string name="dl_library_line">通信なしで視聴</string>
-    <!-- Settings › Downloads -->
+
     <string name="settings_downloads">ダウンロード</string>
     <string name="dl_set_manage">ダウンロードを管理</string>
     <string name="dl_set_automatic">自動</string>
@@ -72,7 +71,7 @@
     <string name="dl_any_network">すべてのネットワーク</string>
     <string name="dl_set_space">ダウンロードの容量</string>
     <string name="dl_set_space_line">いっぱいになると、視聴済みのダウンロードから古い順に削除されます。それ以外は待機します。</string>
-    <!-- "4 GB" -->
+
     <string name="dl_gb">%1$s GB</string>
     <string name="dl_set_quality">自動ダウンロードの画質</string>
     <string name="dl_note">再生中は何も削除されません。未視聴のダウンロードは削除するまで残ります。</string>

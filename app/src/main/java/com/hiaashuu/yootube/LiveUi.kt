@@ -49,7 +49,6 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.delay
 
-/** The red LIVE badge on a live stream's thumbnail (replaces the duration). */
 @Composable
 fun LiveBadge(modifier: Modifier = Modifier, small: Boolean = false) {
     Row(
@@ -65,7 +64,6 @@ fun LiveBadge(modifier: Modifier = Modifier, small: Boolean = false) {
     }
 }
 
-/** A scheduled stream's badge: a clock and when it starts ("Tomorrow 9:00 AM"), or "Upcoming". */
 @Composable
 fun UpcomingBadge(startsAt: Long, modifier: Modifier = Modifier, small: Boolean = false) {
     Row(
@@ -84,7 +82,6 @@ fun UpcomingBadge(startsAt: Long, modifier: Modifier = Modifier, small: Boolean 
     }
 }
 
-/** What a card shows over its thumbnail's corner: the duration, LIVE, or when a scheduled stream starts. */
 @Composable
 fun VideoCornerBadge(video: VideoItem, modifier: Modifier = Modifier, small: Boolean = false) {
     when {
@@ -94,7 +91,6 @@ fun VideoCornerBadge(video: VideoItem, modifier: Modifier = Modifier, small: Boo
     }
 }
 
-/** "1.4K watching" / "11 waiting" / "12K views", the count a card shows. */
 fun countLine(video: VideoItem): String? = when {
     video.views < 0 -> null
     video.live -> watchingLine(video.views)
@@ -102,10 +98,6 @@ fun countLine(video: VideoItem): String? = when {
     else -> viewsLine(video.views)
 }
 
-/**
- * Setting a reminder needs notifications (Android 13+ asks once; turned off in Settings, Settings opens), as the
- * bell does. Removing one always goes straight through. [onMessage] says what happened.
- */
 @Composable
 fun rememberReminderToggle(onMessage: (String) -> Unit): (VideoItem, Long) -> Unit {
     val context = LocalContext.current
@@ -134,7 +126,6 @@ fun rememberReminderToggle(onMessage: (String) -> Unit): (VideoItem, Long) -> Un
     }
 }
 
-/** The card's Notify me pill (screen 1): primary container, full primary once set. */
 @Composable
 fun NotifyMePill(video: VideoItem, onMessage: (String) -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
@@ -156,7 +147,6 @@ fun NotifyMePill(video: VideoItem, onMessage: (String) -> Unit, modifier: Modifi
     }
 }
 
-/** The scheduled stream page's big button (screen 6) and the line under it. */
 @Composable
 fun NotifyMeButton(video: VideoItem, startsAt: Long, onMessage: (String) -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -187,7 +177,6 @@ fun NotifyMeButton(video: VideoItem, startsAt: Long, onMessage: (String) -> Unit
     }
 }
 
-/** Over the video while a scheduled stream waits (screen 6): its thumbnail, darkened, and the countdown, ticking. */
 @Composable
 fun UpcomingStage(state: PlayerState, modifier: Modifier = Modifier) {
     val upcoming = state.upcoming ?: return
@@ -210,10 +199,6 @@ fun UpcomingStage(state: PlayerState, modifier: Modifier = Modifier) {
     }
 }
 
-/**
- * "2:14 behind · Go live" (screen 3): where the chapter ticker sits over the player's bar, or [onVideo] at the
- * video's top left (screen 4, while a panel covers the bar). Tap = back to the live edge, playing.
- */
 @Composable
 fun GoLivePill(state: PlayerState, modifier: Modifier = Modifier, onVideo: Boolean = false, enabled: Boolean = true) {
     val c = MaterialTheme.colorScheme
@@ -240,7 +225,6 @@ fun GoLivePill(state: PlayerState, modifier: Modifier = Modifier, onVideo: Boole
     }
 }
 
-/** The overlay's LIVE chip (fullscreen, controls on the video): red at the live edge, grey behind; tap = go live. */
 @Composable
 fun LiveChip(state: PlayerState, modifier: Modifier = Modifier, enabled: Boolean = true, onTap: () -> Unit = {}) {
     val at = state.atLiveEdge
@@ -259,5 +243,4 @@ fun LiveChip(state: PlayerState, modifier: Modifier = Modifier, enabled: Boolean
     }
 }
 
-/** Where a card's short message goes (the player's message line; MainActivity provides it). */
 val LocalMessage = androidx.compose.runtime.staticCompositionLocalOf<(String) -> Unit> { {} }

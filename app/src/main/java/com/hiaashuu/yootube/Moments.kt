@@ -10,11 +10,6 @@ import org.json.JSONObject
 
 data class Moment(val ms: Long, val note: String)
 
-/**
- * Bookmarks at a point in a video, kept on the phone by video id. The dots on the scrubber
- * come from here; tapping near one seeks there. Notes are plain local data (Video Memory, P1):
- * they can be added, edited, searched (LocalSearch), exported as text and deleted.
- */
 object Moments {
     private var prefs: SharedPreferences? = null
     var byVideo by mutableStateOf(emptyMap<String, List<Moment>>())
@@ -29,14 +24,12 @@ object Moments {
 
     fun marks(id: String?): List<Long> = if (GuestMode.active) emptyList() else id?.let { byVideo[it].orEmpty().map { m -> m.ms } }.orEmpty()
 
-    /** Adds a timestamped note; saving at the same millisecond replaces that note instead of duplicating it. */
     fun add(id: String?, ms: Long, note: String) {
         if (GuestMode.active || id.isNullOrBlank() || ms < 0) return
         val list = byVideo[id].orEmpty().filterNot { it.ms == ms } + Moment(ms, note.trim())
         write(id to list.sortedBy { it.ms })
     }
 
-    /** Moves and/or rewrites an existing moment, keeping it unique at its new timestamp. */
     fun update(id: String?, oldMs: Long, newMs: Long, note: String) {
         if (GuestMode.active || id.isNullOrBlank() || newMs < 0) return
         val list = byVideo[id].orEmpty().filterNot { it.ms == oldMs || it.ms == newMs } + Moment(newMs, note.trim())
@@ -48,7 +41,6 @@ object Moments {
         write(id to byVideo[id].orEmpty().filterNot { it.ms == ms })
     }
 
-    /** Drops every saved moment for one video (used by the Video Memory sheet). */
     fun removeVideo(id: String?) {
         if (GuestMode.active || id.isNullOrBlank()) return
         write(id to emptyList())
@@ -69,7 +61,6 @@ object Moments {
     }
 }
 
-/** JSON codec for [Moments]; also used by tests and the text export. */
 internal fun momentsToJson(byVideo: Map<String, List<Moment>>): String {
     val o = JSONObject()
     byVideo.toSortedMap().forEach { (id, list) ->
@@ -94,7 +85,6 @@ internal fun momentsFromJson(text: String?): Map<String, List<Moment>> {
     }.getOrDefault(emptyMap())
 }
 
-/** mm:ss or h:mm:ss for a position in milliseconds (used in plain-text exports). */
 internal fun momentClock(ms: Long): String {
     val total = (ms.coerceAtLeast(0L)) / 1000L
     val h = total / 3600L
@@ -103,10 +93,6 @@ internal fun momentClock(ms: Long): String {
     return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%d:%02d".format(m, s)
 }
 
-/**
- * Plain-text export of saved moments: each line has the exact timestamp and a link that opens
- * the same video at that second. [titleOf] resolves a readable title when the video is known.
- */
 internal fun momentsExportText(
     byVideo: Map<String, List<Moment>>,
     titleOf: (String) -> String? = { null },
@@ -126,7 +112,6 @@ internal fun momentsExportText(
     return lines.joinToString("\n").trim()
 }
 
-/** Finds the best known card for a saved moment's video id (history, downloads or playlists). */
 internal fun rememberedVideo(id: String): VideoItem? {
     RecentVideos.items.firstOrNull { it.id == id }?.let { return it }
     Downloads.entries[id]?.item?.let { return it }

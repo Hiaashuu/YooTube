@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- ── Home-screen widgets (0.6.0) ───────────────────────────────────── -->
+
     <string name="widget_player_name">YooTube oynatıcı</string>
     <string name="widget_player_desc">Oynatılan içerik, kontrolleri ve devam edilecekler</string>
     <string name="widget_upnext_name">Sıradaki</string>

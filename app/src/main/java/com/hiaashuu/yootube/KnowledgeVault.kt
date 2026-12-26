@@ -1,6 +1,5 @@
 package com.hiaashuu.yootube
 
-/** A saved moment joined with the best locally known card for its video. */
 data class VaultMoment(
     val videoId: String,
     val video: VideoItem?,
@@ -8,15 +7,12 @@ data class VaultMoment(
     val note: String,
 )
 
-/** A playlist kept on this phone. */
 data class VaultPlaylist(val id: String, val title: String, val videos: List<VideoItem>)
 
 enum class VaultSource { History, Download, Playlist }
 
-/** A local video card and where it was found. */
 data class VaultVideo(val video: VideoItem, val source: VaultSource, val detail: String? = null)
 
-/** A private, local-only snapshot of everything the Knowledge Vault can search and export. */
 data class VaultData(
     val moments: List<VaultMoment> = emptyList(),
     val trails: List<FocusTrail> = emptyList(),
@@ -70,11 +66,6 @@ private fun videoMatches(entry: VaultVideo, query: String): Boolean =
 private fun playlistMatches(playlist: VaultPlaylist, query: String): Boolean =
     vaultMatches(query, playlist.title)
 
-/**
- * Search everything in the local vault: moment notes and timestamps, trails and their steps
- * (video, level, reason, note), local videos and local playlists. Blank queries return a
- * browsable list of moments, trails and playlists. Pure and deterministic for unit tests.
- */
 internal fun vaultSearch(data: VaultData, query: String, limit: Int = 80): List<VaultHit> {
     if (limit <= 0) return emptyList()
     val out = LinkedHashMap<String, VaultHit>()
@@ -100,11 +91,6 @@ internal fun vaultSearch(data: VaultData, query: String, limit: Int = 80): List<
 
 private fun vaultLine(text: String): String = text.replace('\n', ' ').replace('\r', ' ').trim()
 
-/**
- * Plain-text export of the private vault. Nothing is generated: each line comes from a stored
- * moment, trail step, playlist or local video card, and every timestamped moment carries the
- * same exact link used to open it.
- */
 internal fun vaultExportText(data: VaultData): String {
     val lines = ArrayList<String>()
     lines += "# YooTube Knowledge Vault"
@@ -165,7 +151,6 @@ internal fun vaultExportText(data: VaultData): String {
     return lines.joinToString("\n")
 }
 
-/** Snapshot of the local stores. Guest Mode shows and exports nothing. */
 internal fun currentVault(): VaultData {
     if (GuestMode.active) return VaultData()
     val moments = Moments.byVideo.flatMap { (id, marks) ->

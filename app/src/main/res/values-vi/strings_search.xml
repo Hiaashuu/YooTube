@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- ── Search (0.6.0) ─────────────────────────────────────────────────── -->
+
     <string name="search_type_all">Tất cả</string>
     <string name="search_type_videos">Video</string>
     <string name="search_type_channels">Kênh</string>
@@ -25,7 +25,7 @@
     <string name="search_videos_only_note">Ngày tải lên, độ dài và thứ tự áp dụng cho video.</string>
     <string name="search_channel">Kênh</string>
     <string name="search_playlist">Danh sách phát</string>
-    <!-- The arrow on a suggestion that copies it into the field (for screen readers). -->
+
     <string name="search_fill">Điền “%1$s”</string>
     <string name="search_more_failed">Không thể tải thêm kết quả</string>
     <string name="search_clear_filters">Xóa bộ lọc</string>

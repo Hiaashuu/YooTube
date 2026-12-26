@@ -10,10 +10,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
-/** Stage of a learning step in a Focus Trail. */
 enum class TrailLevel { Beginner, Intermediate, Advanced }
 
-/** One user-chosen video in a trail: why it is here, its level, a personal note and progress. */
 @Immutable
 data class TrailStep(
     val video: VideoItem,
@@ -23,7 +21,6 @@ data class TrailStep(
     val done: Boolean = false,
 )
 
-/** A local, manually curated learning path (Focus Trails, P1). No automatic or expert claims. */
 @Immutable
 data class FocusTrail(
     val id: String,
@@ -32,11 +29,6 @@ data class FocusTrail(
     val steps: List<TrailStep> = emptyList(),
 )
 
-/**
- * Focus Trails stored on this phone as JSON. Everything is user-controlled: add videos, set
- * beginner/intermediate/advanced, explain why each is included, take notes, mark progress,
- * reorder, remove, export and delete. Never calls a network or claims expert review.
- */
 object FocusTrails {
     private const val PREFS = "focus_trails"
     private const val KEY = "trails"
@@ -74,7 +66,6 @@ object FocusTrails {
         update(trails.filterNot { it.id == id })
     }
 
-    /** Adds [video] to the end of the trail unless it is already a step. */
     fun addVideo(trailId: String, video: VideoItem, level: TrailLevel = TrailLevel.Beginner, why: String = ""): Boolean {
         if (GuestMode.active || video.id.isBlank()) return false
         val trail = trails.firstOrNull { it.id == trailId } ?: return false
@@ -89,7 +80,6 @@ object FocusTrails {
         update(trails.map { if (it.id != trailId) it else it.copy(steps = it.steps.filterNot { s -> s.video.id == videoId }) })
     }
 
-    /** Moves the step at [index] by [delta] (-1 up, +1 down); true when the order changed. */
     fun moveStep(trailId: String, index: Int, delta: Int): Boolean {
         if (GuestMode.active) return false
         val trail = trails.firstOrNull { it.id == trailId } ?: return false
@@ -133,7 +123,6 @@ object FocusTrails {
     }
 }
 
-/** Reorders [steps] by one move from [index] to [index] + [delta]; out-of-range moves are a no-op. */
 internal fun trailMoveStep(steps: List<TrailStep>, index: Int, delta: Int): List<TrailStep> {
     val to = index + delta
     if (index !in steps.indices || to !in steps.indices || index == to) return steps
@@ -196,10 +185,6 @@ internal fun focusTrailsFromJson(text: String?): List<FocusTrail> {
     }.getOrDefault(emptyList())
 }
 
-/**
- * Plain-text export of one trail: goal, progress, and every step with its level, reason,
- * note, completion mark and a direct video link. Nothing is generated or inferred.
- */
 internal fun focusTrailExportText(trail: FocusTrail): String {
     val lines = ArrayList<String>()
     lines += "# ${trail.title}"

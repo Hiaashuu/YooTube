@@ -102,14 +102,6 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
-// ── On the video ──────────────────────────────────────────────────────────────
-
-/**
- * The captions over the picture: centred, [bottom] above its bottom edge (the caller lifts them clear of
- * the controls), never wider than 92% of it. Sized to the picture (as YouTube's are), times the chosen
- * size. Lines show whole and change with a hard cut, no animation: auto-generated ones two at a time
- * ([captionPages]). The lines are recomputed every frame while playing.
- */
 @Composable
 fun CaptionLayer(state: PlayerState, bottom: Dp, modifier: Modifier = Modifier, alpha: () -> Float = { 1f }) {
     val cap = state.captions
@@ -122,7 +114,7 @@ fun CaptionLayer(state: PlayerState, bottom: Dp, modifier: Modifier = Modifier, 
         var frame = 0
         while (true) {
             withFrameMillis { }
-            // Paused, the position only moves on seeks: a few checks a second are plenty.
+
             if (!state.isPlaying && frame++ % 6 != 0) continue
             val t = if (state.isPlaying) state.controller?.currentPosition ?: state.positionMs else state.positionMs
             val now = if (pages != null) captionPageAt(pages, t, CaptionSettings.wordByWord) else captionLinesAt(cues, t)
@@ -131,7 +123,7 @@ fun CaptionLayer(state: PlayerState, bottom: Dp, modifier: Modifier = Modifier, 
     }
     val look = rememberCaptionLook()
     BoxWithConstraints(modifier.fillMaxSize().graphicsLayer { this.alpha = alpha() }) {
-        // About 15 dp on the portrait video, 20 in fullscreen, small in picture-in-picture.
+
         val px = (maxHeight.value * 0.065f).coerceIn(9f, 20f) * CaptionSettings.size * look.scale
         Column(
             Modifier.fillMaxSize().padding(bottom = bottom),
@@ -146,7 +138,6 @@ fun CaptionLayer(state: PlayerState, bottom: Dp, modifier: Modifier = Modifier, 
     }
 }
 
-/** What's keeping the captions: a translation model downloading, a translation starting, or a failure (for a while). */
 @Composable
 private fun CaptionStatus(cap: CaptionsState, choice: CaptionChoice, px: Float) {
     val error = cap.error
@@ -166,12 +157,11 @@ private fun CaptionStatus(cap: CaptionsState, choice: CaptionChoice, px: Float) 
     )
 }
 
-/** How caption text is drawn ([CaptionSettings.Look]); [scale] multiplies its size (Android's caption settings have their own). */
 @Immutable
 private class CaptionLook(
     val ink: Color,
     val box: Color,
-    /** Box corner and side padding, in em. */
+
     val corner: Float,
     val pad: Float,
     val weight: FontWeight,
@@ -188,7 +178,7 @@ private fun rememberCaptionLook(): CaptionLook {
         CaptionSettings.Look.nbtube -> CaptionLook(Color.White, Color(0xFF120F1A).copy(alpha = 0.74f), 0.42f, 0.42f, FontWeight.Bold, null)
         CaptionSettings.Look.Classic -> CaptionLook(Color.White, Color(0xFF080808).copy(alpha = 0.75f), 0f, 0.25f, FontWeight.Medium, FontFamily.SansSerif)
         CaptionSettings.Look.Outline -> CaptionLook(Color.White, Color.Transparent, 0f, 0.1f, FontWeight.ExtraBold, null, outline = Color.Black)
-        // Android's Settings › Accessibility › Caption preferences.
+
         CaptionSettings.Look.System -> remember(context) {
             val manager = context.getSystemService(CaptioningManager::class.java)
             val style = manager?.userStyle
@@ -212,11 +202,6 @@ private fun rememberCaptionLook(): CaptionLook {
     }
 }
 
-/**
- * The lines on screen as ONE block (the author: the two lines connect, no gap between them): one text, a box behind
- * each visual line, the boxes touching. Corners are rounded only where a line sticks out past its neighbour, so
- * the boxes join into one shape (no notch at the seam), and they're one path, filled once (no darker seam).
- */
 @Composable
 private fun CaptionText(lines: List<CaptionLine>, look: CaptionLook, px: Float) {
     val density = LocalDensity.current
@@ -239,7 +224,7 @@ private fun CaptionText(lines: List<CaptionLine>, look: CaptionLook, px: Float) 
         }
     }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-    // One em, in pixels.
+
     val em = with(density) { px.dp.toPx() }
     Box(
         Modifier
@@ -249,7 +234,7 @@ private fun CaptionText(lines: List<CaptionLine>, look: CaptionLook, px: Float) 
                 if (look.box.alpha == 0f) return@drawBehind
                 val pad = look.pad * em
                 val r = look.corner * em
-                // Each visual line's box (empty lines have none).
+
                 val boxes = (0 until l.lineCount).mapNotNull { i ->
                     val left = l.getLineLeft(i)
                     val right = l.getLineRight(i)
@@ -259,11 +244,11 @@ private fun CaptionText(lines: List<CaptionLine>, look: CaptionLook, px: Float) 
                 boxes.forEachIndexed { i, box ->
                     val above = boxes.getOrNull(i - 1)
                     val below = boxes.getOrNull(i + 1)
-                    // A corner is round only where this box reaches past the one it touches there.
+
                     fun round(out: Boolean) = if (out) CornerRadius(r) else CornerRadius.Zero
                     shape.addRoundRect(
                         RoundRect(
-                            // A pixel into the box below, so antialiasing never opens a hairline between them.
+
                             rect = if (below != null) box.copy(bottom = box.bottom + 1f) else box,
                             topLeft = round(above == null || box.left < above.left - 0.5f),
                             topRight = round(above == null || box.right > above.right + 0.5f),
@@ -282,24 +267,16 @@ private fun CaptionText(lines: List<CaptionLine>, look: CaptionLook, px: Float) 
     }
 }
 
-// ── The list of what can be shown ─────────────────────────────────────────────
-
-/** A row in a captions list (the bar's panel, fullscreen's card, the sheet). */
 @Immutable
 sealed interface CaptionOption {
-    /** A track YouTube has, or a translation made on the phone ([ready]: its models are here; [busy]: downloading). */
+
     data class Pick(val choice: CaptionChoice, val title: String, val note: String?, val ready: Boolean = true, val busy: Boolean = false) : CaptionOption
-    /** "Translated on your phone": the translations follow. */
+
     data object Section : CaptionOption
-    /** Every language ML Kit can translate into, not just the likely ones. */
+
     data object More : CaptionOption
 }
 
-/**
- * The video's tracks (your language first), then translations: into the app's language, the last one
- * picked and any already downloaded; with [all], every language. Languages the creator already has a
- * track in aren't offered as translations.
- */
 fun captionOptions(cap: CaptionsState, all: Boolean): List<CaptionOption> = buildList {
     cap.tracks.forEach { add(CaptionOption.Pick(CaptionChoice(it), it.title(cap.tracks), if (it.auto) str(R.string.captions_auto_generated) else null)) }
     val source = cap.translationSource ?: return@buildList
@@ -329,12 +306,8 @@ fun captionOptions(cap: CaptionsState, all: Boolean): List<CaptionOption> = buil
     if (more) add(CaptionOption.More)
 }
 
-/** Picked [option] is what's showing now. */
 fun CaptionsState.shows(option: CaptionOption.Pick) = on && choice == option.choice
 
-// ── Sheet (portrait, controls on the video) ───────────────────────────────────
-
-/** The captions list as a sheet, for the controls on the video (the pill shows it in the bar, fullscreen in a card). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CaptionsSheet(state: PlayerState, onDismiss: () -> Unit, onTranscript: () -> Unit) {
@@ -403,13 +376,6 @@ private fun CaptionSheetRow(title: String, note: String?, selected: Boolean, onC
     }
 }
 
-// ── Transcript ────────────────────────────────────────────────────────────────
-
-/**
- * Every line of the chosen track (or the best one, with captions off), in the comments' panel. The line
- * being said is filled and its words light up as they're said; the list follows along until it's scrolled,
- * then "Back to now" brings it back. A tap jumps there. Search narrows the list to the lines that match.
- */
 @Composable
 fun TranscriptPanel(state: PlayerState, partialTop: Dp, onClose: () -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -479,7 +445,7 @@ private fun TranscriptSearch(query: String, onChange: (String) -> Unit) {
                 textStyle = TextStyle(color = c.onSurface, fontSize = 15.sp).merge(OwnDirectionText),
                 cursorBrush = SolidColor(c.primary),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                // Rule 4: Search closes the keyboard.
+
                 keyboardActions = KeyboardActions(onSearch = { keyboard?.hide(); focus.clearFocus() }),
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -502,7 +468,7 @@ private fun TranscriptList(state: PlayerState, cues: List<CaptionCue>, query: St
     }
     val list = rememberLazyListState(initialFirstVisibleItemIndex = (shown.indexOfFirst { it >= current } - 2).coerceAtLeast(0))
     var following by remember { mutableStateOf(true) }
-    // A drag on the list stops following (a scroll the list does itself isn't a nested scroll).
+
     val dragged = remember {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
@@ -586,12 +552,11 @@ private fun TranscriptRow(cue: CaptionCue, playing: Boolean, past: Boolean, now:
     }
 }
 
-/** The line's text: the words said so far in full ink while it's playing, and search matches marked. */
 private fun transcriptText(cue: CaptionCue, playing: Boolean, now: Long, query: String, said: Color, ahead: Color, mark: Color): AnnotatedString =
     buildAnnotatedString {
         val text = cue.text
         if (playing) {
-            // Auto-generated lines know each word's time; others light up evenly over the line.
+
             val upTo = cue.words?.let { words ->
                 words.filter { cue.startMs + it.offsetMs <= now }.joinToString("") { it.text }.trim().length
             } ?: run {
@@ -616,9 +581,6 @@ private fun transcriptText(cue: CaptionCue, playing: Boolean, now: Long, query: 
         }
     }
 
-// ── Settings › Captions ───────────────────────────────────────────────────────
-
-/** A still with a sample line in the chosen look and size (Settings › Captions). */
 @Composable
 fun CaptionPreview() {
     Box(
@@ -630,7 +592,7 @@ fun CaptionPreview() {
     ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val look = rememberCaptionLook()
-            // As big as on the portrait video, whatever this box's height.
+
             val px = 15f * CaptionSettings.size * look.scale
             Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp).widthIn(max = maxWidth * 0.92f)) {
                 val sample = listOf(

@@ -15,28 +15,22 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
-/**
- * Where each video was left off. Written by the playback service (so it keeps saving in
- * the background and survives the app being killed), read when a video opens and by the
- * thumbnails' progress bars. Finished videos are forgotten, so they restart from 0.
- */
 object ResumeStore {
     private const val MAX_ENTRIES = 500
-    /** Closer than this to either end isn't worth resuming. */
+
     private const val EDGE_MS = 10_000L
 
     private var prefs: SharedPreferences? = null
-    /** Ids read or changed on main before the background load landed, so it never overwrites them. */
+
     private val touched = HashSet<String>()
-    /** Saves made before the prefs handle arrived on main: id → value (null = removed). */
+
     private val pending = LinkedHashMap<String, String?>()
     private var loaded = false
-    /** id → (positionMs, durationMs), also observable by the UI. */
+
     val positions = mutableStateMapOf<String, Pair<Long, Long>>()
 
     fun init(context: Context) {
-        // Opening the prefs file and parsing every saved position are disk/JSON work: StartupIo reads them,
-        // then the result (and the handle) is published on main. Writes made meanwhile are kept in [pending].
+
         StartupIo.loadPrefs("resume positions", context, "resume", { p ->
             buildList {
                 p.all.forEach { (id, value) ->
@@ -61,19 +55,15 @@ object ResumeStore {
         }
     }
 
-    /** Where to start [id], or 0. */
     fun startPosition(id: String): Long = positions[id]?.first ?: 0L
 
-    /** The spot kept for [id], else the player's default position (a live stream's is its edge). */
     fun startPositionOrUnset(id: String): Long = positions[id]?.first ?: androidx.media3.common.C.TIME_UNSET
 
-    /** 0..1 watched, or null if never started / finished. For thumbnail bars. */
     fun progress(id: String): Float? {
         val (pos, dur) = positions[id] ?: return null
         return if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else null
     }
 
-    /** Unwatched time left in ms, or null if not partially watched. */
     fun remainingMs(id: String): Long? {
         val (pos, dur) = positions[id] ?: return null
         return if (dur > 0L) (dur - pos).coerceAtLeast(0L) else null
@@ -82,7 +72,7 @@ object ResumeStore {
     fun save(id: String, positionMs: Long, durationMs: Long) {
         if (GuestMode.active || id.isBlank() || durationMs <= 0 || durationMs == C.TIME_UNSET) return
         if (positionMs < EDGE_MS || positionMs > durationMs - EDGE_MS) {
-            // Barely started or essentially finished: nothing to resume.
+
             if (!loaded) touched += id
             positions.remove(id)
             val p = prefs
@@ -98,7 +88,7 @@ object ResumeStore {
     }
 
     private fun trim() {
-        // Oldest-first isn't tracked; dropping arbitrary extras is fine at this size.
+
         val extra = positions.keys.take(positions.size - MAX_ENTRIES)
         val p = prefs
         val edit = p?.edit()
@@ -111,7 +101,6 @@ object ResumeStore {
     }
 }
 
-/** Rounded hours & minutes for short human labels ("14m left", "1h 12m left", "47 min"). */
 internal data class CompactDuration(val hours: Int, val minutes: Int, val underOneMinute: Boolean)
 
 internal fun compactDurationFromMs(ms: Long): CompactDuration? {
@@ -121,26 +110,19 @@ internal fun compactDurationFromMs(ms: Long): CompactDuration? {
     return CompactDuration(totalMin / 60, totalMin % 60, underOneMinute = false)
 }
 
-/**
- * What was loaded when the app last went away: the current video and the queue behind it.
- * Written by the service on every playlist change, so a crash, force stop or swipe from
- * Recents leaves it in place; closing the mini-player empties the playlist and so clears it.
- * On the next launch the UI puts it back, paused, at the video's [ResumeStore] position.
- */
 object SavedSession {
     class Entry(val id: String, val title: String, val channel: String, val thumbnail: String?, val durationSec: Long)
 
     private var prefs: SharedPreferences? = null
-    /** Loaded in the background at startup; [save] updates it so reads stay coherent. */
+
     @Volatile private var cached: List<Entry>? = null
-    /** True once the startup read/write has settled; main-thread callers restore only after this. */
+
     @Volatile private var diskLoaded = false
     private var dirty = false
     private val waiters = ArrayList<() -> Unit>()
 
     fun init(context: Context) {
-        // Open and decode the saved queue off the main thread; publish on main. A read before this lands
-        // must not overwrite the disk copy, so [load] returns empty until [diskLoaded] and callers wait.
+
         StartupIo.loadPrefs("saved session", context, "session", { p ->
             val raw = p.getString("items", null) ?: return@loadPrefs emptyList()
             parse(raw) { p.edit().remove("items").apply() }
@@ -172,13 +154,12 @@ object SavedSession {
             Entry(o.getString("id"), o.optString("title"), o.optString("channel"), o.optString("thumbnail").ifBlank { null }, o.optLong("duration"))
         }
     } catch (e: JSONException) {
-        // Unreadable (older format, partial write): start clean rather than fail every launch.
+
         AppLog.w("MyTube", "saved session unreadable, dropped", e)
         drop()
         emptyList()
     }
 
-    /** Current video first, then the queue; empty when nothing was left open (or still loading). */
     fun load(): List<Entry> {
         cached?.let { return it }
         if (!diskLoaded) return emptyList()
@@ -215,12 +196,11 @@ object SavedSession {
     }
 }
 
-/** Service-side: keeps [SavedSession] equal to the player's [current, ...queue]. */
 @OptIn(UnstableApi::class)
 class SessionSaver : Player.Listener {
     override fun onEvents(player: Player, events: Player.Events) {
         if (!events.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_MEDIA_METADATA_CHANGED)) return
-        // Without the UI connected nothing trims finished items off the front: start at the current one.
+
         val from = player.currentMediaItemIndex.takeIf { player.mediaItemCount > 0 } ?: 0
         SavedSession.save(
             (from until player.mediaItemCount).map { i ->
@@ -238,10 +218,6 @@ class SessionSaver : Player.Listener {
     }
 }
 
-/**
- * Service-side saver: every 5 s while playing, and on pause, seek, item change and stop.
- * Runs on the player's (main) looper.
- */
 class ResumeSaver(private val player: Player) : Player.Listener {
     private val handler = Handler(Looper.getMainLooper())
     private var lastId: String? = null
@@ -253,14 +229,13 @@ class ResumeSaver(private val player: Player) : Player.Listener {
         }
     }
 
-    /** Seconds of a live stream played, counted by the 5 s tick: a minute marks it watched (it has no end). */
     private var liveSeconds = 0
 
     fun saveNow() {
         val id = player.currentMediaItem?.mediaId ?: return
         if (lastId != id) liveSeconds = 0
         lastId = id
-        // A live stream's spot is in a window that moves with the stream: nothing to come back to (Live.kt).
+
         if (player.isCurrentMediaItemLive || StreamCache.isLive(id)) {
             if (liveSeconds >= 60) WatchedStore.mark(id)
             return
@@ -273,7 +248,7 @@ class ResumeSaver(private val player: Player) : Player.Listener {
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
         mediaItem?.let(RecentVideos::add)
         Downloads.playingId = mediaItem?.mediaId
-        // Automatic downloads already watched go now that the player has moved off them (Downloads.deleteWatched).
+
         Downloads.clearWatched(currentId = mediaItem?.mediaId)
     }
 
@@ -284,7 +259,7 @@ class ResumeSaver(private val player: Player) : Player.Listener {
     }
 
     override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
-        // Leaving a video (auto-advance, skip): record where the old one ended.
+
         val oldId = oldPosition.mediaItem?.mediaId
         if (oldId != null && oldId != newPosition.mediaItem?.mediaId) {
             val duration = player.duration.takeIf { lastId == oldId && !StreamCache.isLive(oldId) } ?: 0L
@@ -301,17 +276,11 @@ class ResumeSaver(private val player: Player) : Player.Listener {
     }
 }
 
-/**
- * Videos watched to the end, or past [Share] of their length (0.6.0): "Hide videos I've watched" on Home and
- * Subscriptions, Watch later's "Hide watched", Subscriptions' "Unwatched only", and Downloads' "Delete after
- * watching". [ResumeStore] forgets a finished video (so it restarts from 0), so it can't answer this. Only what
- * nbtube played counts. Written by the service (main looper), read by the UI.
- */
 object WatchedStore {
     const val Share = 0.9f
     private const val MAX = 2_000
     private var prefs: SharedPreferences? = null
-    /** Oldest first (for trimming). */
+
     private val order = ArrayList<String>()
     val ids = mutableStateMapOf<String, Unit>()
 
@@ -326,7 +295,6 @@ object WatchedStore {
 
     fun watched(id: String) = id in ids
 
-    /** Watched ids, oldest first (for eviction when downloads run out of space). */
     internal fun watchedOrder(): List<String> = order.toList()
 
     fun mark(id: String) {
@@ -337,7 +305,6 @@ object WatchedStore {
         prefs?.edit()?.putString("ids", order.joinToString(","))?.apply()
     }
 
-    /** A card's long-press: the video counts as new again ("Hide watched" shows it, a download stays). */
     fun unmark(id: String) {
         if (ids.remove(id) == null) return
         order.remove(id)
@@ -345,11 +312,6 @@ object WatchedStore {
     }
 }
 
-/**
- * The videos opened lately, newest first, with what a card needs (0.6.0): the home-screen widget's Continue
- * watching works signed out and offline from it (Library's comes from the account's history). Written by the
- * service as the player moves to a video.
- */
 object RecentVideos {
     private const val MAX = 500
     private var prefs: SharedPreferences? = null
@@ -371,7 +333,7 @@ object RecentVideos {
         }) { p, saved ->
             prefs = p
             val existing = items.mapTo(HashSet()) { it.id }
-            // A video played before the load finished stays newest; older saved ones follow.
+
             items += saved.filterNot { it.id in existing }
         }
     }
@@ -396,10 +358,8 @@ object RecentVideos {
         prefs?.edit()?.putString("items", arr.toString())?.apply()
     }
 
-    /** Started but not finished, newest first: Continue watching. */
     fun unfinished(): List<VideoItem> = if (GuestMode.active) emptyList() else items.filter { ResumeStore.progress(it.id) != null }
 }
 
-/** Watch history shown in the app: local plays first, then account entries not played here. */
 internal fun mergeWatchHistory(local: List<VideoItem>, remote: List<VideoItem>): List<VideoItem> =
     (local + remote).distinctBy { it.id }

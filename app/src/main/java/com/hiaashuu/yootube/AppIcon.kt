@@ -25,8 +25,8 @@ object AppIcon {
         /** Glyph only, tinted in the header (no tile behind it). */
         @DrawableRes val markRes: Int,
     ) {
-        Red("red", "MainActivityRed", R.string.settings_icon_red, R.drawable.ic_icon_red, R.drawable.ic_mark_nbtube),
-        Black("black", "MainActivityBlack", R.string.settings_icon_black, R.drawable.ic_icon_black, R.drawable.ic_mark_nbtube),
+        Red("red", "MainActivityRed", R.string.settings_icon_red, R.drawable.ic_icon_red, R.drawable.ic_mark_yootube),
+        Black("black", "MainActivityBlack", R.string.settings_icon_black, R.drawable.ic_icon_black, R.drawable.ic_mark_yootube),
         DarkPill("dark_pill", "MainActivityDarkPill", R.string.settings_icon_dark_pill, R.drawable.ic_icon_dark_pill, R.drawable.ic_mark_pill),
         Pill("pill", "MainActivityPill", R.string.settings_icon_pill, R.drawable.ic_icon_pill, R.drawable.ic_mark_pill),
     }

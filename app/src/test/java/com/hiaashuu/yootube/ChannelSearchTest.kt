@@ -3,10 +3,6 @@ package com.hiaashuu.yootube
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/**
- * A channel's own search box is a browse continuation YouTube builds in the web player; if this
- * token drifts, the box answers with the channel's home instead of results.
- */
 class ChannelSearchTest {
     @Test
     fun tokenMatchesTheWebPlayer() {

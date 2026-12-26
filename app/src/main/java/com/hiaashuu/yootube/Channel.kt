@@ -79,23 +79,16 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-/** Opens a channel page from anywhere (player channel row, card avatars). Provided by the shell. */
 val LocalChannelOpener = staticCompositionLocalOf<(String) -> Unit> { {} }
 
-/** The channel's id when its address already says it (/channel/UC…), so its page can load alongside NewPipe's details. */
 private fun channelIdIn(url: String): String? =
     url.substringAfter("/channel/", "").takeWhile { it != '/' && it != '?' }.takeIf { it.startsWith("UC") && it.length == 24 }
 
-/**
- * A channel page (GitHub #53, the author picked A "Underline tabs" in docs/design/channel-page.html):
- * the profile, then YouTube's tabs — Home (the creator's shelves), Videos (Latest / Popular /
- * Oldest), Shorts (played in the Shorts pager) and Playlists — each loaded the first time it's shown.
- */
 @Stable
 class ChannelState(val url: String, private val scope: CoroutineScope) {
     var details by mutableStateOf<ChannelDetails?>(null)
         private set
-    /** The page's Home tab (tabs, featured video, shelves); null until loaded or if it couldn't be read. */
+
     var home by mutableStateOf<ChannelHome?>(null)
         private set
     var loading by mutableStateOf(true)
@@ -104,14 +97,14 @@ class ChannelState(val url: String, private val scope: CoroutineScope) {
         private set
     var subscribed by mutableStateOf<Boolean?>(null)
         private set
-    /** The tab picked; [current] is the one shown (Home first, as on YouTube — the author). */
+
     private var tab by mutableStateOf(ChannelTab.Home)
-    /** The page's scroll, kept here so that back from one of its shorts the page is where it was. */
+
     val list = LazyListState()
 
     val videos = FeedState(scope) { token -> filled(InnerTube.channelVideos(channelId(), token)) }
     val shorts = FeedState(scope) { token -> InnerTube.channelShorts(channelId(), tabParams(ChannelTab.Shorts), token) }
-    /** The search tab: what's typed, and the query whose results are shown (blank = none asked yet). */
+
     var searchQuery by mutableStateOf("")
     var searchedQuery by mutableStateOf("")
         private set
@@ -127,17 +120,12 @@ class ChannelState(val url: String, private val scope: CoroutineScope) {
     private var playlistsJob: Job? = null
     val playlistsHaveMore get() = playlistsNext != null
     val playlistsEmpty get() = playlistsLoaded && !playlistsLoading && playlistsError == null && playlists.isEmpty()
-    /** The Playlists tab has asked at least once (before that it shows its spinner). */
+
     val playlistsTried get() = playlistsLoaded
 
-    /** Home's shelves as shown: Shorts shelves only while Shorts are on. */
     val shelves: List<ChannelShelf>
         get() = home?.shelves.orEmpty().filter { ShortsSetting.enabled || it.shorts.isEmpty() }
 
-    /**
-     * The tabs this channel has, in YouTube's order: Home only with something on it, Shorts only
-     * while Shorts are on. Without the page (it couldn't be read), the uploads alone, as before.
-     */
     val tabs: List<ChannelTab>
         get() {
             val h = home ?: return listOf(ChannelTab.Videos)
@@ -149,7 +137,7 @@ class ChannelState(val url: String, private val scope: CoroutineScope) {
                     else -> t in h.tabs
                 }
             }
-            // Search is the app's own tab, always last: beside Playlists, where YouTube keeps its box.
+
             return shown.ifEmpty { listOf(ChannelTab.Videos) } + ChannelTab.Search
         }
 
@@ -160,7 +148,6 @@ class ChannelState(val url: String, private val scope: CoroutineScope) {
     private fun channelId() = details?.id ?: error("channel not loaded")
     private fun tabParams(t: ChannelTab) = home?.tabs?.get(t) ?: error("no ${t.title} tab")
 
-    /** The uploads list doesn't repeat the channel on every item; fill it in. */
     private fun fill(v: VideoItem): VideoItem {
         val d = details ?: return v
         return v.copy(channel = v.channel.ifBlank { d.name }, avatar = v.avatar ?: d.avatar, channelUrl = v.channelUrl ?: d.url)
@@ -172,14 +159,13 @@ class ChannelState(val url: String, private val scope: CoroutineScope) {
         loading = true
         error = null
         scope.launch {
-            // Signed out, the page loads alongside NewPipe's details when the address has the id. Signed
-            // in it waits for the channel's name and picture, which go to Bells with its bell.
+
             val early = channelIdIn(url)?.takeIf { !Account.signedIn }?.let { id -> async { runCatching { InnerTube.channelHome(id, null, null) } } }
             runCatching { YouTube.channel(url) }
                 .onSuccess { d ->
                     val page = early?.await() ?: runCatching { InnerTube.channelHome(d.id, d.name, d.avatar) }
                     page.exceptionOrNull()?.let { if (it is CancellationException) throw it; AppLog.w("MyTube", "channel: couldn't read ${d.id}'s page; uploads only", it) }
-                    // Profile and tabs land together, so the page never shifts as the tabs arrive.
+
                     details = d
                     home = page.getOrNull()?.let { h ->
                         h.copy(featured = h.featured?.let(::fill), shelves = h.shelves.map { s -> s.copy(videos = s.videos.map(::fill)) })
@@ -193,7 +179,6 @@ class ChannelState(val url: String, private val scope: CoroutineScope) {
 
     fun show(t: ChannelTab) { tab = t }
 
-    /** Runs the Search tab's box; the results replace the last search's. */
     fun runSearch() {
         val q = searchQuery.trim()
         if (q.isEmpty()) return
@@ -201,7 +186,6 @@ class ChannelState(val url: String, private val scope: CoroutineScope) {
         search.refresh()
     }
 
-    /** What [t] shows, loaded the first time it's shown. */
     fun ensureLoaded(t: ChannelTab) {
         if (details == null) return
         when (t) {
@@ -240,7 +224,6 @@ class ChannelState(val url: String, private val scope: CoroutineScope) {
         }
     }
 
-    /** The Shorts tab's shorts for the pager, from [start]; it pages on through the channel by itself. */
     fun shortsFrom(start: Int): ShortsList {
         val id = channelId()
         val params = tabParams(ChannelTab.Shorts)
@@ -295,18 +278,15 @@ fun ChannelScreen(
     }
     LaunchedEffect(nearEnd, current, shownCount) { if (nearEnd && shownCount > 0) state.loadMore() }
 
-    // Where the list's content starts (the header's height), for keeping the tabs in place on a switch.
     var topPx by remember { mutableFloatStateOf(0f) }
-    /** The tabs row has scrolled up to (or under) [line]. */
+
     fun tabsAbove(line: Float): Boolean {
         val info = list.layoutInfo
         val item = info.visibleItemsInfo.firstOrNull { it.key == TabsKey } ?: return list.firstVisibleItemIndex > 1
-        // A pixel's slack: a switch scrolls the row onto the line exactly.
+
         return item.offset - info.viewportStartOffset < line + 1f
     }
-    // Once the tabs are pinned, a new tab (or order) starts right under them, as YouTube's does. The
-    // list keeps its place by the item under the header's edge, which the new content replaces (a
-    // spinner, then the sort chips, then videos), so the tabs are held there until a finger scrolls.
+
     var holdTabs by remember { mutableStateOf(false) }
     LaunchedEffect(list) { list.interactionSource.interactions.collect { if (it is DragInteraction.Start) holdTabs = false } }
     LaunchedEffect(holdTabs, current, shownCount, state.videos.chips.size, state.videos.chip) {
@@ -337,8 +317,7 @@ fun ChannelScreen(
             )
         }
         },
-        // The tabs stick under the header once the profile has scrolled away (under the status bar
-        // while the header is hidden), with a soft fade under them.
+
         pinned = if (!hasTabs) null else { headerBottom ->
             val pinned by remember(statusPx) { derivedStateOf { tabsAbove(maxOf(headerBottom(), statusPx)) } }
             if (pinned) {
@@ -435,7 +414,6 @@ fun ChannelScreen(
     }
 }
 
-/** The tabs row's spacing (in the list and pinned): a little air above, the bar's room below. */
 private val TabsRowModifier = Modifier.padding(top = 10.dp, bottom = 6.dp)
 
 @Composable
@@ -474,7 +452,7 @@ private fun ChannelProfile(state: ChannelState, d: ChannelDetails, onMessage: (S
                 wide = true,
             )
         }
-        // Blocked channels stay out of Home, Subscriptions, search and More videos (one tap here to undo).
+
         val blocked = FeedFilters.blocksChannel(d.id, d.name)
         Spacer(Modifier.height(10.dp))
         Row(
@@ -519,7 +497,6 @@ private fun ChannelProfile(state: ChannelState, d: ChannelDetails, onMessage: (S
     }
 }
 
-/** Home: the featured video, then the creator's shelves, each a sideways row with See all. */
 private fun LazyListScope.homeTab(
     state: ChannelState,
     columns: Int,
@@ -534,12 +511,6 @@ private fun LazyListScope.homeTab(
     }
 }
 
-/**
- * The list's end for a tab: a spinner while there's more, the error with Try again when nothing
- * loaded, or the tab's own empty note ([empty]). No keys (rule 8: a keyed trailing loader pins the list).
- * While the tab has nothing yet ([alone]) it takes the page's height, so a tab picked from the pinned
- * row can still sit right under it (a shorter list would scroll back to the profile).
- */
 private fun LazyListScope.feedTail(more: Boolean, error: String?, retry: () -> Unit, empty: Int?, alone: Boolean) {
     when {
         error != null -> item {
@@ -563,10 +534,6 @@ private fun LazyListScope.feedTail(more: Boolean, error: String?, retry: () -> U
     }
 }
 
-/**
- * The Videos tab's order as YouTube offers it (Latest · Popular · Oldest): tonal chips in a row
- * that scrolls, the chosen one full primary with rounder corners.
- */
 @Composable
 private fun SortChips(chips: List<FeedChip>, chosen: FeedChip?, onPick: (FeedChip) -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -595,7 +562,6 @@ private fun SortChips(chips: List<FeedChip>, chosen: FeedChip?, onPick: (FeedChi
     }
 }
 
-/** YouTube's English sort names in the app's language (others as sent). */
 @Composable
 private fun sortLabel(english: String) = when (english.lowercase()) {
     "latest" -> stringResource(R.string.ui_channel_sort_latest)
@@ -604,7 +570,6 @@ private fun sortLabel(english: String) = when (english.lowercase()) {
     else -> english
 }
 
-/** YouTube's own shelf names in the app's language; a creator's own titles stay as written. */
 @Composable
 private fun shelfTitle(english: String) = when (english.lowercase()) {
     "videos" -> stringResource(R.string.ui_videos)
@@ -651,7 +616,6 @@ private fun ShelfRow(
     }
 }
 
-/** A video in a shelf: a 200 dp card, thumbnail over two lines of title and views · age. */
 @Composable
 private fun ShelfVideo(video: VideoItem, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -679,7 +643,6 @@ private fun ShelfVideo(video: VideoItem, onClick: () -> Unit) {
     }
 }
 
-/** A short: its 9:16 frame with the title and views on a dark fade at the bottom. */
 @Composable
 private fun ShortTile(short: VideoItem, modifier: Modifier, onClick: () -> Unit) {
     val shade = remember { Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.62f)) }
@@ -693,10 +656,8 @@ private fun ShortTile(short: VideoItem, modifier: Modifier, onClick: () -> Unit)
     }
 }
 
-/** How many videos a playlist holds, from YouTube's English "12 videos" (just the number, in Latin digits). */
 private fun playlistCount(p: PlaylistRef): String? = p.subtitle?.let { Regex("\\d[\\d,]*").find(it)?.value?.replace(",", "") }
 
-/** The playlist mark and its count, over the thumbnail's corner. */
 @Composable
 private fun PlaylistBadge(p: PlaylistRef, modifier: Modifier) {
     Row(
@@ -722,7 +683,6 @@ private fun ShelfPlaylist(p: PlaylistRef, onClick: () -> Unit) {
     }
 }
 
-/** The Playlists tab's row: thumbnail with the count, the playlist's name beside it. */
 @Composable
 private fun PlaylistRow(p: PlaylistRef, onClick: () -> Unit) {
     Row(
@@ -738,7 +698,6 @@ private fun PlaylistRow(p: PlaylistRef, onClick: () -> Unit) {
     }
 }
 
-/** A channel the creator features: its picture and name; a tap opens its page. */
 @Composable
 private fun ShelfChannel(ch: ChannelRef) {
     val c = MaterialTheme.colorScheme

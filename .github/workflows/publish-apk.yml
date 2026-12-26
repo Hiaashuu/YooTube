@@ -1,4 +1,4 @@
-name: Publish NBtube APK
+name: Publish YooTube APK
 
 on:
   push:
@@ -9,7 +9,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: nbtube-nightly-release
+  group: yootube-nightly-release
   cancel-in-progress: false
 
 jobs:
@@ -34,10 +34,10 @@ jobs:
       - name: Check release signing secrets
         id: signing
         env:
-          KEYSTORE_B64: ${{ secrets.NBTUBE_RELEASE_KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.NBTUBE_RELEASE_STORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.NBTUBE_RELEASE_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.NBTUBE_RELEASE_KEY_PASSWORD }}
+          KEYSTORE_B64: ${{ secrets.YOOTUBE_RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.YOOTUBE_RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.YOOTUBE_RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.YOOTUBE_RELEASE_KEY_PASSWORD }}
         run: |
           if [ -n "$KEYSTORE_B64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
             echo "configured=true" >> "$GITHUB_OUTPUT"
@@ -50,20 +50,20 @@ jobs:
       - name: Build and verify signed release APK
         if: steps.signing.outputs.configured == 'true'
         env:
-          KEYSTORE_B64: ${{ secrets.NBTUBE_RELEASE_KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.NBTUBE_RELEASE_STORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.NBTUBE_RELEASE_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.NBTUBE_RELEASE_KEY_PASSWORD }}
+          KEYSTORE_B64: ${{ secrets.YOOTUBE_RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.YOOTUBE_RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.YOOTUBE_RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.YOOTUBE_RELEASE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           chmod +x ./gradlew
-          keystore="$RUNNER_TEMP/nbtube-release.keystore"
+          keystore="$RUNNER_TEMP/yootube-release.keystore"
           printf '%s' "$KEYSTORE_B64" | base64 --decode > "$keystore"
           chmod 600 "$keystore"
-          export NBTUBE_RELEASE_STORE_FILE="$keystore"
-          export NBTUBE_RELEASE_STORE_PASSWORD="$STORE_PASSWORD"
-          export NBTUBE_RELEASE_KEY_ALIAS="$KEY_ALIAS"
-          export NBTUBE_RELEASE_KEY_PASSWORD="$KEY_PASSWORD"
+          export YOOTUBE_RELEASE_STORE_FILE="$keystore"
+          export YOOTUBE_RELEASE_STORE_PASSWORD="$STORE_PASSWORD"
+          export YOOTUBE_RELEASE_KEY_ALIAS="$KEY_ALIAS"
+          export YOOTUBE_RELEASE_KEY_PASSWORD="$KEY_PASSWORD"
           ./gradlew assembleRelease --console=plain --no-daemon
           apk="app/build/outputs/apk/release/app-release.apk"
           test -s "$apk"
@@ -71,10 +71,10 @@ jobs:
           apksigner="$(find "$sdk" -path '*/build-tools/*/apksigner' -type f 2>/dev/null | sort -V | tail -n 1)"
           test -n "$apksigner"
           "$apksigner" verify --verbose --print-certs "$apk"
-          cp "$apk" nbtube.apk
-          test -s nbtube.apk
+          cp "$apk" yootube.apk
+          test -s yootube.apk
           rm -f "$keystore"
-          ls -lh nbtube.apk
+          ls -lh yootube.apk
 
       - name: Build clearly labelled test APK (signing secrets absent)
         if: steps.signing.outputs.configured != 'true'
@@ -83,9 +83,9 @@ jobs:
           chmod +x ./gradlew
           ./gradlew assembleDebug --console=plain
           test -s app/build/outputs/apk/debug/app-debug.apk
-          cp app/build/outputs/apk/debug/app-debug.apk nbtube.apk
-          test -s nbtube.apk
-          ls -lh nbtube.apk
+          cp app/build/outputs/apk/debug/app-debug.apk yootube.apk
+          test -s yootube.apk
+          ls -lh yootube.apk
 
       - name: Prepare release metadata
         id: meta
@@ -93,20 +93,20 @@ jobs:
           SIGNED: ${{ steps.signing.outputs.configured }}
         run: |
           if [ "$SIGNED" = "true" ]; then
-            echo "name=NBtube — Latest Android APK" >> "$GITHUB_OUTPUT"
+            echo "name=YooTube — Latest Android APK" >> "$GITHUB_OUTPUT"
             body="$(cat <<'BODY'
           Automatically built from the latest successful main branch commit.
 
-          **Installation:** Download `nbtube.apk` below and install it on Android 8.0+.
-          This is a release-variant APK signed with NBtube's dedicated release keystore and verified with `apksigner` in CI.
+          **Installation:** Download `yootube.apk` below and install it on Android 8.0+.
+          This is a release-variant APK signed with YooTube's dedicated release keystore and verified with `apksigner` in CI.
           BODY
           )"
           else
-            echo "name=NBtube — Test APK (not production-signed)" >> "$GITHUB_OUTPUT"
+            echo "name=YooTube — Test APK (not production-signed)" >> "$GITHUB_OUTPUT"
             body="$(cat <<'BODY'
           Automatically built from the latest successful main branch commit.
 
-          **Installation:** Download `nbtube.apk` below and install it on Android 8.0+.
+          **Installation:** Download `yootube.apk` below and install it on Android 8.0+.
           **Test build only:** This is a debug-signed test APK because release signing secrets are not configured; it is **not** a production-signed release. Configure the repository's release signing secrets to publish a signed release build.
           BODY
           )"
@@ -122,7 +122,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           assets="$(gh release view nightly --json assets --jq '.assets[].name' 2>/dev/null || true)"
-          for legacy in NBtube.apk app-debug.apk app-release.apk; do
+          for legacy in YooTube.apk app-debug.apk app-release.apk; do
             if grep -Fxq "$legacy" <<<"$assets"; then
               gh release delete-asset nightly "$legacy" --yes
             fi
@@ -136,7 +136,7 @@ jobs:
           body: ${{ steps.meta.outputs.body }}
           prerelease: true
           make_latest: false
-          files: nbtube.apk
+          files: yootube.apk
           overwrite_files: true
           fail_on_unmatched_files: true
         env:

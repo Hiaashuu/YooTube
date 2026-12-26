@@ -1,12 +1,10 @@
 #!/usr/bin/env bash
-# Every string and plural in values/ must exist, with the same name and placeholders, in every
-# translated values-*/. Run after touching any strings*.xml. Exits 1 and lists what is wrong.
+
 set -euo pipefail
 cd "$(dirname "$0")/../app/src/main/res"
 exec python3 - <<'PY'
 import glob, os, re, sys
 
-# Brands and proper names stay as they are in every language.
 BRANDS = {"app_name", "settings_sponsorblock", "captions_look_skipjack"}
 PLACEHOLDER = re.compile(r"%(?:\d+\$)?[a-zA-Z]")
 

@@ -48,30 +48,21 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** A link in a video's description: [start]..[end) of [Description.text] goes to [url]. */
 @Immutable
 data class DescriptionLink(val start: Int, val end: Int, val url: String)
 
-/**
- * A video's description with its links. YouTube shows long links cut short ("https://play.google.com/store/apps/de...")
- * and keeps the real target only in the link itself, so flattening NewPipe's HTML to text lost both the
- * rest of the address and the tap. A cut link is shown whole here ([shownText]).
- */
 @Immutable
 data class Description(val text: String, val links: List<DescriptionLink> = emptyList()) {
     companion object {
         val Empty = Description("")
 
-        /** From NewPipe's HTML description (`<a href>` around every link, timestamp, hashtag and @mention). */
         fun fromHtml(html: String): Description {
             val spanned = HtmlCompat.fromHtml(html, HtmlCompat.FROM_HTML_MODE_COMPACT)
             return fromSpanned(spanned)
         }
 
-        /** From a plain-text description: bare web addresses become links. */
         fun fromPlain(text: String): Description = linkifyBare(text.trim(), emptyList())
 
-        /** [text] with [links], plus its bare web addresses outside them. */
         fun withBareLinks(text: String, links: List<DescriptionLink>): Description = linkifyBare(text, links)
 
         private fun fromSpanned(spanned: Spanned): Description {
@@ -92,7 +83,7 @@ data class Description(val text: String, val links: List<DescriptionLink> = empt
                 at = e
             }
             out.append(spanned, at, spanned.length)
-            // Trim, moving the links with the text.
+
             val lead = out.indexOfFirst { !it.isWhitespace() }.let { if (it < 0) out.length else it }
             val text = out.toString().trim()
             val moved = links.mapNotNull { l ->
@@ -105,7 +96,6 @@ data class Description(val text: String, val links: List<DescriptionLink> = empt
 
         private val BareUrl = Regex("""https?://[^\s<>"]+""")
 
-        /** Bare http(s) addresses outside [links] become links too (a trailing . , ) ! ? stays text). */
         private fun linkifyBare(text: String, links: List<DescriptionLink>): Description {
             val extra = BareUrl.findAll(text).mapNotNull { m ->
                 val trimmed = m.value.trimEnd('.', ',', ')', '!', '?', ';', ':', '\'', '"')
@@ -118,11 +108,6 @@ data class Description(val text: String, val links: List<DescriptionLink> = empt
     }
 }
 
-/**
- * The words a link shows: YouTube's own text, unless that text is the address cut short (or the
- * address itself) — then the whole address, written the way YouTube started it (with or without
- * the scheme / "www.").
- */
 internal fun shownText(display: String, url: String): String {
     val cut = display.trim().removeSuffix("...").removeSuffix("…").trimEnd()
     if (cut.length < 4 || url.isBlank()) return display
@@ -135,28 +120,25 @@ internal fun shownText(display: String, url: String): String {
     }
 }
 
-/** youtube.com/redirect?q=<target> → the target (NewPipe usually unwraps these already). */
 internal fun unwrapRedirect(url: String): String {
     val uri = runCatching { URI(url) }.getOrNull() ?: return url
     if (!isYouTubeHost(uri.host) || uri.path != "/redirect") return url
     return queryParam(uri.rawQuery, "q")?.takeIf { it.startsWith("http") } ?: url
 }
 
-/** Where a description link goes in nbtube. */
 sealed interface LinkTarget {
-    /** A timestamp of the video being watched. */
+
     data class Seek(val ms: Long) : LinkTarget
-    /** Another YouTube video (or short): plays in nbtube. */
+
     data class Video(val id: String) : LinkTarget
-    /** A YouTube channel (/channel/UC…, /@handle, /c/…, /user/…): the channel page. */
+
     data class Channel(val url: String) : LinkTarget
-    /** A #hashtag: searched for. */
+
     data class Search(val query: String) : LinkTarget
-    /** Anything else: the browser (or whichever app takes it). */
+
     data class Web(val url: String) : LinkTarget
 }
 
-/** What tapping [url] in the description of video [currentId] should do. */
 fun linkTarget(url: String, currentId: String?): LinkTarget {
     val target = unwrapRedirect(url)
     val uri = runCatching { URI(target) }.getOrNull() ?: return LinkTarget.Web(target)
@@ -187,24 +169,17 @@ fun linkTarget(url: String, currentId: String?): LinkTarget {
 
 private val VideoId = Regex("[A-Za-z0-9_-]{11}")
 
-/** A link's start time (t= / start=), or null. */
 fun linkStartMs(url: String): Long? {
     val uri = runCatching { URI(unwrapRedirect(url)) }.getOrNull() ?: return null
     return parseStartTime(queryParam(uri.rawQuery, "t") ?: queryParam(uri.rawQuery, "start"))
 }
 
-/** youtube.com/playlist?list=… → the playlist's id (a watch link with list= plays its video instead). */
 fun linkPlaylistId(url: String): String? {
     val uri = runCatching { URI(unwrapRedirect(url)) }.getOrNull() ?: return null
     if (!isYouTubeHost(uri.host) || uri.host.lowercase().startsWith("music.") || uri.path != "/playlist") return null
     return queryParam(uri.rawQuery, "list")?.takeIf { it.isNotBlank() }
 }
 
-/**
- * YouTube links opened in nbtube from other apps (GitHub #59): a link tapped in a browser / chat
- * (ACTION_VIEW, the manifest's youtube.com / youtu.be filters) or shared to nbtube as text
- * (ACTION_SEND). MainActivity routes [pending] like a description link.
- */
 object IncomingLinks {
     var pending by androidx.compose.runtime.mutableStateOf<String?>(null)
 
@@ -218,17 +193,13 @@ object IncomingLinks {
                 ?.let { AnyUrl.find(it)?.value?.trimEnd('.', ',', ')', '!', '?', ';', '\'', '"') }
             else -> null
         } ?: return
-        // Taken once: a window rebuilt with the same intent mustn't open it again.
+
         intent.action = null
         intent.data = null
         pending = url
     }
 }
 
-/**
- * vnd.youtube links (what some apps send straight to the YouTube app) as web links: "vnd.youtube:<id>",
- * "vnd.youtube://<id>?t=30", "vnd.youtube://www.youtube.com/watch?v=<id>", "vnd.youtube:///watch?v=<id>".
- */
 internal fun fromVndYouTube(data: String): String? {
     if (!data.startsWith("vnd.youtube:", ignoreCase = true)) return null
     val rest = data.substring("vnd.youtube:".length).trimStart('/')
@@ -247,23 +218,16 @@ internal fun fromVndYouTube(data: String): String? {
     }
 }
 
-/**
- * Which app opens YouTube links on this phone (Settings › About › Open YouTube links). An app can't verify a domain
- * that isn't its own, so on Android 12+ nbtube only gets youtube.com / youtu.be links once it's allowed under its
- * "Open by default" — and not even then while the YouTube app (verified for them) still has "Open supported links"
- * on: Android keeps a verified app over a picked one. Hence two steps when the YouTube app has them.
- */
 object YouTubeLinks {
     sealed interface Status {
-        /** Every kind of YouTube link opens in nbtube. */
+
         data object Mine : Status
-        /** Another app (the YouTube app, a mod of it) takes them: its links have to be turned off first. */
+
         data class OtherApp(val packageName: String, val label: String) : Status
-        /** A browser or Android's chooser takes them: only nbtube's own links to add. */
+
         data object NotYet : Status
     }
 
-    /** One link per host nbtube takes (the hosts Android's Add links lists). */
     private val Samples = listOf(
         "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
         "https://youtube.com/watch?v=dQw4w9WgXcQ",
@@ -280,7 +244,7 @@ object YouTubeLinks {
             val picked = pm.resolveActivity(view(url), android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
             if (picked == own) continue
             allOurs = false
-            // Android's chooser isn't among a link's handlers; a browser is among example.com's.
+
             if (picked != null && picked !in browsers && picked in handlers(pm, url)) {
                 val label = runCatching { pm.getApplicationLabel(pm.getApplicationInfo(picked, 0)).toString() }.getOrDefault(picked)
                 AppLog.i("MyTube", "links: $url opens in $picked")
@@ -291,7 +255,6 @@ object YouTubeLinks {
         return if (allOurs) Status.Mine else Status.NotYet
     }
 
-    /** Android's "Open by default" page of [packageName] (app info below Android 12). */
     fun openByDefault(packageName: String): android.content.Intent {
         val pkg = android.net.Uri.parse("package:$packageName")
         return if (android.os.Build.VERSION.SDK_INT >= 31) android.content.Intent(android.provider.Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS, pkg)
@@ -311,7 +274,6 @@ private fun videoOrSeek(id: String, t: String?, currentId: String?): LinkTarget 
     return LinkTarget.Seek(parseStartTime(t) ?: 0L)
 }
 
-/** YouTube's t= / start=: "70", "70s", "1m10s", "1h2m3s" → ms; null if unreadable. */
 internal fun parseStartTime(t: String?): Long? {
     if (t.isNullOrBlank()) return null
     t.toLongOrNull()?.let { return it * 1000 }
@@ -332,14 +294,8 @@ private fun queryParam(rawQuery: String?, name: String): String? =
         if (k == name) runCatching { URLDecoder.decode(p.substringAfter('=', ""), "UTF-8") }.getOrNull() else null
     }
 
-/** Runs a search from anywhere (a #hashtag tapped in a description); MainActivity provides it. */
 val LocalSearchOpener = androidx.compose.runtime.staticCompositionLocalOf<(String) -> Unit> { {} }
 
-/**
- * Comment text with its timestamps and web addresses as links (GitHub #66): "4:21" seeks video [videoId] (a
- * watch link with t=, so [linkTarget] makes it a seek on the open video). YouTube's comment data carries the
- * text alone here, so timestamps are found by their shape.
- */
 fun commentLinks(text: String, videoId: String?): Description {
     val stamps = if (videoId == null) emptyList() else Timestamp.findAll(text).mapNotNull { m ->
         val (h, mm, ss) = m.destructured
@@ -352,16 +308,10 @@ fun commentLinks(text: String, videoId: String?): Description {
     return Description.withBareLinks(text, stamps)
 }
 
-/** 4:21, 1:02:33 — not inside a longer run of digits and colons (a score "3:2:1", a time "12:30:45:10"). */
 private val Timestamp = Regex("""(?<![\d:])(?:(\d{1,2}):)?(\d{1,3}):(\d{2})(?![\d:])""")
 
-/** What a tapped link does, where one can be tapped (the open player provides it; elsewhere text stays plain). */
 val LocalLinkOpener = androidx.compose.runtime.staticCompositionLocalOf<((String) -> Unit)?> { null }
 
-/**
- * A link tapped in the player's description or comments: a timestamp of this video seeks, another video plays
- * here, a channel opens its page, a hashtag searches, the rest goes to the browser.
- */
 @androidx.compose.runtime.Composable
 fun rememberLinkOpener(state: PlayerState): (String) -> Unit {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -394,7 +344,6 @@ fun rememberLinkOpener(state: PlayerState): (String) -> Unit {
     }
 }
 
-/** [description]'s text with every link in the theme's primary, whole, and tappable through [onLink]; plain without it. */
 @androidx.compose.runtime.Composable
 fun LinkedText(
     description: Description,
@@ -450,11 +399,6 @@ private fun formatLinkPillLabel(rawLabel: String, url: String): String {
     return candidate
 }
 
-/**
- * The open player's description: tap-and-hold selectable text with links shown inline at their
- * original place as theme-adaptive pill chips, #hashtags shown inline as tag chips, and timestamps
- * as bold clickable links.
- */
 @androidx.compose.runtime.Composable
 fun DescriptionText(description: Description, state: PlayerState, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
@@ -541,7 +485,7 @@ fun DescriptionText(description: Description, state: PlayerState, modifier: Modi
                                 val textWidthDp = with(density) {
                                     textMeasurer.measure(tok.label, chipTextStyle, maxLines = 1).size.width.toDp()
                                 }
-                                // 9dp start + 13dp icon + 4dp gap + 10dp end + 3dp safety margin
+
                                 val widthDp = (textWidthDp + 39.dp).coerceAtMost(maxChipWidth)
                                 val widthSp = with(density) { widthDp.toSp() }
                                 appendInlineContent(id, alternateText = tok.copyText)
@@ -597,7 +541,7 @@ fun DescriptionText(description: Description, state: PlayerState, modifier: Modi
                                 val textWidthDp = with(density) {
                                     textMeasurer.measure(tok.tag, chipTextStyle, maxLines = 1).size.width.toDp()
                                 }
-                                // 7dp start + 7dp end + 3dp safety margin
+
                                 val widthDp = (textWidthDp + 17.dp).coerceAtMost(maxChipWidth)
                                 val widthSp = with(density) { widthDp.toSp() }
                                 val tagShape = RoundedCornerShape(6.dp)

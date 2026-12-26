@@ -94,20 +94,6 @@ import kotlin.math.sign
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/**
- * Fullscreen brightness and volume (GitHub issues #3 and #6): a vertical drag that starts on the
- * left [SideShare] of the video sets the screen's brightness, on the right the media volume; up
- * is more, [SwipeRangeShare] of the screen's height is the whole range. The Morph stack
- * ([LevelStack], GitHub #88) shows where it is. The middle keeps swipe down to leave fullscreen. Nothing
- * is taken before touch slop, so taps and double-tap seek are untouched. The brightness is the window's own
- * (the system setting is never changed) and goes back to the system's when fullscreen closes.
- * Either side can be turned off in Settings › Playback ([FullscreenSwipes], #62).
- * Brightness levels are on Android's own slider curve ([toSlider] / [fromSlider]), not the raw
- * linear value: on that, the top half of a drag barely changed anything, everything happened
- * in the bottom third, and the pill disagreed with the system slider (40% vs its 82%).
- * Past either end the finger keeps a little travel ([raw], drawn as a rubber band); pulled
- * [AutoAt] below 0 the brightness goes back to the system's own (Auto), past [AutoBackAt] it's manual again.
- */
 @Stable
 class FullscreenSliders(context: Context, private val view: View) {
     enum class Kind { Brightness, Volume }
@@ -117,28 +103,26 @@ class FullscreenSliders(context: Context, private val view: View) {
     private val audio = context.getSystemService(AudioManager::class.java)
     private val maxVolume = audio?.getStreamMaxVolume(AudioManager.STREAM_MUSIC)?.coerceAtLeast(1) ?: 1
 
-    /** What's being dragged right now (null: nothing). */
     var active by mutableStateOf<Kind?>(null)
         private set
-    /** The finger's level, 0..1 (fractional even for volume, so the stack follows the finger, not the steps). */
+
     var level by mutableFloatStateOf(0f)
         private set
-    /** The finger's level without the ends: below 0 / above 1 is how far it has pulled past them. */
+
     var raw by mutableFloatStateOf(0f)
         private set
-    /** Brightness handed back to the system (pulled past [AutoAt]). */
+
     var auto by mutableStateOf(false)
         private set
-    /** Last time a drag moved, so the stack fades out a moment after it stops. */
+
     var touchedAt by mutableStateOf(0L)
         private set
     var shown by mutableStateOf<Kind?>(null)
         private set
-    /** What TalkBack reads (a polite live region), throttled while dragging. */
+
     var spoken by mutableStateOf("")
         private set
 
-    /** What the number says: real volume steps for volume, the slider position for brightness. */
     val percent: Int
         get() = if (shown == Kind.Volume) ((level * maxVolume).roundToInt() * 100f / maxVolume).roundToInt() else (level * 100).roundToInt()
 
@@ -166,7 +150,6 @@ class FullscreenSliders(context: Context, private val view: View) {
         return true
     }
 
-    /** [fraction] of the full range; positive = more. */
     fun move(fraction: Float) {
         val kind = active ?: return
         raw = (raw + fraction).coerceIn(-OverTravel, 1f + OverTravel)
@@ -189,14 +172,14 @@ class FullscreenSliders(context: Context, private val view: View) {
                     }
                 }
             }
-            // Whole steps only; the level itself stays fractional so slow drags still get there.
+
             Kind.Volume -> {
                 level = raw.coerceIn(0f, 1f)
                 val step = (level * maxVolume).roundToInt()
                 if (step != audio?.getStreamVolume(AudioManager.STREAM_MUSIC)) audio?.setStreamVolume(AudioManager.STREAM_MUSIC, step, 0)
             }
         }
-        // Pushing on well past an end: one gentle bump per drag.
+
         if ((raw > 1f + WallAt || raw < -WallAt) && !walled && !(kind == Kind.Brightness && auto)) {
             walled = true
             buzz(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.CONTEXT_CLICK)
@@ -255,46 +238,39 @@ class FullscreenSliders(context: Context, private val view: View) {
 
     private fun buzz(constant: Int) { view.performHapticFeedback(constant) }
 
-    /**
-     * Where the brightness is now, as a slider position: the window's own if one is set, else the
-     * system's (which follows adaptive brightness too: Android writes what it picked into it).
-     */
     private fun currentBrightness(): Float {
         val own = activity?.window?.attributes?.screenBrightness ?: -1f
         if (own >= 0f) return toSlider(own)
         val system = runCatching { Settings.System.getInt(activity?.contentResolver, Settings.System.SCREEN_BRIGHTNESS) }.getOrDefault(128)
-        // The setting's 1..255 is the 0..1 brightness, linearly (BrightnessSynchronizer).
+
         return toSlider(((system - 1) / 254f).coerceIn(0f, 1f))
     }
 
     private fun setBrightness(slider: Float) {
         val window = activity?.window ?: return
-        // Never fully 0: some screens go black at 0 and the slider would look broken.
+
         window.attributes = window.attributes.apply { screenBrightness = fromSlider(slider).coerceAtLeast(0.002f) }
     }
 
-    /** Back to following the system's brightness. */
     fun releaseBrightness() {
         val window = activity?.window ?: return
         window.attributes = window.attributes.apply { screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE }
     }
 
     private companion object {
-        /** How far past either end the finger can still pull (share of the range). */
+
         const val OverTravel = 0.26f
-        /** Brightness pulled this far below 0 goes back to the system's (Auto)… */
+
         const val AutoAt = -0.14f
-        /** …and comes back to manual above this. */
+
         const val AutoBackAt = -0.06f
-        /** Past this beyond either end: one REJECT bump. */
+
         const val WallAt = 0.16f
         const val BrightnessTickGapMs = 45L
         const val SpeakGapMs = 400L
     }
 }
 
-// Android's brightness slider curve (SettingsLib BrightnessUtils, HLG-based): a slider position
-// 0..1 ↔ the linear 0..1 brightness a window sets. Equal drags then look like equal changes.
 private const val CurveR = 0.5f
 private const val CurveA = 0.17883277f
 private const val CurveB = 0.28466892f
@@ -312,21 +288,16 @@ internal fun fromSlider(slider: Float): Float {
     return (n / 12f).coerceIn(0f, 1f)
 }
 
-/**
- * One swipe over this share of the screen's height runs the whole range. 0.5.58 used the full
- * height: top to bottom took two full swipes (the author, 2026-10-29). Kept between [RangeMin] and
- * [RangeMax] so a short pane isn't twitchy and a tablet doesn't need an arm sweep (#88).
- */
 private const val SwipeRangeShare = 0.4f
 private val RangeMin = 130.dp
 private val RangeMax = 260.dp
-/** Share of the video's width, from each side, whose vertical drags set brightness / volume (leaves the middle 50% for pull-down exit and the drawer). */
+
 internal const val SideShare = 0.25f
-/** Starts this close to the top or bottom edge are left to the system's own swipes. */
+
 private val EdgeGuard = 28.dp
-/** The middle's swipe up opens the drawer past this far (or on a flick). */
+
 private val DrawerOpenDistance = 56.dp
-/** The middle's swipe down leaves fullscreen past this far, or on a flick ([ExitFlick] px/s). */
+
 private const val ExitDistancePx = 120f
 private const val ExitFlick = 1400f
 
@@ -336,25 +307,20 @@ fun rememberFullscreenSliders(): FullscreenSliders {
     val view = LocalView.current
     val sliders = remember(context, view) { FullscreenSliders(context, view) }
     DisposableEffect(sliders) { onDispose { sliders.releaseBrightness() } }
-    // The stack stays a moment after the finger lifts, so the last number can be read.
+
     LaunchedEffect(sliders.touchedAt, sliders.active) {
         if (sliders.active == null && sliders.shown != null) { delay(StackHoldMs); sliders.hide() }
     }
     return sliders
 }
 
-/**
- * The gestures: side drags go to [sliders]; middle drags follow [onPull] (how far down, in px) and
- * end in [onRelease]: `exit` when let go past [ExitDistancePx] or on a flick down (leave fullscreen),
- * else false (the picture eases back).
- */
 fun Modifier.fullscreenGestures(
     sliders: FullscreenSliders,
     onPull: (Float) -> Unit,
     onRelease: (exit: Boolean) -> Unit,
-    /** The middle's swipe UP (0.6.0, Neon's split): how far up it has pulled the drawer, in px… */
+
     onDrawerPull: ((Float) -> Unit)? = null,
-    /** …and, let go, whether the drawer should open (past [DrawerOpenDistance] or a flick up). */
+
     onDrawerRelease: ((open: Boolean) -> Unit)? = null,
 ) = pointerInput(sliders) {
     awaitEachGesture {
@@ -363,7 +329,7 @@ fun Modifier.fullscreenGestures(
         if (down.position.y < guard || down.position.y > size.height - guard) return@awaitEachGesture
         val x = down.position.x / size.width
         val kind = when {
-            // A side whose swipe is off in Settings (FullscreenSwipes) acts like the middle.
+
             x < SideShare && FullscreenSwipes.brightness -> FullscreenSliders.Kind.Brightness
             x > 1f - SideShare && FullscreenSwipes.volume -> FullscreenSliders.Kind.Volume
             else -> null
@@ -379,7 +345,7 @@ fun Modifier.fullscreenGestures(
                 sliders.end()
             }
         } else if (over < 0f && onDrawerPull != null && onDrawerRelease != null) {
-            // Up first: the drawer's, to the end (it never turns into the exit swipe).
+
             val tracker = VelocityTracker()
             tracker.addPosition(start.uptimeMillis, start.position)
             var up = -over
@@ -407,19 +373,9 @@ fun Modifier.fullscreenGestures(
     }
 }
 
-/* ---------------------------------------------------------------------------------------------
- * The Morph stack (GitHub #88; Neon's design, approved by the author 2026-11-24, docs/design/morph-stack-neon.html).
- * Ten slots in a column a third of the way in from the side being swiped (34% / 66% of the width), no box.
- * The slot at the level grows from a 7 dp dot into a 28 × 10 capsule in step with the finger; the top
- * one is 36 × 12 with a sheen; the number rides above it; a 44 dp badge sits underneath (volume: a
- * rounded square whose corners tighten as it rises; brightness: a 9-scallop sun that turns).
- * Everything that follows the finger is read in the draw pass straight from [FullscreenSliders], so it
- * never lags; the flourishes (pops, ring, nudge, rubber band, arrival) are clocks in [StackMotion] on top.
- * ------------------------------------------------------------------------------------------- */
-
 private const val StackHoldMs = 700L
 private const val Slots = 10
-private const val SlotPitch = 15.8f            // dp between slot centres
+private const val SlotPitch = 15.8f
 private const val DotSize = 7f
 private const val CapsuleW = 28f
 private const val CapsuleH = 10f
@@ -435,7 +391,7 @@ private val MutedInk = Color(0xFFE6E1E5)
 private val DimSun = Color(0xFF3B352C)
 private val DimSunInk = Color(0xFFF5E6C8)
 private val AutoInk = Color(0xFFFFF4D2)
-/** Brightness warms from amber at the bottom slot to sunlit cream at the top. */
+
 private val SunSlots = listOf(
     0xFFFFC458, 0xFFFFC964, 0xFFFFCE72, 0xFFFFD480, 0xFFFFDA8E,
     0xFFFFE09C, 0xFFFFE5AA, 0xFFFFEBB8, 0xFFFFF0C6, 0xFFFFF5D4,
@@ -444,28 +400,26 @@ private val SunSlots = listOf(
 private fun easeOutCubic(t: Float) = 1f - (1f - t).pow(3)
 private fun rubberBand(over: Float) = sign(over) * (1f - exp(-abs(over) * 3.2f)) * 0.28f
 
-/** A keyframe flourish: 0 → [peak] → 0 over [ms], its overall progress eased by [ease]. */
 private class StackClock(val ms: Float, val ease: CubicBezierEasing) {
     var t = -1f
     fun start() { t = 0f }
     fun step(dtMs: Float) { if (t >= 0f) { t += dtMs; if (t > ms) t = -1f } }
-    /** 0 at rest; 1 at the peak (halfway), back to 0 at the end (slightly past, with an overshooting ease). */
+
     fun tent(): Float {
         if (t < 0f) return 0f
         val p = ease.transform(t / ms)
         return if (p < 0.5f) p / 0.5f else 1f - (p - 0.5f) / 0.5f
     }
-    /** Plain eased progress 0..1 (for the ring). */
+
     fun progress(): Float = if (t < 0f) -1f else ease.transform(t / ms)
     val running get() = t >= 0f
 }
 
-/** The stack's own clocks. [frame] is read by the draw pass so every step redraws. */
 private class StackMotion {
     var frame by mutableIntStateOf(0)
     var alpha = 0f
-    var lift = 0f; var liftV = 0f                 // dp, arrival lift (11 → 0)
-    var over = 0f; var overV = 0f                 // rubber band, springs back after the finger lifts
+    var lift = 0f; var liftV = 0f
+    var over = 0f; var overV = 0f
     val fill = Array(Slots) { StackClock(240f, PopEase) }
     val drain = Array(Slots) { StackClock(180f, SettleEase) }
     val full = BooleanArray(Slots)
@@ -484,7 +438,7 @@ private class StackMotion {
     fun step(dtMs: Float, s: FullscreenSliders, reduced: Boolean) {
         val dt = dtMs / 1000f
         val kind = s.shown
-        // Arrival: fade 160 ms (100 reduced), lift 11 dp → 0 on a spring.
+
         if (kind != null && (shownKind != kind || alpha < 0.25f) && shownKind != kind) {
             if (!reduced && alpha < 0.25f) { lift = 11f; liftV = 0f }
             syncFull(s)
@@ -497,11 +451,11 @@ private class StackMotion {
         if (kind == null && alpha <= 0f) shownKind = null
         integrate(dt, 480f, 28f, { lift }, { lift = it }, { liftV }, { liftV = it }, 0f)
         if (reduced) { lift = 0f; liftV = 0f }
-        // The rubber band follows the finger while it's down and springs back once it lifts.
+
         val target = if (s.active != null) (if (s.raw > 1f) s.raw - 1f else if (s.raw < 0f) s.raw else 0f) else 0f
         if (s.active != null || reduced) { over = target; overV = 0f }
         else integrate(dt, 420f, 24f, { over }, { over = it }, { overV }, { overV = it }, 0f)
-        // Flourishes, only while dragging and never with reduced motion.
+
         val active = s.active != null && !reduced
         val fillTenths = if (s.auto) 0f else s.level * Slots
         for (i in 0 until Slots) {
@@ -539,7 +493,6 @@ private class StackMotion {
     }
 }
 
-/** Safe → warning amber → loud red colour ramp for the fullscreen volume bar. */
 internal fun volumeBarColor(level: Float, zero: Boolean = false): Color = when {
     zero -> MutedBadge
     level < 0.55f -> lerp(Color(0xFF16A34A), Color(0xFF22C55E), (level / 0.55f).coerceIn(0f, 1f))
@@ -547,7 +500,6 @@ internal fun volumeBarColor(level: Float, zero: Boolean = false): Color = when {
     else -> lerp(Color(0xFFF59E0B), Color(0xFFFF0033), ((level - 0.80f) / 0.20f).coerceIn(0f, 1f))
 }
 
-/** Dim cool slate → comfortable warm sunlit cream → bright amber ramp for brightness. */
 internal fun brightnessBarColor(level: Float, auto: Boolean = false, primary: Color = Sun): Color = when {
     auto -> lerp(primary, Color.White, 0.2f)
     level < 0.35f -> lerp(Color(0xFF64748B), Color(0xFF93C5FD), (level / 0.35f).coerceIn(0f, 1f))
@@ -555,7 +507,6 @@ internal fun brightnessBarColor(level: Float, auto: Boolean = false, primary: Co
     else -> lerp(Color(0xFFFDE68A), Color(0xFFF59E0B), ((level - 0.75f) / 0.25f).coerceIn(0f, 1f))
 }
 
-/** Clean vertical continuous bar HUD for fullscreen brightness and volume. */
 @Composable
 fun BoxScope.LevelStack(sliders: FullscreenSliders) {
     val reduced = rememberReducedMotion()
@@ -581,13 +532,13 @@ fun BoxScope.LevelStack(sliders: FullscreenSliders) {
     val autoLabel = androidx.compose.ui.res.stringResource(R.string.video_level_auto)
 
     Canvas(Modifier.fillMaxSize()) {
-        motion.frame // every motion step redraws
+        motion.frame
         val kind = motion.shownKind ?: return@Canvas
         val alpha = motion.alpha
         if (alpha <= 0f) return@Canvas
         val d = density
         val volume = kind == FullscreenSliders.Kind.Volume
-        // Narrow panes (split screen): keep the bar clear of the center tap area.
+
         val laneShare = if (size.width / d < 520f) (if (volume) 0.78f else 0.22f) else (if (volume) 0.70f else 0.30f)
         val auto = !volume && sliders.auto
         val level = if (auto) 0f else sliders.level.coerceIn(0f, 1f)
@@ -619,7 +570,6 @@ fun BoxScope.LevelStack(sliders: FullscreenSliders) {
             else -> Color.White
         }
 
-        // Percentage / Auto readout directly above the capsule.
         val label = if (auto) autoLabel else "$pct%"
         val style = baseStyle.merge(
             TextStyle(
@@ -645,7 +595,6 @@ fun BoxScope.LevelStack(sliders: FullscreenSliders) {
             val left = ox - barW / 2f
             val top = oy - barH / 2f
 
-            // Outer max-level pulse ring.
             val p = motion.ring.progress()
             if (p >= 0f) {
                 val expand = 10f * u * p
@@ -657,13 +606,11 @@ fun BoxScope.LevelStack(sliders: FullscreenSliders) {
                 )
             }
 
-            // Frosted dark capsule shell.
             shadowRoundRect(
                 left, top, barW, barH, radius,
                 Color(0xD9121212), 0.50f * alpha, 14f * d, 4f * d, alpha,
             )
 
-            // Subtle inner track and clipped smooth vertical fill.
             val trackL = left + pad
             val trackT = top + pad
             val trackW = barW - 2f * pad
@@ -696,7 +643,7 @@ fun BoxScope.LevelStack(sliders: FullscreenSliders) {
                         topLeft = Offset(trackL, fillTop),
                         size = Size(trackW, fillH),
                     )
-                    // Subtle sheen along the top crest of the rising bar.
+
                     if (!auto && fillH > 4f * u) {
                         drawRect(
                             Color.White.copy(alpha = 0.40f * alpha),
@@ -707,7 +654,6 @@ fun BoxScope.LevelStack(sliders: FullscreenSliders) {
                 }
             }
 
-            // Safe-volume marker at 80% so users can easily stay under the loud red zone.
             if (volume) {
                 val safeY = trackT + trackH * (1f - 0.80f)
                 drawLine(
@@ -718,7 +664,6 @@ fun BoxScope.LevelStack(sliders: FullscreenSliders) {
                 )
             }
 
-            // Subtle capsule rim border.
             drawRoundRect(
                 color = if (volume && level >= 0.80f) Color(0xFFFF0033).copy(alpha = 0.55f * alpha)
                 else Color.White.copy(alpha = 0.16f * alpha),
@@ -728,7 +673,6 @@ fun BoxScope.LevelStack(sliders: FullscreenSliders) {
                 style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.1f * u),
             )
 
-            // Icon centered near the bottom of the bar; switches ink cleanly when covered by the fill.
             val iconCenterY = trackT + trackH - 19f * u
             val covered = fillTop < iconCenterY + 6f * u && !isZero
             val iconTint = when {
@@ -758,7 +702,7 @@ fun BoxScope.LevelStack(sliders: FullscreenSliders) {
             glyph(icons.getValue(icon), Offset(ox, iconCenterY), 21f * u * bPop, iconTint, alpha, turn)
         }
     }
-    // What TalkBack reads, as a polite live region (nothing on screen).
+
     if (sliders.spoken.isNotEmpty()) {
         Box(Modifier.align(Alignment.Center).size(1.dp).semantics {
             liveRegion = LiveRegionMode.Polite
@@ -767,7 +711,6 @@ fun BoxScope.LevelStack(sliders: FullscreenSliders) {
     }
 }
 
-/** The mute "no": 0 → −4 → 3 → −1.5 → 0 dp. */
 private fun nudgeOffset(f: StackClock): Float {
     val p = f.progress()
     if (p < 0f) return 0f
@@ -789,10 +732,6 @@ private fun cookiePath(path: Path, radius: Float, bumps: Int, depth: Float) {
 
 private val ShadowPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
 
-/**
- * A filled round rect with a soft drop shadow ([shadowAlpha] black, [blur] and [dy] in px). Compose has no
- * drop shadow for a plain shape, so this goes through the framework paint (drawn on the GPU from Android 9).
- */
 private fun DrawScope.shadowRoundRect(
     left: Float, top: Float, width: Float, height: Float, radius: Float, color: Color,
     shadowAlpha: Float, blur: Float, dy: Float, alpha: Float = 1f,
@@ -811,7 +750,6 @@ private fun DrawScope.shadowRoundRect(
 private val CookieMatrix = android.graphics.Matrix()
 private val CookieDrawn = android.graphics.Path()
 
-/** [path] (dp, around 0,0) turned [turn]°, scaled by [scale] and centred on [cx], [cy], with the same soft shadow. */
 private fun DrawScope.shadowPath(
     path: Path, cx: Float, cy: Float, turn: Float, scale: Float, color: Color,
     shadowAlpha: Float, blur: Float, dy: Float, alpha: Float,
@@ -832,7 +770,6 @@ private fun DrawScope.shadowPath(
     }
 }
 
-/** An icon of [size] px centred on [center], tinted, turned [turn] degrees. */
 private fun DrawScope.glyph(painter: androidx.compose.ui.graphics.vector.VectorPainter, center: Offset, size: Float, tint: Color, alpha: Float, turn: Float) {
     withTransform({
         rotate(turn, center)

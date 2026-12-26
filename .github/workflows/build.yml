@@ -32,28 +32,28 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: nbtube-debug
+          name: yootube-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
       - name: Assemble release APK (minified; signed only when release secrets are configured)
         id: release
         env:
-          KEYSTORE_B64: ${{ secrets.NBTUBE_RELEASE_KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.NBTUBE_RELEASE_STORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.NBTUBE_RELEASE_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.NBTUBE_RELEASE_KEY_PASSWORD }}
+          KEYSTORE_B64: ${{ secrets.YOOTUBE_RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.YOOTUBE_RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.YOOTUBE_RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.YOOTUBE_RELEASE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           signed=false
           if [ -n "$KEYSTORE_B64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
-            keystore="$RUNNER_TEMP/nbtube-release.keystore"
+            keystore="$RUNNER_TEMP/yootube-release.keystore"
             printf '%s' "$KEYSTORE_B64" | base64 --decode > "$keystore"
             chmod 600 "$keystore"
-            export NBTUBE_RELEASE_STORE_FILE="$keystore"
-            export NBTUBE_RELEASE_STORE_PASSWORD="$STORE_PASSWORD"
-            export NBTUBE_RELEASE_KEY_ALIAS="$KEY_ALIAS"
-            export NBTUBE_RELEASE_KEY_PASSWORD="$KEY_PASSWORD"
+            export YOOTUBE_RELEASE_STORE_FILE="$keystore"
+            export YOOTUBE_RELEASE_STORE_PASSWORD="$STORE_PASSWORD"
+            export YOOTUBE_RELEASE_KEY_ALIAS="$KEY_ALIAS"
+            export YOOTUBE_RELEASE_KEY_PASSWORD="$KEY_PASSWORD"
             signed=true
           fi
           ./gradlew assembleRelease --console=plain --no-daemon
@@ -72,6 +72,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: "${{ steps.release.outputs.signed == 'true' && 'nbtube-release-signed' || 'nbtube-release-unsigned' }}"
+          name: "${{ steps.release.outputs.signed == 'true' && 'yootube-release-signed' || 'yootube-release-unsigned' }}"
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error

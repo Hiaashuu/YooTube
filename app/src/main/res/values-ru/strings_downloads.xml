@@ -1,30 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- ── Downloads (0.6.0) ─────────────────────────────────────────────── -->
-    <!-- Notification channel name in Android's settings. -->
+
     <string name="dl_channel">Загрузки</string>
-    <!-- The notification while videos download in the background. -->
+
     <string name="dl_notification_title">Скачивание для просмотра офлайн</string>
     <string name="dl_title">Загрузки</string>
-    <!-- The player's action pill and the long-press menu row. -->
+
     <string name="dl_action">Скачать</string>
     <string name="dl_action_waiting">Ожидание</string>
     <string name="dl_action_done">Скачано</string>
-    <!-- The pill while downloading: "46%". -->
+
     <string name="dl_percent">%1$s%%</string>
-    <!-- The Download sheet. -->
+
     <string name="dl_sheet_title">Скачать</string>
     <string name="dl_sheet_line">Работает без интернета, субтитры включены</string>
     <string name="dl_video">Видео</string>
     <string name="dl_sound_only">Только звук</string>
     <string name="dl_audio_only">Только аудио</string>
     <string name="dl_audio_only_line">Для подкастов и музыки</string>
-    <!-- A size that is only an estimate: "About 412 MB". -->
+
     <string name="dl_size_about">Около %1$s</string>
     <string name="dl_button_wifi">Скачать по Wi-Fi</string>
     <string name="dl_sheet_loading">Проверяем размеры…</string>
     <string name="dl_sheet_unavailable">Это видео сейчас нельзя скачать.</string>
-    <!-- Row states on the Downloads page. -->
+
     <string name="dl_waiting_wifi">Ожидание Wi-Fi</string>
     <string name="dl_waiting_room">Ожидание свободного места</string>
     <string name="dl_downloading">Скачивание %1$s%%</string>
@@ -33,9 +32,9 @@
     <string name="dl_ready">Готово</string>
     <string name="dl_offline">Офлайн</string>
     <string name="dl_audio">Аудио</string>
-    <!-- Storage line on the Downloads page: "1.4 GB on this phone". -->
+
     <string name="dl_used">%1$s из %2$s</string>
-    <!-- "Automatic: 0.8 GB of 4 GB". -->
+
     <string name="dl_auto_used">Авто: %1$s из %2$s</string>
     <plurals name="dl_count">
         <item quantity="one">%1$s видео</item>
@@ -58,7 +57,7 @@
     <string name="dl_started_wifi">Скачается по Wi-Fi</string>
     <string name="dl_open">Открыть Загрузки</string>
     <string name="dl_library_line">Смотреть без интернета</string>
-    <!-- Settings › Downloads -->
+
     <string name="settings_downloads">Загрузки</string>
     <string name="dl_set_manage">Управление загрузками</string>
     <string name="dl_set_automatic">Автоматические</string>
@@ -75,7 +74,7 @@
     <string name="dl_any_network">Любая сеть</string>
     <string name="dl_set_space">Место для загрузок</string>
     <string name="dl_set_space_line">Когда место заканчивается, сначала удаляются просмотренные загрузки, самые старые. Остальные ждут.</string>
-    <!-- "4 GB" -->
+
     <string name="dl_gb">%1$s GB</string>
     <string name="dl_set_quality">Качество автозагрузок</string>
     <string name="dl_note">Во время воспроизведения ничего не удаляется. Непросмотренные загрузки остаются, пока вы их не удалите.</string>

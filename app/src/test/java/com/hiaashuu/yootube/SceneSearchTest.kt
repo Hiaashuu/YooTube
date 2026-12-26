@@ -6,7 +6,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Scene Search foundation: transcript segments, normalized local queries, excerpts and timestamps. */
 class SceneSearchTest {
     private val video = VideoItem(
         id = "vid-1",
@@ -54,7 +53,7 @@ class SceneSearchTest {
         assertEquals("Café résumé", segs[0].text)
         assertEquals("cafe resume", segs[0].normalized)
         assertEquals(SceneSourceTranscript, segs[0].source)
-        // A zero-length cue still gets a valid, positive range.
+
         assertEquals(6000L, segs[1].startMs)
         assertTrue(segs[1].endMs > segs[1].startMs)
         assertTrue(segs.all { it.videoId == "vid-1" && it.language == "en" })
@@ -65,14 +64,14 @@ class SceneSearchTest {
         assertNull(sceneFtsQuery("   "))
         assertNull(sceneFtsQuery("?!..."))
         assertEquals("norm:memory* AND norm:palace*", sceneFtsQuery("Memory, PALACE*"))
-        // FTS operators and quotes in raw user input never reach the expression.
+
         assertEquals("norm:not* AND norm:in* AND norm:or* AND norm:memory*", sceneFtsQuery("NOT \"in\" OR (memory)"))
-        // Accents fold, duplicates collapse, and very long words are clipped.
+
         assertEquals("norm:cafe* AND norm:resume*", sceneFtsQuery("Café CAFE résumé"))
         val long = sceneFtsQuery("a".repeat(200))!!
         assertTrue(long.startsWith("norm:"))
         assertTrue(long.length <= 48 + "norm:*".length)
-        // At most eight distinct tokens.
+
         assertEquals(8, sceneFtsQuery("a b c d e f g h i j")!!.split(" AND ").size)
     }
 
@@ -84,7 +83,7 @@ class SceneSearchTest {
         assertTrue(excerpt.contains("memory palace"))
         assertTrue(excerpt.startsWith("…"))
         assertTrue(excerpt.endsWith("…"))
-        // Short lines stay verbatim, whitespace collapsed.
+
         assertEquals("one two three", sceneExcerpt("  one\n two\tthree  ", "one", 80))
     }
 

@@ -7,16 +7,11 @@ import kotlinx.coroutines.withContext
 import okhttp3.Request
 import org.json.JSONObject
 
-/**
- * Return YouTube Dislike (returnyoutubedislikeapi.com): the count next to the dislike button. Third-party and
- * anonymous — it gets the video id and nothing else, as SponsorBlock's lookups do. The answer is kept for this
- * run; a video it doesn't know, or a request that fails, shows no count rather than a wrong one.
- */
 object Dislikes {
     private const val TAG = "MyTube"
     private const val MAX = 500
     private val cache = LinkedHashMap<String, Long>()
-    /** The API asks for at most one request a second. */
+
     private val gate = Mutex()
 
     fun cached(id: String): Long? = synchronized(cache) { cache[id] }
@@ -44,7 +39,6 @@ object Dislikes {
         }
     }
 
-    /** The API's answer's `dislikes`; null when there's none to show (none yet, or unknown). */
     internal fun parse(body: String): Long? =
         runCatching { JSONObject(body).optLong("dislikes", 0) }.getOrNull()?.takeIf { it > 0 }
 }

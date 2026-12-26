@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- ── Your feed: filters for Home and Subscriptions (0.6.0) ─────────────── -->
+
     <string name="feed_title">Votre fil</string>
-    <!-- The header's filter button (for screen readers). -->
+
     <string name="feed_filters">Filtres du fil</string>
     <plurals name="feed_hiding">
         <item quantity="one">%1$s vidéo masquée en ce moment</item>
@@ -13,26 +13,26 @@
     <string name="feed_hide_watched_line">Regardées jusqu\'au bout dans YooTube, ou presque</string>
     <string name="feed_shorter_than">Masquer les vidéos de moins de</string>
     <string name="feed_off">Désactivé</string>
-    <!-- "3 min" -->
+
     <string name="feed_minutes">%1$s min</string>
     <string name="feed_muted_words">Mots masqués</string>
     <string name="feed_add">Ajouter</string>
     <string name="feed_word_hint">Un mot ou une expression</string>
     <string name="feed_add_word">Ajouter un mot</string>
-    <!-- Remove a muted word or channel (for screen readers). -->
+
     <string name="feed_unmute">Débloquer %1$s</string>
     <string name="feed_muted_channels">Chaînes bloquées</string>
     <string name="feed_muted_channels_none">Maintenez une vidéo pour bloquer sa chaîne</string>
     <string name="feed_subscription_shorts">Shorts des abonnements</string>
     <string name="feed_subscription_shorts_line">Une rangée des Shorts de vos abonnements sur l\'accueil et Abonnements, même si l\'onglet Shorts est désactivé</string>
-    <!-- Long-press menu row, and its note. -->
+
     <string name="feed_mute_channel">Bloquer cette chaîne</string>
     <string name="feed_muted">%1$s bloquée</string>
     <string name="feed_filtered_out_title">Tout ici est filtré</string>
     <string name="feed_filtered_out_body">Vos filtres masquent toutes les vidéos chargées jusqu\'ici.</string>
     <string name="feed_edit_filters">Modifier les filtres</string>
     <string name="feed_load_more">Charger plus</string>
-    <!-- ── Subscription groups ── -->
+
     <string name="feed_group_all">Tous</string>
     <string name="feed_group_add">Groupe</string>
     <string name="feed_group_new">Nouveau groupe</string>
@@ -49,7 +49,7 @@
     <string name="feed_unwatched_only">Non vues uniquement</string>
     <string name="feed_group_empty_title">Rien de nouveau dans %1$s</string>
     <string name="feed_group_empty_body">Rien de ces chaînes dans les vidéos chargées jusqu\'ici.</string>
-    <!-- ── Watch later by length ── -->
+
     <string name="feed_wl_any">Toute durée</string>
     <string name="feed_wl_under10">Moins de 10 min</string>
     <string name="feed_wl_10to30">10–30 min</string>

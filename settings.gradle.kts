@@ -14,5 +14,5 @@ dependencyResolutionManagement {
         maven("https://jitpack.io")
     }
 }
-rootProject.name = "NBtube"
+rootProject.name = "YooTube"
 include(":app")

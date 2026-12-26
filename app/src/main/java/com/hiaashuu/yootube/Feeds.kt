@@ -57,28 +57,18 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-/** Pages in a row that add nothing to show before a narrowed feed stops paging by itself ([FeedList]). */
 private const val DryLoadsMax = 3
 
-/** A pageable list of videos (the account's home, subscriptions, history; a playlist; a channel's tab). */
 @Stable
 class FeedState(
     private val scope: CoroutineScope,
-    /** Warm up the stream data of the first videos once a page lands (Home, Subscriptions). */
+
     private val prefetchTop: Int = 0,
-    /**
-     * Home: every refresh should bring different suggestions, as in the YouTube app. The
-     * signed-in web feed returns much the same first page each time, so a refresh reads
-     * on into the recommendation stream and keeps only videos not yet shown this session.
-     */
+
     private val freshOnRefresh: Boolean = false,
-    /** Called with Home's plain first page when it lands, so the next launch can show it at once. */
+
     private val onFirstPage: (List<VideoItem>) -> Unit = {},
-    /**
-     * The region/language context this feed's pages belong to. Regional feeds (Home) pass the
-     * current request context: a page or token from another context is discarded instead of
-     * being shown or sent back under the new country.
-     */
+
     private val contextKey: () -> String = { "" },
     private val loader: suspend (next: String?) -> FeedPage,
 ) {
@@ -88,84 +78,75 @@ class FeedState(
         private set
     var error by mutableStateOf<String?>(null)
         private set
-    /** Bumped when a refresh lands; lists scroll back to the top on it. */
+
     var generation by mutableStateOf(0)
         private set
-    /** A pull/button refresh is running (the first load shows its own spinner). */
+
     var refreshing by mutableStateOf(false)
         private set
-    /** The category chips YouTube put over the feed's first page (Home); empty when it sent none. */
+
     var chips by mutableStateOf<List<FeedChip>>(emptyList())
         private set
-    /** The first page's Shorts (Subscriptions' shelf, #96); empty for other feeds. */
+
     var shorts by mutableStateOf<List<VideoItem>>(emptyList())
         private set
-    /** Home: signed-in discovery failed and this page came from public anonymous Explore. */
+
     var fallback by mutableStateOf(false)
         private set
-    /** Home: public Home had no videos, so this page came from the regional search fallback. */
+
     var searchFallback by mutableStateOf(false)
         private set
-    /** The chip whose feed is shown; null = the plain feed (the chip without a token, "All"). */
+
     var chip by mutableStateOf<FeedChip?>(null)
         private set
     private var next: String? = null
-    /** Context of the page [next] came with; continuation tokens are never reused across contexts. */
+
     private var tokenContext: String? = null
-    /** Context of [chips]; their tokens are continuations of the same regional feed. */
+
     private var chipsContext: String? = null
     private var loaded = false
-    /** When the first page shown last landed (elapsedRealtime); 0 before. */
+
     private var landedAt = 0L
-    /** Ids already put in front of the user this session (fresh-refresh feeds only). */
+
     private val shown = HashSet<String>()
     private var job: Job? = null
-    /** Monotonic operation id so a cancelled/superseded job never clears a newer load's flags. */
+
     private var op = 0
     val hasMore get() = next != null
-    /** The next page's token (for a pager that pages on by itself, like Shorts over a channel's list). */
+
     val nextToken get() = next
-    /** Not asked for yet: about to load (a list shows its spinner from the first frame, never nothing). */
+
     val waiting get() = !loaded
-    /** A page from the loader has landed this session (not only a seeded disk cache). */
+
     val fetched get() = landedAt != 0L
-    /** Loaded, and YouTube sent no videos at all (no error either). */
+
     val loadedEmpty get() = loaded && !loading && error == null && videos.isEmpty()
 
     fun ensureLoaded() { if (!loaded && !loading) refresh() }
 
-    /** Shows a saved first page at once; the fresh load that follows replaces it. */
     fun seed(items: List<VideoItem>) {
         if (videos.isNotEmpty() || items.isEmpty()) return
         videos = items
         loaded = true
     }
 
-    /** Takes video [id] out of the list at once (removed from a playlist); where it was, or -1. */
     fun removeLocally(id: String): Int {
         val i = videos.indexOfFirst { it.id == id }
         if (i >= 0) videos = videos.toMutableList().also { it.removeAt(i) }
         return i
     }
 
-    /** Puts [video] back at [index] (an Undo, or the account refused the removal). */
     fun putBack(index: Int, video: VideoItem) {
         if (videos.any { it.id == video.id }) return
         videos = videos.toMutableList().also { it.add(index.coerceIn(0, it.size), video) }
     }
 
-    /** The first page shown landed more than [ms] ago (false while nothing has). */
     fun olderThan(ms: Long) = landedAt != 0L && android.os.SystemClock.elapsedRealtime() - landedAt > ms
 
-    /** Pull/button refresh: reloads what's shown, the chosen chip's feed included. */
     fun refresh() = load(fresh = true)
 
-    /**
-     * Shows [pick]'s feed from its first page. The plain chip ("All"), or the chip already
-     * shown, goes back to the plain feed. The chips row stays as it is meanwhile.
-     */
     fun selectChip(pick: FeedChip) {
-        // A chip token belongs to the region/language that produced the chips row.
+
         val staleToken = pick.token != null && !tokenMatchesContext(chipsContext, contextKey())
         if (staleToken) return
         chip = if (pick.token == null || pick.title == chip?.title) null else pick
@@ -173,11 +154,6 @@ class FeedState(
         load(fresh = false)
     }
 
-    /**
-     * Loads the first page of what's chosen. The plain feed takes its chips from the answer;
-     * [fresh]: a refresh of a fresh-on-refresh feed reads on to unseen videos. A chip's feed is
-     * a continuation of the plain one, so its first page is the loader's page for its token.
-     */
     private fun load(fresh: Boolean) {
         loaded = true
         loading = true
@@ -190,7 +166,7 @@ class FeedState(
         val ctx = contextKey()
         job = scope.launch {
             if (contextKey() != ctx) {
-                // Country changed before this request started: never send an old token under it.
+
                 if (myOp == op) { loading = false; refreshing = false }
                 return@launch
             }
@@ -201,9 +177,9 @@ class FeedState(
                     else -> loader(null)
                 }
             }
-            if (!isActive || myOp != op) return@launch // a newer load took over
+            if (!isActive || myOp != op) return@launch
             if (contextKey() != ctx) {
-                // The country changed while this page was in flight: never show it under the new context.
+
                 loading = false; refreshing = false
                 return@launch
             }
@@ -239,7 +215,7 @@ class FeedState(
         if (loading || loadingAll) return
         val ctx = contextKey()
         if (!tokenMatchesContext(tokenContext, ctx)) {
-            // Never send a continuation token from another country/language context.
+
             next = null; tokenContext = null
             return
         }
@@ -280,16 +256,9 @@ class FeedState(
         }
     }
 
-    /** [loadAll] is paging through to the end. */
     var loadingAll by mutableStateOf(false)
         private set
 
-    /**
-     * Pages on to the end of the list, each page shown as it lands: a search inside Watch later / Liked videos
-     * has to see every video (1,667 of them in 17 pages, ~11 s, on the author's Watch later, 2026-11-20). Waits for a
-     * load already running; a refresh cancels it ([job]); stops at the first failure ([error] set, Try again
-     * calls this again).
-     */
     fun loadAll(onPage: ((List<VideoItem>) -> Unit)? = null) {
         if (next == null || loadingAll) return
         loadingAll = true
@@ -298,8 +267,7 @@ class FeedState(
         job = scope.launch {
             var ownedOp = -1
             try {
-                // Let an already running page finish normally (its generation stays valid), then
-                // take over ownership of the list and flags for the paging loop.
+
                 previous?.join()
                 if (!isActive) return@launch
                 ownedOp = ++op
@@ -321,7 +289,7 @@ class FeedState(
                     if (added.isNotEmpty()) onPage?.invoke(added)
                 }
             } finally {
-                // A newer load/reset owns the flags; a cancelled or superseded job never clears them.
+
                 if (ownedOp != -1 && ownedOp == op) {
                     loading = false
                     loadingAll = false
@@ -330,10 +298,6 @@ class FeedState(
         }
     }
 
-    /**
-     * Unseen videos only: reads up to [FRESH_PAGES] pages into the feed until there are
-     * [FRESH_TARGET]. If YouTube has nothing new at all, falls back to the plain first page.
-     */
     private suspend fun loadFresh(ctx: String): FeedPage {
         if (contextKey() != ctx) throw kotlinx.coroutines.CancellationException("Country changed")
         val first = loader(null)
@@ -342,7 +306,7 @@ class FeedState(
         first.videos.filter { it.id !in shown }.forEach { fresh[it.id] = it }
         var pages = 1
         while (fresh.size < FRESH_TARGET && token != null && pages < FRESH_PAGES) {
-            // Never send a continuation token from one country to another mid-refresh.
+
             if (contextKey() != ctx) throw kotlinx.coroutines.CancellationException("Country changed")
             val page = loader(token)
             page.videos.filter { it.id !in shown }.forEach { fresh.putIfAbsent(it.id, it) }
@@ -405,37 +369,25 @@ internal fun homeCacheFromJson(text: String?): List<VideoItem> {
     }.getOrDefault(emptyList())
 }
 
-/**
- * Home's public regional discovery works for everyone: signed in, signed out and Guest Mode.
- * Account personalization is separate and still requires a real signed-in, non-guest session.
- */
 internal fun homeDiscoveryAllowed(signedIn: Boolean, guestMode: Boolean): Boolean = true
 
-/** Whether Home may use the account-personalized "For you" source rather than public Explore. */
 internal fun personalizationAllowed(signedIn: Boolean, guestMode: Boolean): Boolean = signedIn && !guestMode
 
-/** Home's explicit discovery mode: public regional Explore, or account-personalized For you. */
 enum class DiscoveryMode(val storageKey: String, @StringRes val labelRes: Int) {
     Explore("explore", R.string.home_mode_explore),
     ForYou("for_you", R.string.home_mode_for_you),
 }
 
-/**
- * Everything the signed-in tabs show, kept above the tab switcher so it survives tab changes.
- * Subscriptions and its channel row are read ahead in the background once Home is in
- * ([warmUp]), and the row is kept on disk ([CHANNELS_PREFS]) so it's there from the first frame
- * on the next start: both used to wait for the tab, the row a few seconds after the videos.
- */
 @Stable
 class LibraryData internal constructor(
     private val scope: CoroutineScope,
     initialPrefs: SharedPreferences?,
     private val sources: Sources = Sources(),
-    /** Home can load public discovery; a seam for tests. */
+
     private val homeAllowed: () -> Boolean = { homeDiscoveryAllowed(Account.signedIn, GuestMode.active) },
-    /** Whether account-personalized Home can be selected; a seam for tests. */
+
     private val canPersonalize: () -> Boolean = { personalizationAllowed(Account.signedIn, GuestMode.active) },
-    /** Production: open SharedPreferences, parse cached Home/channels and seed off the main thread. */
+
     private val asyncCache: Boolean = false,
     private val prefsContext: Context? = null,
 ) {
@@ -450,7 +402,6 @@ class LibraryData internal constructor(
         prefsContext = context.applicationContext,
     )
 
-    /** The network calls behind the library's feeds; tests substitute fakes. */
     class Sources(
         val home: suspend (String?) -> FeedPage = { InnerTube.home(it) },
         val subscriptions: suspend (String?) -> FeedPage = { InnerTube.subscriptionsFeed(it) },
@@ -459,13 +410,12 @@ class LibraryData internal constructor(
         val channels: suspend () -> List<ChannelRef> = { InnerTube.channels() },
         val playlists: suspend () -> List<PlaylistRef> = { InnerTube.playlists() },
         val playlist: (String) -> suspend (String?) -> FeedPage = { id -> { next -> InnerTube.playlist(id, next) } },
-        /** Truly anonymous public regional Home discovery (also the fallback for failed sign-in). */
+
         val explore: suspend (String?) -> FeedPage = { InnerTube.explore(it) },
-        /** Anonymous regional search fallback when public Home answered without videos. */
+
         val exploreSearch: suspend (String?) -> FeedPage = { InnerTube.exploreSearch(it) },
     )
 
-    /** The mode the user picked; guests and signed-out users always get public Explore. */
     private var selectedDiscoveryMode by mutableStateOf(
         if (asyncCache) DiscoveryMode.Explore
         else DiscoveryMode.entries.firstOrNull { it.storageKey == prefs?.getString(KEY_HOME_MODE, null) } ?: DiscoveryMode.Explore,
@@ -475,13 +425,8 @@ class LibraryData internal constructor(
 
     private fun homeContext(): String = CountryPreference.contextKey + ";" + effectiveDiscoveryMode.storageKey
 
-    /**
-     * Whether the current Home feed's continuation tokens came from the anonymous public fallback
-     * rather than the signed-in source. Continuations must stay anonymous then: never attach the
-     * account session to a public Explore token (and never send a signed-in token anonymously).
-     */
     private var homeUsesPublicContinuation = false
-    /** Whether the current public Home fallback came from regional search, so its tokens go there. */
+
     private var homeUsesSearchFallback = false
 
     val home = FeedState(
@@ -510,7 +455,7 @@ class LibraryData internal constructor(
                 sources.exploreSearch(next)
             } else {
                 val page = sources.explore(next)
-                // Only this same context's first page decides how its continuations are routed.
+
                 if (next == null && homeContext() == ctx) homeUsesSearchFallback = page.searchFallback
                 page
             }
@@ -518,7 +463,7 @@ class LibraryData internal constructor(
             if (homeUsesSearchFallback) sources.exploreSearch(next) else sources.explore(next)
         } else {
             val page = sources.home(next)
-            // Only the first page of this same context decides how its continuations are routed.
+
             if (next == null && homeContext() == ctx) {
                 homeUsesPublicContinuation = page.fallback
                 homeUsesSearchFallback = page.searchFallback
@@ -542,8 +487,7 @@ class LibraryData internal constructor(
 
     init {
         if (asyncCache) {
-            // Opening preferences, decoding cached Home/channels and checking the mode are JSON/disk work:
-            // do them off the main thread, then seed the feed on main before the network page lands.
+
             scope.launch {
                 val loaded = withContext(Dispatchers.IO) {
                     val store = prefsContext?.getSharedPreferences(CHANNELS_PREFS, Context.MODE_PRIVATE) ?: return@withContext null
@@ -563,20 +507,20 @@ class LibraryData internal constructor(
                     home.seed(loaded.home)
                     if (homeAllowed() && !home.loading && !home.fetched) home.refresh()
                 } else if (loaded.home.isNotEmpty()) {
-                    // Old country/mode context: never show it under the new one.
+
                     loaded.prefs.edit().remove(KEY_HOME).remove(KEY_HOME_CONTEXT).apply()
                     if (homeAllowed() && !home.loading && !home.fetched) home.refresh()
                 }
             }
         } else {
-            // Last session's Home shows from the first frame; refresh() fetches the real page over it.
+
             val cached = homeCacheFromJson(prefs?.getString(KEY_HOME, null))
             val cachedContext = prefs?.getString(KEY_HOME_CONTEXT, null)
             if (cached.isNotEmpty() && (cachedContext == null || cachedContext == homeContext())) {
                 home.seed(cached)
                 if (homeAllowed()) home.refresh()
             } else if (cached.isNotEmpty()) {
-                // Old country/mode context: never show it under the new one.
+
                 prefs?.edit()?.remove(KEY_HOME)?.remove(KEY_HOME_CONTEXT)?.apply()
                 if (homeAllowed()) home.refresh()
             }
@@ -586,19 +530,18 @@ class LibraryData internal constructor(
         private set
     private var playlistsLoadedAt = 0L
     private var channelsJob: Job? = null
-    /** Subscriptions has been on screen since it was last (re)loaded. */
+
     private var subscriptionsShown = false
 
-    /** Once per session (the kept row shows meanwhile); again only after [reset]. */
     fun ensureChannels() {
         if (channelsJob != null) return
         channelsJob = scope.launch {
             runCatching { sources.channels() }
                 .onSuccess { channels = it; writeChannels(it); PersonalFeed.syncSubscribedChannels(it) }
-                .onFailure { channelsJob = null } // the next look at the tab tries again
+                .onFailure { channelsJob = null }
         }
     }
-    /** Keeps library playlists fresh without refetching on every tab visit; pull-to-refresh passes [force]. */
+
     fun loadPlaylists(force: Boolean = false) {
         val now = android.os.SystemClock.elapsedRealtime()
         if (!force && playlistsLoadedAt != 0L && now - playlistsLoadedAt < PLAYLISTS_STALE_MS) return
@@ -610,10 +553,6 @@ class LibraryData internal constructor(
         }
     }
 
-    /**
-     * Signed in: reads Subscriptions and its channel row ahead, once Home's first page is in (so
-     * it never competes with what's on screen), or after [WARM_UP_WAIT_MS] if Home isn't asked for.
-     */
     suspend fun warmUp() {
         withTimeoutOrNull(WARM_UP_WAIT_MS) { snapshotFlow { home.waiting || home.loading }.first { !it } }
         if (!Account.signedIn) return
@@ -621,10 +560,6 @@ class LibraryData internal constructor(
         ensureChannels()
     }
 
-    /**
-     * The Subscriptions tab is on screen. A page read ahead long ago is reloaded before it's seen,
-     * and so is one whose read-ahead failed (a blip at start shouldn't greet the tab with an error).
-     */
     fun showSubscriptions() {
         val failedAhead = subscriptions.error != null && subscriptions.videos.isEmpty() && !subscriptions.loading
         if (!subscriptionsShown && (failedAhead || subscriptions.olderThan(STALE_AHEAD_MS))) subscriptions.refresh()
@@ -633,7 +568,6 @@ class LibraryData internal constructor(
         ensureChannels()
     }
 
-    /** Home shows the subscriptions' Shorts row: load the feed, or reload a page read over 10 min ago. */
     fun subscriptionsForHome() {
         if (subscriptions.loading) return
         if (subscriptions.olderThan(STALE_AHEAD_MS)) subscriptions.refresh() else subscriptions.ensureLoaded()
@@ -643,11 +577,6 @@ class LibraryData internal constructor(
         if (LocalPlaylists.isLocal(id)) FeedState(scope) { FeedPage(LocalPlaylists.videos(id), null) }
         else FeedState(scope) { sources.playlist(id)(it) }
 
-    /**
-     * Country Experience changed: cancel Home's in-flight load, drop only Home's regional
-     * discovery cache and reload it when Home can show. Subscriptions, history, notifications,
-     * channels and playlists are account data, not regional discovery, and stay untouched.
-     */
     fun onCountryChanged() {
         homeUsesPublicContinuation = false
         homeUsesSearchFallback = false
@@ -656,11 +585,6 @@ class LibraryData internal constructor(
         if (homeAllowed()) home.refresh()
     }
 
-    /**
-     * Switches Home between public regional Explore and account-personalized For you. Only
-     * Home's cache/tokens belong to the old mode: cancel its in-flight load, drop its cache and
-     * reload in the new context. Account data and public feeds stay as they are.
-     */
     fun setDiscoveryMode(mode: DiscoveryMode) {
         if (mode == DiscoveryMode.ForYou && !canPersonalize()) return
         if (mode == discoveryMode) return
@@ -673,11 +597,6 @@ class LibraryData internal constructor(
         if (homeAllowed()) home.refresh()
     }
 
-    /**
-     * Called immediately after signing in (or switching to a signed-in account): switches Home to
-     * personalized "For you", clears anonymous discovery cache, and syncs Home, Subscriptions,
-     * channels and playlists right away.
-     */
     fun onSignedIn() {
         selectedDiscoveryMode = DiscoveryMode.ForYou
         homeUsesPublicContinuation = false
@@ -733,18 +652,13 @@ class LibraryData internal constructor(
         const val KEY_HOME_CONTEXT = "home_context"
         const val KEY_HOME_MODE = "home_mode"
         const val WARM_UP_WAIT_MS = 6_000L
-        /** A Subscriptions page read ahead this long before the tab is first opened is read again. */
+
         const val STALE_AHEAD_MS = 10 * 60_000L
-        /** Playlist list reused across tab visits for this long before reading it again. */
+
         const val PLAYLISTS_STALE_MS = 5 * 60_000L
     }
 }
 
-/**
- * A list state that animates back to the top whenever [signal] changes (tapping the
- * already-selected tab). The value it was created with is ignored, so merely showing a
- * tab never scrolls it.
- */
 @Composable
 fun rememberScrollToTop(signal: Int, state: LazyListState = rememberLazyListState()): LazyListState {
     val initial = remember { signal }
@@ -752,43 +666,32 @@ fun rememberScrollToTop(signal: Int, state: LazyListState = rememberLazyListStat
     return state
 }
 
-/** The narrowest a card gets in a grid: one a row on a phone, two on an open Fold, four on a landscape tablet. */
 private val GridCardMin = 280.dp
 
-/**
- * Cards a row on this window (Rail 3 grids): the page's width (right of the rail) over [GridCardMin], at most four.
- * A wide window always gets two: an upright 600–643 dp tablet (Galaxy Tab A, Lenovo Tab M8) has under 560 dp
- * right of the rail and showed one phone card stretched across it (a Threads report, 2026-11-04).
- */
 @Composable
 fun gridColumns(): Int {
     val window = LocalWindowLayout.current
     val width = LocalConfiguration.current.screenWidthDp.dp - if (window.wide) RailWidth else 0.dp
-    // A TV is seen from across the room at 960 dp: four a row, as TV apps do (three at 280 looked like a tablet's).
+
     return (width / if (window.tv) TvCardMin else GridCardMin).toInt().coerceIn(if (window.wide) 2 else 1, 4)
 }
 
-/** A TV's narrowest card (Android TV, Tv.kt). */
 private val TvCardMin = 200.dp
 
-/**
- * Video cards, [columns] a row: a grid kept inside the page's LazyColumn, so headers and the
- * trailing loader stay ordinary items. One column is exactly the phone's list.
- */
 fun LazyListScope.videoCards(
     videos: List<VideoItem>,
     columns: Int,
     onOpen: (VideoItem) -> Unit,
-    /** A card of its own in the grid's second spot (Home's Shorts card); grids only. */
+
     extra: (@Composable (Modifier) -> Unit)? = null,
-    /** Given to the first card, so a TV remote can be put there (fresh search results). */
+
     firstFocus: FocusRequester? = null,
-    /** A card swiped left is taken out (a playlist of the account's, #85). */
+
     onSwipeAway: ((VideoItem) -> Unit)? = null,
 ) {
     val videos = videos.filterNot(Dismissed::hides)
     fun Modifier.first(video: VideoItem) = if (firstFocus != null && video === videos.firstOrNull()) focusRequester(firstFocus) else this
-    // Swipe right to queue on every card, swipe left to take it out where the list allows (Swipe.kt).
+
     @Composable
     fun Card(video: VideoItem, modifier: Modifier) = SwipeVideo(
         video,
@@ -806,7 +709,7 @@ fun LazyListScope.videoCards(
         return
     }
     val cells: List<Any> = if (extra != null && videos.isNotEmpty()) videos.take(1) + ExtraCell + videos.drop(1) else videos
-    // A row keeps its first video's key (always a video), so rows already shown stay put as more load.
+
     items(cells.chunked(columns), key = { row -> "row-" + (row.first() as VideoItem).id }, contentType = { "videoRow" }) { row ->
         Row(Modifier.fillMaxWidth().padding(horizontal = 5.dp)) {
             row.forEach { cell ->
@@ -818,10 +721,6 @@ fun LazyListScope.videoCards(
     }
 }
 
-/**
- * Takes [video] out of [playlist] (#65 / #85): gone from [feed] at once, with an Undo; the account is told once
- * the Undo has had its time (so an Undo never needs a second request), and the card comes back if it refuses.
- */
 fun removeFromPlaylist(scope: CoroutineScope, feed: FeedState, playlist: PlaylistRef, video: VideoItem, player: PlayerState) {
     val at = feed.removeLocally(video.id)
     if (at < 0) return
@@ -851,17 +750,10 @@ fun removeFromPlaylist(scope: CoroutineScope, feed: FeedState, playlist: Playlis
     player.actionUndo = message to { job.cancel(); feed.putBack(at, video) }
 }
 
-/** How long a removal can be undone before it's sent (the message stays that long). */
 const val UndoWindowMs = 4_000L
 
-/** Where [videoCards]' extra card goes among the videos. */
 private object ExtraCell
 
-/**
- * Cards taken out with "Not interested" / "Don't recommend channel" (#16), gone from every feed, search and
- * More videos at once. Kept on the phone too (prefs "dismissed"), so a restart doesn't bring them back: an
- * anonymous session's feedback isn't remembered by YouTube, and even signed in it can lag.
- */
 object Dismissed {
     private const val MAX_VIDEOS = 1_000
     private const val MAX_CHANNELS = 500
@@ -880,7 +772,6 @@ object Dismissed {
         }
     }
 
-    /** The channel's UC id when the card has one (the same everywhere), else its URL. */
     private fun channelKey(video: VideoItem) = video.channelId() ?: video.channelUrl
 
     fun hides(video: VideoItem) = video.id in videos || (channelKey(video)?.let { it in channels } == true)
@@ -905,10 +796,6 @@ object Dismissed {
     }
 }
 
-/**
- * A feed's first load drawn as the cards it's about to get (a grid on wide windows), so the page
- * never jumps from a spinner to a full list.
- */
 @Composable
 fun FeedSkeleton(columns: Int = 1, cards: Int = 6) {
     val phase = rememberSkeletonPhase()
@@ -927,7 +814,6 @@ fun FeedSkeleton(columns: Int = 1, cards: Int = 6) {
     }
 }
 
-/** [VideoCard]'s own frame, empty: full-bleed 16:9 thumbnail, 36 dp avatar, title lines and meta. */
 @Composable
 private fun SkeletonCard(phase: Float, modifier: Modifier = Modifier) {
     Column(
@@ -950,7 +836,6 @@ private fun SkeletonCard(phase: Float, modifier: Modifier = Modifier) {
     }
 }
 
-/** A feed as a column of video cards with infinite scroll and designed loading/error states. */
 @Composable
 fun FeedList(
     feed: FeedState,
@@ -959,34 +844,29 @@ fun FeedList(
     header: LazyListScope.() -> Unit = {},
     scrollToTop: Int = 0,
     pullToRefresh: Boolean = true,
-    /** Collapsing header height: the refresh spinner appears just below it. */
+
     indicatorTop: Dp = 0.dp,
-    /** A card of its own in a grid's second spot (wide windows only). */
+
     gridExtra: (@Composable (Modifier) -> Unit)? = null,
-    /** Cards swiped left come out ([SwipeVideo]). */
+
     onSwipeAway: ((VideoItem) -> Unit)? = null,
-    /** What's shown: the feed's videos, or a search's matches among them. */
+
     videos: List<VideoItem> = feed.videos,
-    /** A change scrolls back to the top, like a refresh (a new search). */
+
     scrollKey: Any? = null,
-    /** A list kept above the tab switcher, so a tab change doesn't lose the place. */
+
     state: LazyListState? = null,
-    /** The trailing spinner while the feed loads / has more. */
+
     showLoader: Boolean = true,
-    /** Items after the videos (a search's "no matches"). */
+
     footer: LazyListScope.() -> Unit = {},
-    /**
-     * [videos] are the feed narrowed by the phone's own rules (Your feed, a subscription group): after
-     * [DryLoadsMax] pages in a row that add nothing to show, paging stops and [filteredEmpty] (nothing shown at
-     * all) or a Load more row takes the loader's place, so a rule that hides everything can't page on forever.
-     */
+
     filtered: Boolean = false,
     filteredEmpty: (@Composable (loadMore: (() -> Unit)?) -> Unit)? = null,
 ) {
     val c = MaterialTheme.colorScheme
     val list = rememberScrollToTop(scrollToTop, state ?: rememberLazyListState())
-    // Fresh content always starts at the top (every refresh, a new search), but coming back to a
-    // kept list must not: only a change after this composition started scrolls.
+
     val opened = remember(feed) { feed.generation to scrollKey }
     LaunchedEffect(feed.generation, scrollKey) {
         if (opened != feed.generation to scrollKey) list.scrollToItem(0)
@@ -997,13 +877,12 @@ fun FeedList(
             last >= list.layoutInfo.totalItemsCount - 4
         }
     }
-    // Pages in a row that added nothing to show (only counted while [filtered]): counted per page that LANDS
-    // (a load finishing without an error), so pages of duplicates and a rule that hides everything count too.
+
     var dry by remember(feed, scrollKey) { mutableIntStateOf(0) }
     val shown = videos.size
     val shownNow by rememberUpdatedState(shown)
     var shownAtLoad by remember(feed) { mutableIntStateOf(-1) }
-    // Pages landed: the paging effect looks again after each, even when one added nothing (all duplicates).
+
     var landed by remember(feed) { mutableIntStateOf(0) }
     LaunchedEffect(feed.loading) {
         if (feed.loading) { shownAtLoad = shownNow; return@LaunchedEffect }
@@ -1011,11 +890,11 @@ fun FeedList(
         if (feed.error == null) { dry = if (filtered && shownNow == shownAtLoad) dry + 1 else 0; landed++ }
         shownAtLoad = -1
     }
-    // Something new to show (a page, or a rule loosened): paging may go on.
+
     LaunchedEffect(shown) { if (shown > 0) dry = 0 }
     LaunchedEffect(feed.generation, filtered) { dry = 0 }
     val paused = filtered && dry >= DryLoadsMax && feed.hasMore
-    // Keyed on what's shown and [scrollKey] too: switching to a group with nothing near the end still pages.
+
     LaunchedEffect(nearEnd, feed.videos.size, shown, scrollKey, paused, landed) {
         if (nearEnd && feed.videos.isNotEmpty() && !paused && feed.error == null) feed.loadMore()
     }
@@ -1026,10 +905,9 @@ fun FeedList(
         header()
         videoCards(videos, columns, onOpen, extra = gridExtra, onSwipeAway = onSwipeAway)
         when {
-            // No keys on these trailing items: a keyed loader at index 0 makes LazyColumn
-            // hold it in view when videos arrive above it, landing at the bottom of the page.
+
             feed.error != null && videos.isEmpty() -> item {
-                // Offline with downloads kept: they're one tap away (Neon's spec).
+
                 val openDownloads = LocalDownloadsOpener.current?.takeIf { Downloads.entries.values.any { it.ready } }
                 EmptyState(
                     icon = Icons.Rounded.CloudOff,
@@ -1050,24 +928,23 @@ fun FeedList(
                     },
                 )
             }
-            // A later page failed: say so where the loader was, with a way to try again (it'd spin forever).
-            // (Not when the caller shows its own error there, [showLoader] off: a list search's "load all".)
+
             showLoader && feed.error != null && !feed.loading -> item {
                 Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     androidx.compose.material3.Text(feed.error.orEmpty(), color = c.onSurfaceVariant, fontSize = androidx.compose.ui.unit.TextUnit(13f, androidx.compose.ui.unit.TextUnitType.Sp))
                     Spacer(Modifier.size(10.dp))
-                    // A failed refresh of a feed with no more pages: refresh again (loading more would do nothing).
+
                     PillButton(stringResource(R.string.ui_try_again), { if (feed.hasMore) loadOn() else feed.refresh() })
                 }
             }
-            // A rule hides everything: once paging paused, or the feed has no more pages to look through.
+
             filtered && videos.isEmpty() && feed.videos.isNotEmpty() && !feed.loading && filteredEmpty != null && (paused || !feed.hasMore) -> item {
                 filteredEmpty(loadOn.takeIf { feed.hasMore })
             }
             paused && !feed.loading -> item {
                 Box(Modifier.fillMaxWidth().padding(20.dp), Alignment.Center) { PillButton(stringResource(R.string.feed_load_more), loadOn) }
             }
-            // The first page: the cards it's about to fill the list with, not a spinner.
+
             showLoader && feed.loading && videos.isEmpty() -> item { FeedSkeleton(columns) }
             showLoader && (feed.loading || feed.hasMore) -> item {
                 Box(Modifier.fillMaxWidth().padding(28.dp), Alignment.Center) {
@@ -1080,10 +957,6 @@ fun FeedList(
     }
 }
 
-/**
- * Swipe down at the top to reload (replaces the old refresh button). The indicator uses
- * the theme's colors and sits just under the screen header.
- */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun PullToRefresh(enabled: Boolean, refreshing: Boolean, onRefresh: () -> Unit, topPadding: Dp = 0.dp, content: @Composable () -> Unit) {

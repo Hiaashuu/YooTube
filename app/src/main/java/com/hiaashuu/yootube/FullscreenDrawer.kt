@@ -59,16 +59,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
-/** What the fullscreen drawer lists. */
 private enum class DrawerTab { Queue, More, Channel }
 
-/**
- * Fullscreen's drawer (0.6.0; the author approved section 5 of docs/design/skipjack-2.html, gestures per Neon's spec): a swipe
- * up in the middle of the video brings it up without leaving landscape. Tabs: the queue (when there is one), More
- * videos, and the channel's own among them (when some are and some aren't). Dark glass as the overlay's cards; no
- * live blur (0.5.1). A tap plays the video (the queue's, from the queue); a long press queues it. Drag it down, tap
- * the picture or press Back to close it ([FullscreenPlayer] owns those).
- */
 @Composable
 fun FullscreenDrawer(state: PlayerState, onDrag: (Float) -> Unit, onDragEnd: (Float) -> Unit, onPicked: () -> Unit, modifier: Modifier = Modifier) {
     val view = LocalView.current
@@ -80,7 +72,7 @@ fun FullscreenDrawer(state: PlayerState, onDrag: (Float) -> Unit, onDragEnd: (Fl
         add(DrawerTab.More)
         if (fromChannel.isNotEmpty() && fromChannel.size < related.size) add(DrawerTab.Channel)
     }
-    // The tab itself, not its place: queuing the first video adds Queue in front and mustn't switch tabs.
+
     var picked by rememberSaveable(state.current?.id) { mutableStateOf<DrawerTab?>(tabs.first()) }
     val current = picked?.takeIf { it in tabs } ?: tabs.first()
     val videos = when (current) {
@@ -93,7 +85,7 @@ fun FullscreenDrawer(state: PlayerState, onDrag: (Float) -> Unit, onDragEnd: (Fl
             .fillMaxWidth()
             .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
             .background(Color(0xFF121216).copy(alpha = 0.84f))
-            // Swallow taps so nothing under the glass reacts; a vertical drag moves the drawer.
+
             .draggable(rememberDraggableState { onDrag(it) }, Orientation.Vertical, onDragStopped = { onDragEnd(it) })
             .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
     ) {
@@ -176,7 +168,6 @@ private fun DrawerCard(video: VideoItem, onClick: () -> Unit, onLongClick: (() -
     }
 }
 
-/** White words on the glass; the chosen one with a primary bar springing under it (as Home's chips). */
 @Composable
 private fun DrawerTabs(labels: List<String>, selected: Int, onPick: (Int) -> Unit) {
     val primary = MaterialTheme.colorScheme.primary
@@ -194,7 +185,7 @@ private fun DrawerTabs(labels: List<String>, selected: Int, onPick: (Int) -> Uni
         width.animateTo(w, spec)
     }
     Row(
-        // Scrolls when "From <a long channel name>" doesn't fit (rows of choices never squeeze; 0.5.65).
+
         Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp).drawBehind {
             if (!placed) return@drawBehind
             val h = 3.dp.toPx()

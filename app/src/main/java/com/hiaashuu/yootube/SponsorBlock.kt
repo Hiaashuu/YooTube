@@ -15,13 +15,6 @@ import org.json.JSONArray
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 
-/**
- * SponsorBlock (sponsor.ajay.app). Segment data is CC BY-NC-SA 4.0: credited in the
- * account sheet, never used commercially.
- *
- * Privacy: lookups send only the first 4 hex chars of SHA-256(videoId); the server returns
- * segments for every video sharing that prefix and the match happens here.
- */
 object SponsorBlock {
     enum class Category(val key: String, @StringRes val labelRes: Int, @StringRes val shortRes: Int, val color: Color, val defaultAction: Action) {
         Sponsor("sponsor", R.string.player_sb_sponsor, R.string.player_sb_short_sponsor, Color(0xFF00D400), Action.Auto),
@@ -33,20 +26,16 @@ object SponsorBlock {
         MusicOffTopic("music_offtopic", R.string.player_sb_music_offtopic, R.string.player_sb_short_music_offtopic, Color(0xFFFF9900), Action.Off),
         Filler("filler", R.string.player_sb_filler, R.string.player_sb_short_filler, Color(0xFF7300FF), Action.Off);
 
-        /** The category's name in the app's language (resolved each time: the language can change). */
         val label: String get() = str(labelRes)
 
-        /** For "Skip …" / "Skipped 0:30 …", in the app's language. */
         val short: String get() = str(shortRes)
 
         companion object { fun of(key: String) = entries.firstOrNull { it.key == key } }
     }
 
-    /** What to do when playback reaches a segment of a category. */
     enum class Action(@StringRes val labelRes: Int) {
         Auto(R.string.player_sb_action_skip), Button(R.string.player_sb_action_ask), Mark(R.string.player_sb_action_show), Off(R.string.player_sb_action_off);
 
-        /** In the app's language (resolved each time: the language can change). */
         val label: String get() = str(labelRes)
     }
 
@@ -56,16 +45,13 @@ object SponsorBlock {
         val lengthMs get() = endMs - startMs
     }
 
-    /** The last automatic skip, for the "Skipped · Undo" note. Set on the main thread. */
     @Immutable
     data class Skip(val videoId: String, val segment: Segment, val at: Long = System.currentTimeMillis())
-
-    // ── Settings ─────────────────────────────────────────────────────────────────
 
     private var prefs: SharedPreferences? = null
     var enabled by mutableStateOf(true)
         private set
-    /** Total time skipped in segments on this phone, for the saved-time card. */
+
     var savedMs by mutableLongStateOf(0L)
         private set
     private val actions = mutableStateMapOf<Category, Action>()
@@ -103,25 +89,21 @@ object SponsorBlock {
         prefs?.edit()?.putString("action_${category.key}", action.name)?.apply()
     }
 
-    // ── Segments ─────────────────────────────────────────────────────────────────
-
-    /** Segments by video id, fetched once per process; read by both the UI and the service. */
     private val cache = ConcurrentHashMap<String, List<Segment>>()
-    /** Snapshot for the UI (scrubber marks, skip button). */
+
     val forUi = mutableStateMapOf<String, List<Segment>>()
     var lastSkip by mutableStateOf<Skip?>(null)
 
     fun cached(videoId: String): List<Segment>? = cache[videoId]
 
-    /** Blocking; call off the main thread. Never throws — no segments is a valid answer. */
     fun fetch(videoId: String): List<Segment> {
         cache[videoId]?.let { return it }
         val segments = runCatching { request(videoId) }
             .onFailure { AppLog.w("MyTube", "SponsorBlock lookup failed for $videoId", it) }
             .getOrNull()
-            // Offline: a download keeps its segments (Downloads.kt).
+
             ?: Downloads.segments(videoId)
-            ?: return emptyList() // not cached: a later open retries
+            ?: return emptyList()
         cache[videoId] = segments
         return segments
     }
@@ -134,7 +116,7 @@ object SponsorBlock {
             java.net.URLEncoder.encode(categories, "UTF-8") + "&actionType=skip"
         val request = Request.Builder().url(url).header("User-Agent", "MyTube/${BuildConfig.VERSION_NAME}").build()
         Net.client.newCall(request).execute().use { r ->
-            if (r.code == 404) return emptyList() // no video with this prefix has segments
+            if (r.code == 404) return emptyList()
             if (!r.isSuccessful) throw java.io.IOException("SponsorBlock ${r.code}")
             val arr = JSONArray(r.body?.string().orEmpty())
             for (i in 0 until arr.length()) {

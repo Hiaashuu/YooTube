@@ -31,20 +31,6 @@ import androidx.media3.common.util.Util
 import okhttp3.Request
 import java.util.concurrent.Executor
 
-/**
- * Playback controls in a live activity while nbtube is off screen (2026-11-05, the author; a switch in Settings ›
- * Playback, off by default). Android 16 QPR1 promotes an ongoing notification that asks for it into a Live
- * Update: a chip at the left of the status bar, the card first in the shade and on the lock screen. Pixel
- * shows all three; One UI 8 shows the chip and the card (its Now Bar keeps the media session, as it does for
- * every Media3 app; third-party Live Updates reach the Now Bar only with Samsung's developer option "Live
- * notifications for all apps").
- *
- * The media notification can't be it: MediaStyle isn't a style Android promotes, and without it Pixel's
- * media player and One UI's Now Bar would lose the session. So [LiveActivity] posts a second notification,
- * and only where it's promoted: a phone that shows it as a plain notification (below Android 16 QPR1, Live
- * Updates turned off for nbtube, an OEM that keeps them to its own apps) would just get a copy of the media
- * controls, so it's taken down again (see [LiveActivity.checkPromoted]).
- */
 object LiveControls {
     private const val KEY = "live_controls"
     internal const val CHANNEL = "live_controls"
@@ -54,28 +40,20 @@ object LiveControls {
     var on by mutableStateOf(false)
         private set
 
-    /** The last live activity was posted but the phone didn't promote it (Settings says so). */
     var refusedBySystem by mutableStateOf(false)
         internal set
 
-    /**
-     * The phone has Live Updates: Android 16 QPR1 (36.1) on, or an earlier 16 build that already lets apps
-     * promote (an OEM's). Plain 16.0 has the API but says no (the emulator's image, 2026-11-05).
-     */
     fun supported(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < 36) return false
         if (Build.VERSION.SDK_INT_FULL >= SDK_36_1) return true
         return context.getSystemService(NotificationManager::class.java)?.canPostPromotedNotifications() == true
     }
 
-    /** The app's window is on screen (MainActivity's ON_START / ON_STOP). */
     var onScreen = false
         private set
 
-    /** The service's live activity, while there is one; it hears [setOnScreen] and the notification's buttons. */
     internal var target: LiveActivity? = null
 
-    /** A tap on the live activity: the shell opens the player on the current video and clears this. */
     var openPlayer by mutableStateOf(false)
 
     fun init(context: Context) {
@@ -95,7 +73,6 @@ object LiveControls {
         target?.update()
     }
 
-    /** Notifications allowed and Live Updates not turned off for nbtube in Android's settings. */
     fun canPromote(context: Context): Boolean {
         if (!supported(context) || !NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
         val manager = context.getSystemService(NotificationManager::class.java) ?: return false
@@ -103,7 +80,6 @@ object LiveControls {
         return manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
     }
 
-    /** Android's page for nbtube's Live Updates (the app's notification page if it has none, or notifications are off). */
     fun openSettings(context: Context) {
         val appOff = !NotificationManagerCompat.from(context).areNotificationsEnabled()
         val action = if (!appOff && Build.VERSION.SDK_INT >= 36 && Build.VERSION.SDK_INT_FULL >= SDK_36_1) Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS else Settings.ACTION_APP_NOTIFICATION_SETTINGS
@@ -116,7 +92,6 @@ object LiveControls {
         }.onFailure { AppLog.w(TAG, "live activity: no notification settings page (${it.message})") }
     }
 
-    /** The live activity's tap carries this; the shell opens the player. Cleared so a re-created window doesn't repeat it. */
     fun takeOpen(intent: Intent?) {
         if (intent?.getBooleanExtra(EXTRA_OPEN, false) != true) return
         intent.removeExtra(EXTRA_OPEN)
@@ -124,24 +99,16 @@ object LiveControls {
     }
 
     private const val TAG = "MyTube"
-    /** Build.VERSION_CODES_FULL.BAKLAVA_1, named in the SDK from 36.1. */
+
     private const val SDK_36_1 = 3_600_001
 }
 
-/** The live activity's buttons (and its dismissal) arrive here, for the service's [LiveActivity]. */
 class LiveControlsReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         LiveControls.target?.command(intent.action)
     }
 }
 
-/**
- * The live activity itself, owned by [PlaybackService]. Shown while the app is off screen once the video has
- * been playing there (leaving the app on a paused video, or on Shorts, shows nothing); kept through pauses until
- * the app is back, the video ends or the queue is cleared. The card: thumbnail, title, channel, the position as
- * a progress bar (SponsorBlock segments in their colours, as on the player's bar), −step · play · +step. The chip:
- * the time left counting down (wall time, so it follows the speed); paused, the pause glyph alone.
- */
 @OptIn(UnstableApi::class)
 class LiveActivity(
     private val service: Service,
@@ -150,12 +117,12 @@ class LiveActivity(
 ) : Player.Listener {
     private val manager = service.getSystemService(NotificationManager::class.java)
     private val main = Handler(Looper.getMainLooper())
-    /** The video played while off screen: from then on the live activity shows (paused too). */
+
     private var armed = false
     private var shown = false
-    /** Swiped away: not posted again until the app has been back on screen (Android's guidance). */
+
     private var dismissed = false
-    /** Posted but not promoted: a plain copy of the media controls, so not posted again (see [checkPromoted]). */
+
     private var refused = false
     private var thumbId: String? = null
     private var thumb: Bitmap? = null
@@ -222,7 +189,6 @@ class LiveActivity(
         }
     }
 
-    /** Events come in bursts (a seek is a discontinuity, a state change and a play change): one post for them all. */
     private fun schedulePost() {
         if (postQueued) return
         postQueued = true
@@ -232,7 +198,6 @@ class LiveActivity(
         }, 120)
     }
 
-    /** The progress bar isn't driven by the system: refreshed every few seconds while playing. */
     private val refresh = Runnable { update() }
 
     private fun post() {
@@ -259,7 +224,7 @@ class LiveActivity(
     private fun build(title: String, channel: String?, videoId: String): Notification {
         val playing = player.playWhenReady
         val duration = player.duration.takeIf { it != C.TIME_UNSET && it > 0 }
-        // A stream on air: the bar is its rewind window, full at the live edge; the chip says LIVE (Live.kt).
+
         val live = player.isCurrentMediaItemLive
         val position = if (live && duration != null) (duration - player.liveBehindMs()).coerceAtLeast(0) else player.currentPosition.coerceAtLeast(0)
         val step = (player.seekBackIncrement / 1000).toInt()
@@ -268,7 +233,7 @@ class LiveActivity(
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .putExtra(LiveControls.EXTRA_OPEN, true)
         return Notification.Builder(service, LiveControls.CHANNEL)
-            // The chip shows the small icon: nbtube's glyph while playing, the pause glyph while paused.
+
             .setSmallIcon(if (playing) R.drawable.ic_stat_yootube else androidx.media3.session.R.drawable.media3_icon_pause)
             .setColor(service.getColor(R.color.brand))
             .setContentTitle(title.ifEmpty { str(R.string.app_name) })
@@ -280,7 +245,7 @@ class LiveActivity(
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .addExtras(Bundle().apply { putBoolean(EXTRA_REQUEST_PROMOTED_ONGOING, true) })
             .apply {
-                // The chip counts the time left down by itself; wall time, so a 2× video counts at 2×.
+
                 if (live) {
                     setShowWhen(false)
                     if (android.os.Build.VERSION.SDK_INT >= 36) runCatching { setShortCriticalText(str(R.string.live_badge)) }
@@ -310,10 +275,6 @@ class LiveActivity(
             .build()
     }
 
-    /**
-     * The position as a progress bar, in seconds. SponsorBlock's segments (the ones not turned off) are drawn in
-     * their colours, the rest in nbtube's; Android limits the pieces, so a video with too many gets one plain bar.
-     */
     @RequiresApi(36)
     private fun progressStyle(videoId: String, duration: Long?, position: Long): Notification.ProgressStyle {
         val style = Notification.ProgressStyle().setStyledByProgress(true)
@@ -337,10 +298,6 @@ class LiveActivity(
         return style.setProgressSegments(segments).setProgress((position / 1000).toInt().coerceIn(0, total))
     }
 
-    /**
-     * Some phones show a notification that asked to be promoted as a plain one (Android 16 before QPR1, an OEM
-     * that keeps Live Updates to its own apps): then it's only a second copy of the media controls, so it goes.
-     */
     private fun checkPromoted() {
         if (!shown || Build.VERSION.SDK_INT < 36) return
         val posted = manager.activeNotifications.firstOrNull { it.id == ID } ?: return
@@ -376,7 +333,6 @@ class LiveActivity(
         }
     }
 
-    /** The thumbnail's middle square (the large icon is shown square; reposted every few seconds, so kept small). */
     private fun fetchSquare(url: String): Bitmap? {
         val request = Request.Builder().url(url).header("User-Agent", Net.USER_AGENT).build()
         val full = Net.client.newCall(request).execute().use { r ->
@@ -388,7 +344,7 @@ class LiveActivity(
     }
 
     private fun ensureChannel() {
-        // Created again every time: that only renames it (the app's language); the importance the person chose stays.
+
         manager.createNotificationChannel(
             NotificationChannel(LiveControls.CHANNEL, str(R.string.app_live_channel), NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = str(R.string.app_live_channel_description)
@@ -428,9 +384,9 @@ class LiveActivity(
         const val TAG = "MyTube"
         const val ID = 0x5C1B
         const val REFRESH_MS = 5_000L
-        /** Notification.EXTRA_REQUEST_PROMOTED_ONGOING, named in the SDK from 36.1 (nbtube compiles against 36). */
+
         const val EXTRA_REQUEST_PROMOTED_ONGOING = "android.requestPromotedOngoing"
-        /** Android draws at most this many pieces in a ProgressStyle bar. */
+
         const val MAX_SEGMENTS = 15
         const val ACTION_BACK = "com.hiaashuu.yootube.live.BACK"
         const val ACTION_PLAY_PAUSE = "com.hiaashuu.yootube.live.PLAY_PAUSE"

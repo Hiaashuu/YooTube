@@ -4,7 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** How long text is cut for translation (Captions.kt textPieces). */
 class TextPiecesTest {
     @Test
     fun shortTextIsOnePiece() {

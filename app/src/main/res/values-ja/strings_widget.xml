@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- ── Home-screen widgets (0.6.0) ───────────────────────────────────── -->
+
     <string name="widget_player_name">YooTube プレーヤー</string>
     <string name="widget_player_desc">再生中の操作と視聴の再開</string>
     <string name="widget_upnext_name">次の動画</string>

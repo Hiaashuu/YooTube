@@ -8,7 +8,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Account & privacy state comes from the real signed-in profile model, or the guest state. */
 class AccountProfileStateTest {
     @Test
     fun guestStateIsExplicitAndCarriesNoInventedAccount() {

@@ -10,10 +10,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
-/**
- * Playlists kept on this phone, so saving to a playlist works without a Google session.
- * shortcut: local only (not synced to YouTube or other devices) until offline account playlists exist.
- */
 object LocalPlaylists {
     private const val PREFS = "local_playlists"
     private const val KEY = "lists"
@@ -62,7 +58,6 @@ object LocalPlaylists {
         save()
     }
 
-    /** Puts [video] back at [index] (Undo after a removal). */
     fun put(playlistId: String, index: Int, video: VideoItem) {
         if (GuestMode.active) return
         lists = lists.map { pl ->
@@ -89,10 +84,8 @@ object LocalPlaylists {
     fun refs(): List<PlaylistRef> =
         lists.map { PlaylistRef(it.id, it.title, it.videos.firstOrNull()?.thumbnail, null) }
 
-    /** How many duplicate playlists (same name) and repeated videos a merge would remove. */
     fun duplicates(): Int = duplicateExtras(lists)
 
-    /** Merges same-named local playlists and drops repeated videos in each; returns how many entries went. */
     fun mergeDuplicates(): Int {
         if (GuestMode.active) return 0
         val gone = duplicateExtras(lists)
@@ -115,7 +108,6 @@ internal fun localPlaylistsJson(lists: List<LocalPlaylists.Playlist>): String {
     return arr.toString()
 }
 
-/** Same-named lists (ignoring case and outer spaces) become one, videos keep first-seen order, ids unique. */
 internal fun mergeLocalPlaylists(lists: List<LocalPlaylists.Playlist>): List<LocalPlaylists.Playlist> {
     val merged = LinkedHashMap<String, LocalPlaylists.Playlist>()
     lists.forEach { pl ->

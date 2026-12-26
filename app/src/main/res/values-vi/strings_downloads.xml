@@ -1,30 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- ── Downloads (0.6.0) ─────────────────────────────────────────────── -->
-    <!-- Notification channel name in Android's settings. -->
+
     <string name="dl_channel">Tải xuống</string>
-    <!-- The notification while videos download in the background. -->
+
     <string name="dl_notification_title">Đang tải xuống để xem ngoại tuyến</string>
     <string name="dl_title">Tải xuống</string>
-    <!-- The player's action pill and the long-press menu row. -->
+
     <string name="dl_action">Tải xuống</string>
     <string name="dl_action_waiting">Đang chờ</string>
     <string name="dl_action_done">Đã tải xuống</string>
-    <!-- The pill while downloading: "46%". -->
+
     <string name="dl_percent">%1$s%%</string>
-    <!-- The Download sheet. -->
+
     <string name="dl_sheet_title">Tải xuống</string>
     <string name="dl_sheet_line">Phát không cần kết nối, kèm phụ đề</string>
     <string name="dl_video">Video</string>
     <string name="dl_sound_only">Chỉ tiếng</string>
     <string name="dl_audio_only">Chỉ âm thanh</string>
     <string name="dl_audio_only_line">Cho podcast và nhạc</string>
-    <!-- A size that is only an estimate: "About 412 MB". -->
+
     <string name="dl_size_about">Khoảng %1$s</string>
     <string name="dl_button_wifi">Tải xuống qua Wi-Fi</string>
     <string name="dl_sheet_loading">Đang kiểm tra dung lượng…</string>
     <string name="dl_sheet_unavailable">Hiện không thể tải xuống video này.</string>
-    <!-- Row states on the Downloads page. -->
+
     <string name="dl_waiting_wifi">Đang chờ Wi-Fi</string>
     <string name="dl_waiting_room">Đang chờ dung lượng trống</string>
     <string name="dl_downloading">Đang tải xuống %1$s%%</string>
@@ -33,9 +32,9 @@
     <string name="dl_ready">Sẵn sàng</string>
     <string name="dl_offline">Ngoại tuyến</string>
     <string name="dl_audio">Âm thanh</string>
-    <!-- Storage line on the Downloads page: "1.4 GB on this phone". -->
+
     <string name="dl_used">%1$s trên %2$s</string>
-    <!-- "Automatic: 0.8 GB of 4 GB". -->
+
     <string name="dl_auto_used">Tự động: %1$s / %2$s</string>
     <plurals name="dl_count">
         <item quantity="other">%1$s video</item>
@@ -55,7 +54,7 @@
     <string name="dl_started_wifi">Tải xuống qua Wi-Fi</string>
     <string name="dl_open">Mở Tải xuống</string>
     <string name="dl_library_line">Xem không cần kết nối</string>
-    <!-- Settings › Downloads -->
+
     <string name="settings_downloads">Tải xuống</string>
     <string name="dl_set_manage">Quản lý tải xuống</string>
     <string name="dl_set_automatic">Tự động</string>
@@ -72,7 +71,7 @@
     <string name="dl_any_network">Mọi mạng</string>
     <string name="dl_set_space">Dung lượng cho mục tải xuống</string>
     <string name="dl_set_space_line">Khi đầy, bản tải xuống đã xem bị xóa trước, cũ nhất trước. Những bản khác sẽ chờ.</string>
-    <!-- "4 GB" -->
+
     <string name="dl_gb">%1$s GB</string>
     <string name="dl_set_quality">Chất lượng tải xuống tự động</string>
     <string name="dl_note">Không có gì bị xóa khi đang phát. Bản tải xuống chưa xem sẽ ở lại cho đến khi bạn xóa.</string>

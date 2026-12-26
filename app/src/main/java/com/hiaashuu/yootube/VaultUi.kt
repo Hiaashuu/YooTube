@@ -64,7 +64,6 @@ private fun shareVaultText(context: Context, text: String, subject: String) {
     context.startActivity(android.content.Intent.createChooser(send, subject))
 }
 
-/** Library entry into the private, local-only Knowledge Vault. */
 @Composable
 fun VaultTile(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
@@ -118,11 +117,6 @@ private fun momentCard(moment: VaultMoment): VideoItem = moment.video ?: VideoIt
     uploaded = null,
 )
 
-/**
- * Knowledge Vault: search all notes, moments, Focus Trails, local videos and local playlists
- * kept on this phone. Export everything as plain text, delete individual moments/steps/trails,
- * or clear all moments and trails at once. Guest Mode shows nothing.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VaultSheet(

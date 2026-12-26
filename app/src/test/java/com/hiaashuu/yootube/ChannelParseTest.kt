@@ -7,11 +7,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * The channel page's tabs (GitHub #53), on anonymous captures of 2026-11-04: Veritasium's page
- * (Home tab: featured video, a Videos shelf, playlist shelves, Featured Channels, Posts) and its
- * Videos (with the sort chips), Popular, Shorts and Playlists tabs; Mark Rober's Home (a Shorts shelf).
- */
 class ChannelParseTest {
     private fun fixture(name: String) = JSONObject(javaClass.classLoader!!.getResource("$name.json")!!.readText())
     private val veritasium = "UCHnyfMqiRRG1u-2MsSQLbXA"
@@ -37,7 +32,7 @@ class ChannelParseTest {
         val featured = home.shelves.first { it.title == "Featured Channels" }
         assertTrue(featured.channels.size >= 6)
         featured.channels.forEach { assertTrue(it.id.startsWith("UC")); assertTrue(it.name.isNotBlank()) }
-        // "Collaborations" has no See all.
+
         assertNull(home.shelves.first { it.title == "Collaborations" }.link)
     }
 
@@ -69,7 +64,7 @@ class ChannelParseTest {
         val page = InnerTube.parseFeed(fixture("channel_videos_popular"))
         assertEquals(30, page.videos.size)
         assertNotNull(page.next)
-        // Most viewed first.
+
         assertTrue(page.videos.first().views >= page.videos.last().views)
     }
 

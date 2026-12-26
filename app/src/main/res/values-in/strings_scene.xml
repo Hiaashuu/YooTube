@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- NBTUBE Scene Search (P0): local caption/transcript search on this phone. -->
+
     <string name="scene_search_title">Scene Search</string>
     <string name="scene_search_action">Search captions on this phone</string>
     <string name="scene_search_hint">Search spoken words and captions</string>

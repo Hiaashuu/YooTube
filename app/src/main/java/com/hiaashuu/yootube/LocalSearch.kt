@@ -40,7 +40,6 @@ import androidx.compose.ui.unit.sp
 
 data class LocalHit(val key: String, val title: String, val line: String, val icon: ImageVector, val action: () -> Unit)
 
-/** Everything kept on this phone: history, saved lists, downloads, subscribed channels and moments. */
 internal fun localHits(
     query: String,
     channels: List<ChannelRef>,

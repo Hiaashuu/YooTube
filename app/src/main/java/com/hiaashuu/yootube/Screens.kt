@@ -125,10 +125,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-// ── Home / Subscriptions / Library ─────────────────────────────────────────────
-// Signed in, these show the account's real feeds. Signed out, they explain what signing
-// in brings rather than showing sample content.
-
 @Composable
 fun HomeScreen(
     lib: LibraryData,
@@ -142,14 +138,14 @@ fun HomeScreen(
     onNotifications: () -> Unit = {},
     onEditFilters: () -> Unit = {},
     scrollToTop: Int = 0,
-    /** Kept above the tab switcher, so leaving and coming back shows the same place. */
+
     state: LazyListState = rememberScrollToTop(scrollToTop),
-    /** Wide windows (Rail 3): Shorts as one compact card in the grid, never a shelf. */
+
     shortsCard: (@Composable (Modifier) -> Unit)? = null,
-    /** A subscriptions' Shorts row tile (#96): the row plays in the Shorts pager from it. */
+
     onOpenShorts: (ShortsList) -> Unit = {},
 ) {
-    // Focus mode (FocusMode.kt): Home is one card and a search button, so the feed can't pull you in.
+
     if (FocusMode.active) {
         FocusHome(onSearch = onSearch, onAccount = onAccount, onSettings = onSettings)
         return
@@ -158,8 +154,7 @@ fun HomeScreen(
     val c = MaterialTheme.colorScheme
     val home = lib.home
     val message = LocalMessage.current
-    // Public discovery loads for everyone (signed in, signed out or Guest Mode), once the encrypted
-    // account session has settled so a signed-in start never races an anonymous feed request.
+
     LaunchedEffect(Account.ready, signedIn, lib.discoveryMode, Account.revision) {
         if (!Account.ready) return@LaunchedEffect
         val home = lib.home
@@ -174,15 +169,13 @@ fun HomeScreen(
             home.chips.firstOrNull { it.token == null }?.let(home::selectChip)
         }
     }
-    // "Shorts from subscriptions" on Home: the row comes from the Subscriptions feed (read ahead by warmUp);
-    // a Home refresh also refreshes it once it's over 10 min old.
+
     val subsShorts = FeedFilters.subscriptionShorts
     LaunchedEffect(signedIn, subsShorts, lib.home.generation) {
         if (signedIn && subsShorts) lib.subscriptionsForHome()
     }
     var showFit by remember { mutableStateOf(false) }
-    // Feed rules are snapshot state: recompute the narrowed list only when the feed or a rule changes,
-    // never on unrelated recompositions (header, scroll state, sheets).
+
     val filteredVideos by remember(home) { derivedStateOf { FeedFilters.apply(home.videos) } }
     val filtersActive by remember { derivedStateOf { FeedFilters.active } }
     val continueWatching by remember {
@@ -190,7 +183,7 @@ fun HomeScreen(
     }
     var showDiscoveryInfo by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
-        // Static YouTube-style top bar pinned above the scrolling feed.
+
         Box(Modifier.fillMaxWidth().background(c.surface)) {
             ScreenHeader(title = "YooTube", brandMark = true) {
                 UpdateAction()
@@ -221,7 +214,7 @@ fun HomeScreen(
                         onSignIn = onSignIn,
                     )
                 }
-                // Continue watching comes only from real local progress, and only on the plain feed.
+
                 if (continueWatching.isNotEmpty() && home.chip?.token == null) item(key = "homeContinue") {
                     Column {
                         SectionTitle(stringResource(R.string.home_continue_watching))
@@ -237,7 +230,7 @@ fun HomeScreen(
                         Box(Modifier.fillMaxWidth().height(0.5.dp).background(c.outlineVariant))
                     }
                 }
-                // Account-only shelf: signed in and not in Guest Mode, only on the plain feed ("All").
+
                 val subShorts = lib.subscriptions.shorts
                 if (signedIn && subsShorts && home.chip?.token == null) {
                     if (subShorts.isNotEmpty()) item(key = "subShorts") {
@@ -246,8 +239,7 @@ fun HomeScreen(
                         item(key = "subShorts") { ShortsShelfSkeleton() }
                     }
                 }
-                // A chip whose page held no videos, or a plain discovery page YouTube left empty:
-                // say so with a way forward, never a blank Home.
+
                 val chosen = home.chip
                 val plain = home.chips.firstOrNull { it.token == null }
                 if (chosen != null && home.loadedEmpty) item(key = "chipEmpty") {
@@ -294,12 +286,6 @@ fun HomeScreen(
     )
 }
 
-/**
- * Authentic YouTube mobile filter chip bar: compact 32 dp rounded-rectangle chips directly under
- * the top bar. Active chip is high-contrast inverted (white on dark / dark on light); inactive
- * chips use surfaceVariant (#272727 dark / #F2F2F2 light). Verbose discovery & fallback notes
- * stay tucked behind the compact info icon so the video feed starts right above the fold.
- */
 @Composable
 private fun YouTubeHomeChipBar(
     lib: LibraryData,
@@ -326,7 +312,7 @@ private fun YouTubeHomeChipBar(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Leading Explore / country pill (matching YouTube's compass pill before "All").
+
             Row(
                 modifier = Modifier
                     .height(32.dp)
@@ -417,7 +403,6 @@ private fun YouTubeHomeChipBar(
             }
         }
 
-        // Expandable discovery / fallback explanation, only shown when the user taps the info badge.
         if (showInfo) {
             Column(
                 modifier = Modifier
@@ -494,16 +479,16 @@ fun SubscriptionsScreen(
     onSettings: () -> Unit = {},
     onEditFilters: () -> Unit = {},
     scrollToTop: Int = 0,
-    /** Kept above the tab switcher, so leaving and coming back shows the same place. */
+
     state: LazyListState = rememberScrollToTop(scrollToTop),
-    /** A Shorts row tile (#96): the row plays in the Shorts pager from it. */
+
     onOpenShorts: (ShortsList) -> Unit = {},
 ) {
     val signedIn = Account.signedIn
     LaunchedEffect(Account.ready, signedIn, Account.revision) {
         if (Account.ready && signedIn) lib.showSubscriptions()
     }
-    // The group editor: null closed; [editingGroup] null with it open = a new group.
+
     var editorOpen by remember { mutableStateOf(false) }
     var editingGroup by remember { mutableStateOf<SubscriptionGroup?>(null) }
     CollapsingHeaderLayout(
@@ -537,8 +522,7 @@ fun SubscriptionsScreen(
                 },
                 header = {
                     item(key = "groups") { SubscriptionGroupChips(onEdit = { editingGroup = it; editorOpen = true }) }
-                    // Always present (empty until loaded) so its arrival never shifts the list; the
-                    // row kept from last time shows from the first frame (LibraryData).
+
                     item(key = "channels") {
                         val shown = if (group == null) lib.channels else lib.channels.filter { it.id in group.channels }
                         if (shown.isNotEmpty()) ChannelRail(shown)
@@ -571,12 +555,6 @@ fun SubscriptionsScreen(
     }
 }
 
-/**
- * Home's category chips as YouTube sent them ("All", "Music", "Gaming"…): plain words in a row
- * that scrolls (the author picked B "Underline" in docs/design/home-chips.html). The chosen word is
- * primary and heavier, and a short rounded bar springs under it from the last pick. The row
- * fades out at whichever edge has more to scroll to.
- */
 @Composable
 private fun HomeChips(chips: List<FeedChip>, chosen: FeedChip?, onPick: (FeedChip) -> Unit) {
     val shown = remember(chips, chosen) { curatedChips(chips, chosen) }
@@ -584,7 +562,6 @@ private fun HomeChips(chips: List<FeedChip>, chosen: FeedChip?, onPick: (FeedChi
     UnderlineTabs(shown.map { homeChipLabel(it.title) }, selected, { onPick(shown[it]) }, Modifier.padding(top = 2.dp, bottom = 10.dp))
 }
 
-/** Home's chip row while the first page (which carries the chips) is on its way. */
 @Composable
 private fun HomeChipsSkeleton() {
     val phase = rememberSkeletonPhase()
@@ -602,7 +579,6 @@ private fun HomeChipsSkeleton() {
     }
 }
 
-/** YouTube's chip titles in the app's language; a person's or a creator's own topic stays as written. */
 @Composable
 private fun homeChipLabel(english: String): String = when (english.lowercase()) {
     "all" -> stringResource(R.string.ui_chip_all)
@@ -624,14 +600,9 @@ private fun homeChipLabel(english: String): String = when (english.lowercase()) 
     else -> english
 }
 
-/**
- * MyTube's topics: "All", "Recently updated", the first two topic chips YouTube sends and
- * "New to you" — the rest of YouTube's chip bar is dropped. A chip picked earlier stays (dropping
- * it would leave the underline nowhere while its feed is the one shown).
- */
 internal fun curatedChips(chips: List<FeedChip>, chosen: FeedChip?): List<FeedChip> {
     val fixed = listOf("Recently updated", "Recently uploaded", "New to you")
-    // YouTube's "Custom feed" returns an empty feed for this player; never offer it.
+
     val excluded = listOf("Custom feed")
     val kept = mutableListOf<FeedChip>()
     var topics = 0
@@ -647,18 +618,13 @@ internal fun curatedChips(chips: List<FeedChip>, chosen: FeedChip?): List<FeedCh
     return kept
 }
 
-/**
- * Words in a row that scrolls, the [selected] one primary and heavier with a short rounded bar
- * springing under it from the last pick; the row fades out at whichever edge has more to scroll
- * to. Home's categories and a channel's tabs.
- */
 @Composable
 fun UnderlineTabs(labels: List<String>, selected: Int, onPick: (Int) -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     val reduced = rememberReducedMotion()
     val density = LocalDensity.current
     val scroll = rememberScrollState()
-    // Each word's left edge and width in the row, in px (written as they're placed).
+
     val spots = remember(labels) { mutableStateMapOf<Int, Pair<Float, Float>>() }
     val barLeft = remember { Animatable(0f) }
     val barWidth = remember { Animatable(0f) }
@@ -676,7 +642,7 @@ fun UnderlineTabs(labels: List<String>, selected: Int, onPick: (Int) -> Unit, mo
         launch { barLeft.animateTo(l, spec) }
         barWidth.animateTo(w, spec)
     }
-    // A pick near an edge scrolls the row to bring it to the middle.
+
     LaunchedEffect(selected) {
         val (left, width) = spots[selected] ?: return@LaunchedEffect
         val edge = with(density) { ChipRowPadding.toPx() }
@@ -694,7 +660,7 @@ fun UnderlineTabs(labels: List<String>, selected: Int, onPick: (Int) -> Unit, mo
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithContent {
                 drawContent()
-                // Fade only where there's more row to scroll to.
+
                 val leftFade = (scroll.value / fade).coerceIn(0f, 1f)
                 val rightFade = ((scroll.maxValue - scroll.value) / fade).coerceIn(0f, 1f)
                 val w = size.width
@@ -750,12 +716,11 @@ fun UnderlineTabs(labels: List<String>, selected: Int, onPick: (Int) -> Unit, mo
     }
 }
 
-/** The row ([UnderlineTabs]): 20 dp in from the edges, words 22 dp apart (11 dp of tap room each side). */
 private val ChipRowPadding = 9.dp
 private val ChipWordPadding = 11.dp
 private val ChipRowHeight = 40.dp
 private val ChipRowFade = 28.dp
-/** The bar under the chosen word: 60% of the word, never under 18 dp, 4 dp tall. */
+
 private const val ChipBarShare = 0.6f
 private val ChipBarMin = 18.dp
 private val ChipBarHeight = 4.dp
@@ -816,8 +781,7 @@ fun LibraryScreen(
     val allPlaylists = remember(remotePlaylists, localPlaylists, signedIn) {
         if (signedIn) remotePlaylists + localPlaylists else localPlaylists
     }
-    // Entering Library shows what is already loaded: only the first load, an account switch or a
-    // page older than five minutes reads YouTube again (pull-to-refresh always reloads).
+
     LaunchedEffect(Account.ready, signedIn, Account.revision) {
         if (!Account.ready || !signedIn) return@LaunchedEffect
         if (lib.history.waiting) lib.history.ensureLoaded()
@@ -839,7 +803,7 @@ fun LibraryScreen(
             onRefresh = { lib.history.refresh(); lib.loadPlaylists(force = true) },
             topPadding = top,
         ) {
-        // Resolved here: the list's builder below isn't composable.
+
         val watchLater = stringResource(R.string.ui_watch_later)
         val likedVideos = stringResource(R.string.ui_liked_videos)
         val historyState = remember(lib.history, signedIn, guest) {
@@ -862,7 +826,7 @@ fun LibraryScreen(
                 item(key = "memory") { MemoryTile({ showMemory = true }, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)) }
             }
             if (!signedIn) {
-                // Downloads work signed out too: on the phone, kept above the sign-in pitch.
+
                 item(key = "downloads") { DownloadsTile(onOpenDownloads, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)) }
                 if (localPlaylists.isNotEmpty()) {
                     item(key = "playlistsTitle") { SectionTitle(stringResource(R.string.ui_playlists)) }
@@ -913,7 +877,7 @@ fun LibraryScreen(
                 }
             }
             if (!GuestMode.active) item(key = "pinnedLists") {
-                // Watch later + Liked videos as the pre-0.5.118 tiles (the author, 2026-11-20: back from the joined bar).
+
                 Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     listOf(PlaylistRef("WL", watchLater, null, null), PlaylistRef("LL", likedVideos, null, null)).forEach { pl ->
                         PinnedListTile(pl, Modifier.weight(1f)) { onOpenPlaylist(pl) }
@@ -1039,13 +1003,10 @@ private fun formatRemainingLabel(parts: CompactDuration): String = when {
     else -> stringResource(R.string.ui_remaining_min, parts.minutes)
 }
 
-/** Joined tonal quick-bar for Watch later and Liked videos (outer 24 dp, inner 10 dp corners). */
-/** Watch later / Liked videos: a 132 dp tile, its icon in a cookie badge, the title at the bottom (as before 0.5.118). */
 @Composable
 private fun PinnedListTile(playlist: PlaylistRef, modifier: Modifier, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    // Bold on every theme (the author, 7641.png: on surfaceContainerLow with a pale badge they blended into a light page):
-    // the tile takes its container tone, the badge the full colour.
+
     val wl = playlist.id == "WL"
     val icon = if (wl) Icons.Rounded.WatchLater else Icons.Rounded.ThumbUp
     val tile = if (wl) c.primaryContainer else c.tertiaryContainer
@@ -1088,7 +1049,6 @@ private fun HistoryCard(video: VideoItem, onClick: () -> Unit) {
     }
 }
 
-/** Full-bleed cover playlist tile: edge-to-edge 16:9 artwork inside a 24 dp tonal card. */
 @Composable
 private fun PlaylistTile(playlist: PlaylistRef, modifier: Modifier, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -1141,7 +1101,6 @@ private fun PlaylistTile(playlist: PlaylistRef, modifier: Modifier, onClick: () 
     }
 }
 
-/** Full scrollable watch history page opened from Library's "History ›" header link. */
 @Composable
 fun HistoryScreen(
     feed: FeedState,
@@ -1149,14 +1108,13 @@ fun HistoryScreen(
     onBack: () -> Unit,
     onOpen: (VideoItem) -> Unit,
 ) {
-    // Reopening History keeps the loaded page; reload it only when stale or after an account switch.
+
     LaunchedEffect(Account.ready, Account.revision) {
         if (!Account.ready || !Account.signedIn) return@LaunchedEffect
         if (feed.waiting) feed.ensureLoaded()
         else if (feed.olderThan(5 * 60_000L)) feed.refresh()
     }
-    // YouTube's own history search (recent history only, said under the field): applied 400 ms after typing
-    // stops, or at once on the keyboard's Search.
+
     var query by rememberSaveable { mutableStateOf("") }
     var applied by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(query) {
@@ -1223,7 +1181,6 @@ fun HistoryScreen(
     }
 }
 
-/** YouTube's notification history (the Home header bell), a page over the tabs like History. */
 @Composable
 fun NotificationsScreen(
     feed: FeedState,
@@ -1231,7 +1188,7 @@ fun NotificationsScreen(
     onBack: () -> Unit,
     onOpen: (VideoItem) -> Unit,
 ) {
-    // Keeps the loaded notification page on reopen; reads again only when stale or after account change.
+
     LaunchedEffect(Account.ready, Account.revision) {
         if (!Account.ready) return@LaunchedEffect
         if (feed.waiting) feed.ensureLoaded()
@@ -1270,26 +1227,25 @@ fun NotificationsScreen(
     }
 }
 
-/** A playlist's videos (Watch later, Liked, or the user's own). */
 @Composable
 fun PlaylistScreen(
     playlist: PlaylistRef, feed: FeedState, contentPadding: PaddingValues, onBack: () -> Unit, onOpen: (VideoItem) -> Unit,
-    /** Play all (false) / Shuffle (true): the loaded videos now, later pages appended as they load (#81). */
+
     onPlayAll: (shuffle: Boolean, feed: FeedState) -> Unit = { _, _ -> },
-    /** Download all at [height] (null = sound only); called again as more pages land. */
+
     onDownloadAll: (videos: List<VideoItem>, height: Int?) -> Unit = { _, _ -> },
-    /** The account's own list: a card swiped left comes out (#85). */
+
     onRemove: ((VideoItem) -> Unit)? = null,
-    /** The account's own list: a long-press opens the sheet with "Remove from …" (#65). */
+
     onOptions: ((VideoItem) -> Unit)? = null,
-    /** Local playlist: the header offers Delete. */
+
     onDelete: (() -> Unit)? = null,
 ) {
     var confirmingDelete by remember(playlist.id) { mutableStateOf(false) }
     LaunchedEffect(playlist.id) { feed.ensureLoaded() }
     val searchable = playlist.id == "WL" || playlist.id == "LL"
     var query by rememberSaveable(playlist.id) { mutableStateOf("") }
-    // Download all: the height picked, and every page as it lands goes in until the list ends.
+
     var bulkHeight by remember { mutableStateOf<Int?>(null) }
     var bulkOn by remember(playlist.id) { mutableStateOf(false) }
     LaunchedEffect(bulkOn, feed.videos.size) {
@@ -1327,10 +1283,9 @@ fun PlaylistScreen(
         if (feed.videos.isEmpty() && !feed.loading && feed.error == null && !feed.hasMore) {
             Box(Modifier.padding(top = top)) { EmptyState(Icons.Rounded.VideoLibrary, stringResource(R.string.ui_playlist_empty_title), stringResource(R.string.ui_playlist_empty_body)) }
         } else if (searchable) {
-            // Watch later / Liked videos aren't really playlists (the author): no Play all / Shuffle, a search instead,
-            // over every video in the list — the first search pages it to its end (FeedState.loadAll).
+
             val words = remember(query) { queryWords(query) }
-            // Watch later only (0.6.0): by length, without what's been watched, and "Pick one for me".
+
             val wl = playlist.id == "WL"
             var length by rememberSaveable(playlist.id) { mutableStateOf(WatchLaterLength.Any) }
             var hideWatched by rememberSaveable(playlist.id) { mutableStateOf(false) }
@@ -1458,10 +1413,6 @@ private fun DeletePlaylistSheet(title: String, onDismiss: () -> Unit, onDelete: 
     }
 }
 
-/**
- * Home under focus mode: no feed, no topics — just the header, what the mode is, and a way to search for the
- * one video you came for. "Turn off for now" brings Home back until a scheduled stretch would have ended.
- */
 @Composable
 private fun FocusHome(onSearch: () -> Unit, onAccount: () -> Unit, onSettings: () -> Unit = {}) {
     val c = MaterialTheme.colorScheme
@@ -1507,7 +1458,6 @@ private fun FocusHome(onSearch: () -> Unit, onAccount: () -> Unit, onSettings: (
     }
 }
 
-/** Watch later's length chips (0.6.0). Unknown lengths (0) count as any. */
 enum class WatchLaterLength(@androidx.annotation.StringRes val labelRes: Int, private val min: Long, private val max: Long) {
     Any(R.string.feed_wl_any, 0, Long.MAX_VALUE),
     Under10(R.string.feed_wl_under10, 0, 600),
@@ -1517,7 +1467,6 @@ enum class WatchLaterLength(@androidx.annotation.StringRes val labelRes: Int, pr
     fun fits(seconds: Long) = this == Any || (seconds > 0 && seconds >= min && seconds < max)
 }
 
-/** The video open in the player (Watch later's "Pick one for me" skips it). */
 val LocalCurrentVideo = androidx.compose.runtime.staticCompositionLocalOf<String?> { null }
 
 @Composable
@@ -1534,7 +1483,6 @@ private fun HideWatchedChip(on: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** A full-width primary "Pick one for me" (a random video among what's shown). */
 @Composable
 private fun PickOneButton(enabled: Boolean, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -1552,7 +1500,6 @@ private fun PickOneButton(enabled: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** A playlist's Play all (full primary) and Shuffle (tonal) pills, over its videos (#81), and Download all. */
 @Composable
 private fun PlayAllRow(onPlayAll: (shuffle: Boolean) -> Unit, onDownloadAll: (Int?) -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -1580,7 +1527,6 @@ private fun PlayAllRow(onPlayAll: (shuffle: Boolean) -> Unit, onDownloadAll: (In
     }
 }
 
-/** "Download all" and the quality it then asks for; used by playlists and by Watch later / Liked. */
 @Composable
 private fun DownloadAllPill(modifier: Modifier = Modifier, onPick: (Int?) -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -1601,7 +1547,6 @@ private fun DownloadAllPill(modifier: Modifier = Modifier, onPick: (Int?) -> Uni
     )
 }
 
-/** The quality for a whole list: each height it can have, then sound only. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DownloadAllSheet(title: String, onDismiss: () -> Unit, onPick: (Int?) -> Unit) {

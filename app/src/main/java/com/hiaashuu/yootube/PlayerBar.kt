@@ -126,23 +126,15 @@ import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
-// The open player's bar holds the playback controls (the author, 2026-10-25: mockup A "Key" in
-// docs/design/player-bar-bloom.html). At rest: audio only · −10 · play · +10 · ⋮, play dead centre.
-// The ⋮ key, a hold or a swipe up opens a card of tools in a row (speed, quality, picture-in-picture,
-// fullscreen, and next when the queue has one); speed and quality turn the bar into their panel; a
-// sideways drag on play turns it into a chapter track. Swiping down on the card or a panel closes it.
-// Everything follows three 0…1 values that fingers move directly and releases settle with a spring.
 internal val SideSlotWidth = 41.dp
-// 0.5.39 (the author picked A "Card" in docs/design/player-bar-row.html): the dome's arc became one straight
-// row of tools over the transport row, so the open bar is a short rounded card. It reaches CardHeight
-// above the resting bar's bottom and CardBelow under it, where the chapter and time sit under the line.
+
 private val CardWidth = 380.dp
 private val CardHeight = 160.dp
 private val CardBelow = 24.dp
-/** With chapters, the strip holds the Chapters button instead, so it's a little taller. */
+
 private val CardBelowChapters = 46.dp
 private val ChaptersButtonHeight = 34.dp
-// Never narrower than the bar at rest (CompactBarWidth): it only ever grows into these.
+
 private val ScrubBarWidth = 380.dp
 private val ScrubBarHeight = 112.dp
 private val TrackWidth = 348.dp
@@ -155,44 +147,36 @@ private val ListRowGap = 4.dp
 private val ListHeader = 50.dp
 private const val ListMaxRows = 7
 private val SpeedWidth = 380.dp
-/** The speed ruler panel (SpeedPanel.kt) as it sits in the bar, above the transport row. */
+
 private val SpeedPanelHeight = 214.dp
 private val PetalSize = 58.dp
-/** The tools' row: spread evenly across this width, centred this far above the resting bar's bottom. */
+
 private val ToolRowWidth = 348.dp
 private val ToolRowCenter = 113.dp
-/** While scrubbing the whole bar rises this far (the author: the thumb hid the track and the knob under it); the
- *  finger keeps scrubbing in the space it left, and the shadow deepens to match the lift. */
+
 private val ScrubLift = 56.dp
 private val ScrubElevation = 20.dp
 private val RestElevation = 12.dp
 
-/** How far the bar is lifted for scrubbing right now (NavPill adds it to the bar's layer). */
 internal fun Density.playerBarScrubLift(bar: PlayerBarState, gate: Float): Float =
     ScrubLift.toPx() * bar.amounts(gate).s.coerceAtLeast(0f)
 
-/** The bar's shadow: the resting one, deeper as it lifts for a scrub. */
 internal fun Density.playerBarElevation(bar: PlayerBarState, gate: Float): Float =
     lerpF(RestElevation.toPx(), ScrubElevation.toPx(), bar.amounts(gate).s.coerceIn(0f, 1f))
 
-/** NBTUBE dock and player bar corner radii (see NavBar.kt / PlayerMorph). */
 private val DockCorner = 24.dp
 private val PlayerBarCorner = 28.dp
 
-/** Swiping up while scrubbing: Cancel (over the preview frame) fades in once the finger is CancelFrom above
- *  the track, arms only when the finger reaches it, and disarms once it's back CancelSlack below it. */
 private val CancelFrom = 24.dp
 private val CancelSlack = 14.dp
-/** A release faster than this (bar-heights per second) opens or closes regardless of where it is. */
+
 private const val FlingOpen = 1.6f
-/** A slow release closes what was open once dragged this far down, and opens what was closed once
- *  dragged this far up: dismissing takes less than opening, as with a sheet. */
+
 private const val DismissFrom = 0.75f
 private const val OpenFrom = 0.35f
-/** After picking a quality, the list stays this long so the check is seen landing. */
+
 private const val QualityPickedMs = 420L
 
-/** Springs for the bar's values; a tiny visibility threshold so nothing snaps at the end (0.5.7). */
 private val BarSpring = spring(dampingRatio = 0.78f, stiffness = 420f, visibilityThreshold = 0.0005f)
 internal val TickerHeight = 22.dp
 private val TickerCorner = 34.dp
@@ -201,16 +185,14 @@ private val TickerSpring = spring(dampingRatio = 0.85f, stiffness = 420f, visibi
 
 internal enum class BarTool { Speed, Quality, Audio, Captions, Pip, Fullscreen, Next }
 
-/** What the bar can turn into besides the card. */
 internal enum class BarPanel { Quality, Speed, Audio, Chapters, Captions }
 
-/** The card's tools, left to right: Audio only when a video has multiple tracks, Captions only when it has some, Next only when queued. */
 internal fun barTools(player: PlayerState, pip: PipController?): List<BarTool> = buildList {
     add(BarTool.Speed)
     add(BarTool.Quality)
     if (player.audioTracks.size > 1) add(BarTool.Audio)
     if (player.captions.tracks.isNotEmpty()) add(BarTool.Captions)
-    // A sound-only download has no picture to float or fill the screen with.
+
     if (!player.audioOnlyDownload) {
         if (pip?.supported == true) add(BarTool.Pip)
         add(BarTool.Fullscreen)
@@ -220,43 +202,42 @@ internal fun barTools(player: PlayerState, pip: PipController?): List<BarTool> =
 
 @Stable
 internal class PlayerBarState(private val scope: CoroutineScope) {
-    /** The tools card: 0 closed … 1 open. */
+
     val card = Animatable(0f, visibilityThreshold = 0.0005f)
-    /** The bar as a panel ([panelKind]): 0 closed … 1 open. */
+
     val panel = Animatable(0f, visibilityThreshold = 0.0005f)
     var panelKind by mutableStateOf(BarPanel.Quality)
-    /** Scrubbing on the play pill: 0 the bar … 1 the chapter track. */
+
     val scrub = Animatable(0f, visibilityThreshold = 0.0005f)
-    /** Living chapter + timestamp ticker at the top of the resting bar: 0 hidden … 1 visible. */
+
     val ticker = Animatable(0f, visibilityThreshold = 0.0005f)
     private var tickerJob: kotlinx.coroutines.Job? = null
-    /** Where an ongoing scrub would land. */
+
     var previewMs by mutableStateOf<Long?>(null)
-    /** Swiping up off a scrub: 0 … 1 the Cancel button fully out (follows the finger). */
+
     val cancel = Animatable(0f, visibilityThreshold = 0.0005f)
-    /** Letting go now would drop the scrub (the finger is up on Cancel). */
+
     var cancelArmed by mutableStateOf(false)
-    /** The tool under a held finger (hold → slide → release), or null. */
+
     var hot by mutableStateOf<BarTool?>(null)
-    /** The tools on the card right now (set by the bar as they change). */
+
     var tools by mutableStateOf(listOf(BarTool.Speed, BarTool.Quality, BarTool.Fullscreen))
-    /** The video has chapters (set by the bar): the card's bottom strip becomes the Chapters button. */
+
     var hasChapters by mutableStateOf(false)
-    /** Each chapter row's height, its whole title wrapped (set by the bar, [rememberChapterRowHeights]). */
+
     var chapterRows by mutableStateOf<List<Dp>>(emptyList())
-    /** The open panel's list (chapters, captions), so a pull down from its top closes the panel rather than scrolling. */
+
     var panelList: LazyListState? = null
-    /** The captions panel lists every translation language, not just the likely ones. */
+
     var captionsAll by mutableStateOf(false)
     var reduced = false
 
-    /** Open or opening: Back and a tap outside close it. */
     val isOpen by derivedStateOf { card.targetValue > 0f || panel.targetValue > 0f }
     val cardShown by derivedStateOf { card.value > 0.001f }
     val panelShown by derivedStateOf { panel.value > 0.001f }
     val scrubShown by derivedStateOf { scrub.value > 0.001f }
     val tickerShown by derivedStateOf { ticker.value > 0.001f }
-    /** Taps on the tools only once the card is (being) opened, not while it folds away. */
+
     val cardLive by derivedStateOf { card.targetValue >= 1f }
     val panelLive by derivedStateOf { panel.targetValue >= 1f }
 
@@ -267,7 +248,6 @@ internal class PlayerBarState(private val scope: CoroutineScope) {
     }
     fun snap(value: Animatable<Float, *>, to: Float) { scope.launch { value.snapTo(to) } }
 
-    /** Briefly breathes the bar top open with current timestamp + chapter title. */
     fun pulseTicker(durationMs: Long = TickerShowMs) {
         if (isOpen || scrubShown) return
         tickerJob?.cancel()
@@ -286,7 +266,6 @@ internal class PlayerBarState(private val scope: CoroutineScope) {
         }
     }
 
-    /** The scrub is over: seek to where it landed unless it was [cancelled]; the track folds back. */
     fun endScrub(player: PlayerState, cancelled: Boolean) {
         if (!cancelled) previewMs?.let { player.seekTo(it) }
         previewMs = null
@@ -298,7 +277,7 @@ internal class PlayerBarState(private val scope: CoroutineScope) {
     fun openCard() { hideTicker(); animate(panel, 0f); animate(card, 1f) }
     fun openPanel(kind: BarPanel) { hideTicker(); panelKind = kind; captionsAll = false; animate(card, 0f); animate(panel, 1f) }
     fun closeAll() { hideTicker(); hot = null; animate(card, 0f); animate(panel, 0f) }
-    /** A finger let go of [value] moving at [velocity] (units per second): open or close it. */
+
     fun settle(value: Animatable<Float, *>, velocity: Float, wasOpen: Boolean) {
         val open = when {
             velocity > FlingOpen -> true
@@ -309,7 +288,6 @@ internal class PlayerBarState(private val scope: CoroutineScope) {
     }
 }
 
-/** The values the bar's size and contents follow this frame, gated to the fully open player. */
 private class BarAmounts(val t: Float, val p: Float, val s: Float, val k: Float)
 
 private fun PlayerBarState.amounts(gate: Float): BarAmounts {
@@ -320,10 +298,8 @@ private fun PlayerBarState.amounts(gate: Float): BarAmounts {
     return BarAmounts(t, p, s, k)
 }
 
-/** The card's strip under the resting bar: chapter · time, or the Chapters button. */
 private fun PlayerBarState.cardBelow(): Dp = if (hasChapters) CardBelowChapters else CardBelow
 
-/** Quality rows shown: Auto + every height. */
 private fun qualityRows(player: PlayerState) = 1 + (player.details?.qualities?.size ?: 0)
 
 private fun Density.panelSize(kind: BarPanel, player: PlayerState, captionsAll: Boolean, chapterRows: List<Dp>): Size = when (kind) {
@@ -337,28 +313,22 @@ private fun Density.panelSize(kind: BarPanel, player: PlayerState, captionsAll: 
     BarPanel.Captions -> Size(QualityWidth.toPx(), (ListHeader + PlayerBarHeight + 6.dp + captionRowsHeight(player, captionsAll)).toPx())
 }
 
-/** The audio panel's rows: every track YouTube offers; scrolls past ListMaxRows. */
 private fun audioRowsHeight(player: PlayerState): Dp =
     (ListRowHeight + ListRowGap) * player.audioTracks.size.coerceIn(1, ListMaxRows)
 
-/** The captions panel's rows: every option ([captionOptions]) and Transcript; it scrolls past ListMaxRows. */
 private fun captionRowsHeight(player: PlayerState, all: Boolean): Dp =
     (ListRowHeight + ListRowGap) * (captionOptions(player.captions, all).size + 1).coerceIn(1, ListMaxRows)
 
 private val ChaptersWidth = 380.dp
 private val ChapterRowHeight = 58.dp
 private const val ChapterMaxRows = 6
-/** The chapter rows' padding above and below a title that wraps past the thumbnail's height. */
+
 private val ChapterRowPadV = 7.dp
-/** The width a chapter's title wraps in: the row minus its padding, the 80 dp thumb and the text's own padding. */
+
 private val ChapterTitleWidth = ChaptersWidth - 24.dp - 14.dp - 80.dp - 18.dp
 private const val ChapterTitleSp = 14
 private const val ChapterTimeSp = 12
 
-/**
- * The chapter rows' height: every row as tall as its whole title needs ([rows], measured), shown up to
- * [ChapterMaxRows] rows' worth (the list scrolls past that).
- */
 private fun chapterRowsHeight(player: PlayerState, rows: List<Dp>): Dp {
     val cap = (ChapterRowHeight + ListRowGap) * ChapterMaxRows
     if (rows.isEmpty()) return (ChapterRowHeight + ListRowGap) * (player.details?.chapters?.size ?: 0).coerceIn(1, ChapterMaxRows)
@@ -367,7 +337,6 @@ private fun chapterRowsHeight(player: PlayerState, rows: List<Dp>): Dp {
     return sum.coerceAtMost(cap)
 }
 
-/** Each chapter row's height with its title wrapped in full (never cut to one line). */
 @Composable
 internal fun rememberChapterRowHeights(player: PlayerState): List<Dp> {
     val chapters = player.details?.chapters.orEmpty()
@@ -389,7 +358,6 @@ internal fun rememberChapterRowHeights(player: PlayerState): List<Dp> {
     }
 }
 
-/** Where a scrolling panel's rows sit (the bar's own pixels, top to bottom). */
 private fun Density.panelListSpan(kind: BarPanel, barH: Float, player: PlayerState, captionsAll: Boolean, chapterRows: List<Dp>): ClosedFloatingPointRange<Float> {
     val bottom = barH - (PlayerBarHeight + 6.dp).toPx()
     val rows = when (kind) {
@@ -400,10 +368,6 @@ private fun Density.panelListSpan(kind: BarPanel, barH: Float, player: PlayerSta
     return (bottom - rows.toPx())..bottom
 }
 
-/**
- * The bar's size: rest ([restW] × [restH], which the tab morph is still growing into while
- * [gate] < 1) blended toward the card, the open panel and the scrub track by how open each is.
- */
 internal fun Density.playerBarSize(bar: PlayerBarState, player: PlayerState, restW: Float, restH: Float, maxW: Float, gate: Float): Size {
     val a = bar.amounts(gate)
     val cardW = CardWidth.toPx().coerceAtMost(maxW)
@@ -413,14 +377,8 @@ internal fun Density.playerBarSize(bar: PlayerBarState, player: PlayerState, res
     return Size(w.coerceAtLeast(1f), h.coerceAtLeast(1f))
 }
 
-/** How far the bar reaches below the resting bar's bottom (the card's time row); everything else stays put. */
 internal fun Density.playerBarBelow(bar: PlayerBarState, gate: Float): Float = bar.cardBelow().toPx() * bar.amounts(gate).t.coerceAtLeast(0f)
 
-/**
- * The bar's outline at [size]: the dock's rounded slab (radius [DockCorner]) at rest,
- * easing into the player bar's [PlayerBarCorner] radius along [progress]. Opening the card,
- * a panel or the ticker blends the corners toward [OpenCorner] / [TickerCorner].
- */
 internal fun Density.playerBarShape(bar: PlayerBarState, size: Size, gate: Float, progress: Float = 1f): Shape {
     val a = bar.amounts(gate)
     val open = OpenCorner.toPx()
@@ -451,7 +409,6 @@ private class BarOutline(private val topX: Float, private val topY: Float, priva
     }
 }
 
-/** The progress hairline at rest, under the transport row (0.5.38: 10% smaller, 248×2.7). */
 private val HairlineInset = 34.dp
 private val HairlineHeight = 2.7.dp
 private val HairlineBottom = 5.dp
@@ -461,7 +418,6 @@ private fun Density.hairlineRect(barW: Float, barH: Float): Rect {
     return Rect(barW / 2f - w / 2f, bottom - HairlineHeight.toPx(), barW / 2f + w / 2f, bottom)
 }
 
-/** The progress line at scrub amount [s]: the hairline (0) swelling into the chapter track (1). */
 private fun Density.scrubTrackRect(barW: Float, barH: Float, s: Float): Rect {
     val from = hairlineRect(barW, barH)
     val tw = TrackWidth.toPx()
@@ -470,22 +426,15 @@ private fun Density.scrubTrackRect(barW: Float, barH: Float, s: Float): Rect {
     return Rect(lerpF(from.left, to.left, s), lerpF(from.top, to.top, s), lerpF(from.right, to.right, s), lerpF(from.bottom, to.bottom, s))
 }
 
-/** The tools' circles: PetalSize, a little smaller when six share the row so they never touch. */
 private fun Density.petalPx(n: Int): Int = minOf(PetalSize.toPx(), ToolRowWidth.toPx() / n.coerceAtLeast(1) - 6.dp.toPx()).roundToInt()
 
-/** Tool [i] of [n]'s spot in the row (its centre), from the resting bar's bottom centre; spread evenly. */
 private fun Density.rowSpot(i: Int, n: Int): Offset {
     val step = ToolRowWidth.toPx() / n
     return Offset(-ToolRowWidth.toPx() / 2f + step * (i + 0.5f), -ToolRowCenter.toPx())
 }
 
-/**
- * How open the card is when tool [i] starts to pop in: once the card's top has grown past most of
- * the row, then left to right.
- */
 private fun toolRevealAt(i: Int): Float = (0.55f + 0.05f * i).coerceAtMost(0.8f)
 
-/** The tool under [at] (from the resting bar's bottom centre), within reach of its circle, or -1. */
 private fun Density.toolAt(at: Offset, n: Int): Int {
     var best = -1
     var bestD = PetalSize.toPx() * 0.75f
@@ -499,15 +448,6 @@ private fun Density.toolAt(at: Offset, n: Int): Int {
 
 private fun haptic(view: View, kind: Int) { view.performHapticFeedback(kind) }
 
-/**
- * Every finger on the bar, seen first (Initial pass) so a gesture the bar takes over cancels the
- * buttons' clicks underneath:
- *  - sideways on play: scrub (the bar grows into the chapter track, the knob stays under the finger);
- *  - up / down: opens / closes the card, or closes the open panel, following the finger 1:1;
- *  - hold (at rest): the card blooms; slide onto a tool and let go to pick it.
- * The bar resizes under the finger as it goes, so movement is summed from each event's own
- * change (which is in the bar's current coordinates) rather than measured from the first touch.
- */
 internal fun Modifier.playerBarGestures(
     bar: PlayerBarState,
     player: PlayerState,
@@ -527,12 +467,12 @@ internal fun Modifier.playerBarGestures(
             val startPanel = bar.panel.value
             val cardTravel = CardHeight.toPx() - restH
             val panelTravel = panelSize(bar.panelKind, player, bar.captionsAll, bar.chapterRows).height - restH
-            // A live stream's span ends at the live edge (PlayerState.seekSpanMs).
+
             val duration = player.seekSpanMs
             val trackPx = TrackWidth.toPx()
-            // The knob sits under the thumb: the track (centred in the bar) maps straight onto the video.
+
             fun landingAt(x: Float): Long = (((x - size.width / 2f) / trackPx + 0.5f).coerceIn(0f, 1f) * duration).toLong()
-            // The chapter, caption and audio lists scroll under the finger; pulled down from the top they close like the panel.
+
             val panelList = bar.panelList.takeIf { panelOpen && (bar.panelKind == BarPanel.Chapters || bar.panelKind == BarPanel.Captions || bar.panelKind == BarPanel.Audio) }
             val inList = panelList != null && down.position.y in panelListSpan(bar.panelKind, size.height.toFloat(), player, bar.captionsAll, bar.chapterRows)
             val tracker = VelocityTracker()
@@ -540,7 +480,7 @@ internal fun Modifier.playerBarGestures(
             tracker.addPosition(down.uptimeMillis, moved)
             val longPressAt = down.uptimeMillis + viewConfiguration.longPressTimeoutMillis
             var lastAt = down.uptimeMillis
-            // 0 undecided, 1 scrub, 2 vertical, 3 held (the card opens under the finger), 4 not ours.
+
             var mode = 0
             var chapter: String? = null
             var scrubFromY = 0f
@@ -552,7 +492,7 @@ internal fun Modifier.playerBarGestures(
                         awaitPointerEvent(PointerEventPass.Initial)
                     }
                     if (event == null) {
-                        // Held still: bloom under the finger.
+
                         mode = 3
                         haptic(view, HapticFeedbackConstants.LONG_PRESS)
                         bar.openCard()
@@ -586,7 +526,7 @@ internal fun Modifier.playerBarGestures(
                     if (!change.pressed) break
                     if (mode == 0 && hypot(moved.x, moved.y) > viewConfiguration.touchSlop) {
                         mode = when {
-                            // Sideways from anywhere on the resting bar: a scrub (its buttons only ever got taps).
+
                             atRest && abs(moved.x) > abs(moved.y) && duration > 0 -> 1
                             inList && !(moved.y > abs(moved.x) && panelList?.canScrollBackward == false) -> 4
                             abs(moved.y) > abs(moved.x) -> 2
@@ -606,9 +546,7 @@ internal fun Modifier.playerBarGestures(
                     when (mode) {
                         1 -> {
                             change.consume()
-                            // Swiping up brings out Cancel, which arms only once the finger is on it (its
-                            // bottom edge, in the bar's own pixels: above the top, so negative). Armed, the
-                            // landing spot holds still (sideways moves are ignored); otherwise it's under the thumb.
+
                             val y = change.position.y
                             val reach = -cancelRaise(player).toPx()
                             val armed = if (bar.cancelArmed) y < reach + CancelSlack.toPx() else y <= reach
@@ -616,8 +554,7 @@ internal fun Modifier.playerBarGestures(
                                 bar.cancelArmed = armed
                                 haptic(view, if (armed) HapticFeedbackConstants.LONG_PRESS else HapticFeedbackConstants.CLOCK_TICK)
                             }
-                            // Fading in by the finger's own travel up since the scrub began (the bar lifts under
-                            // it, so bar-local heights don't say how far it went): from CancelFrom up to Cancel.
+
                             val travel = scrubFromY - moved.y - CancelFrom.toPx()
                             val left = (y - reach).coerceAtLeast(0f)
                             bar.snap(bar.cancel, if (armed) 1f else (travel / (travel + left).coerceAtLeast(1f)).coerceIn(0f, 0.999f))
@@ -635,8 +572,7 @@ internal fun Modifier.playerBarGestures(
                         }
                         3 -> {
                             change.consume()
-                            // The card may still be opening: aim at where the tools land, measured
-                            // from the resting bar's bottom centre (the card's time row hangs below it).
+
                             val restBottom = size.height - playerBarBelow(bar, gate())
                             val at = Offset(change.position.x - size.width / 2f, change.position.y - restBottom)
                             val tools = bar.tools
@@ -646,21 +582,19 @@ internal fun Modifier.playerBarGestures(
                     }
                 }
             } finally {
-                // A scrub the finger never let go of (the pointer vanished, the bar went away) is dropped.
+
                 if (mode == 1 && bar.previewMs != null) bar.endScrub(player, cancelled = true)
             }
         }
     },
 )
 
-/** The tools' and side buttons' own tone: a step lighter than the bar. */
 @Composable
 private fun barTile(): Color {
     val c = MaterialTheme.colorScheme
     return c.surface.copy(alpha = 0.62f).compositeOver(c.surfaceVariant)
 }
 
-/** ⋮ at rest, ✕ while the card or a panel is open; turns as it opens. */
 @Composable
 internal fun BarKey(bar: PlayerBarState, enabled: Boolean, modifier: Modifier) {
     val c = MaterialTheme.colorScheme
@@ -699,7 +633,6 @@ internal fun BarKey(bar: PlayerBarState, enabled: Boolean, modifier: Modifier) {
     }
 }
 
-/** Audio only (app-wide), at the bar's left so play sits dead centre; filled while on. */
 @Composable
 internal fun BarAudioOnly(player: PlayerState, enabled: Boolean, modifier: Modifier) {
     val c = MaterialTheme.colorScheme
@@ -725,7 +658,6 @@ internal fun BarAudioOnly(player: PlayerState, enabled: Boolean, modifier: Modif
     }
 }
 
-/** Subtle pull-up affordance at the top centre of the resting player bar; fades out whenever the bar opens. */
 @Composable
 internal fun BarPullGrabber(bar: PlayerBarState, gate: () -> Float, modifier: Modifier = Modifier) {
     val ink = MaterialTheme.colorScheme.onSurfaceVariant
@@ -742,10 +674,6 @@ internal fun BarPullGrabber(bar: PlayerBarState, gate: () -> Float, modifier: Mo
     )
 }
 
-/**
- * Living chapter + timestamp micro-ribbon that breathes the top of the resting player bar open
- * briefly on chapter crossings and ±10 taps, then smoothly collapses back to the pure pill.
- */
 @Composable
 internal fun BarTicker(
     bar: PlayerBarState,
@@ -811,7 +739,6 @@ internal fun BarTicker(
     }
 }
 
-/** True when playback crossed into a new chapter and the bar ticker should briefly breathe open. */
 internal fun shouldTriggerChapterTicker(
     previous: String?,
     current: String?,
@@ -820,15 +747,10 @@ internal fun shouldTriggerChapterTicker(
     barAvailable: Boolean,
 ): Boolean {
     if (!isPlaying || !barAvailable || current == null || current == previous) return false
-    // Avoid flashing right on video start when details arrive ~0.5s after playback begins.
+
     return previous != null || positionMs >= 3_000L
 }
 
-/**
- * The card's contents: the tools in a row over the transport row, and the chapter · time under the
- * progress line (in the strip the card grows below the resting bar). Each tool waits at its own spot
- * and pops in once the card has grown past it, left to right, so nothing crosses play.
- */
 @Composable
 internal fun BarCard(bar: PlayerBarState, player: PlayerState, gate: () -> Float, onPick: (BarTool) -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -837,8 +759,7 @@ internal fun BarCard(bar: PlayerBarState, player: PlayerState, gate: () -> Float
     val tools = bar.tools
     val live = bar.cardLive
     Box(Modifier.fillMaxSize()) {
-        // Chapter · time, under the line: this box ends at the resting bar's bottom; the card reaches cardBelow further.
-        // With chapters it's a button (the very bottom of the card) that opens the chapter list.
+
         val below = bar.cardBelow()
         Box(
             Modifier
@@ -958,12 +879,6 @@ internal fun BarCard(bar: PlayerBarState, player: PlayerState, gate: () -> Float
     }
 }
 
-/**
- * The progress bar (0.5.37, the author picked mockup A "Inside"): a hairline inside the bar under the
- * transport row — chapters as segments, SponsorBlock marks in their colours, filling as the video
- * plays. Scrubbing swells that same line into the big chapter track (SponsorBlock marks along its
- * bottom, a knob under the finger) with the chapter and time across the top, and back.
- */
 @Composable
 internal fun BarProgress(bar: PlayerBarState, player: PlayerState, played: Animatable<Float, *>, gate: () -> Float) {
     val c = MaterialTheme.colorScheme
@@ -983,7 +898,7 @@ internal fun BarProgress(bar: PlayerBarState, player: PlayerState, played: Anima
                 val dur = player.seekSpanMs.toFloat()
                 val r = scrubTrackRect(size.width, size.height, s)
                 val corner = lerpF(HairlineHeight.toPx() / 2f, 20.dp.toPx(), seen)
-                // Where playback is now, and (scrubbing) where it would land, under the thumb.
+
                 val now = played.value.coerceIn(0f, 1f)
                 val f = (bar.previewMs?.let { it / dur } ?: now).coerceIn(0f, 1f)
                 val alpha = ramp(g, 0.4f, 1f)
@@ -991,12 +906,11 @@ internal fun BarProgress(bar: PlayerBarState, player: PlayerState, played: Anima
                 trackPath.addRoundRect(RoundRect(r, CornerRadius(corner)))
                 clipPath(trackPath) {
                     drawRect(track, r.topLeft, r.size, alpha = alpha)
-                    // Played is solid up to now; the stretch a scrub would jump over (either way) is a
-                    // paler primary, so the edge between them reads as "you are here".
+
                     val lo = minOf(now, f)
                     drawRect(c.primary, r.topLeft, Size(r.width * lo, r.height), alpha = alpha)
                     if (f != now) drawRect(c.primary, Offset(r.left + r.width * lo, r.top), Size(r.width * abs(f - now), r.height), alpha = alpha * 0.45f)
-                    // SponsorBlock: the whole line's height at rest, a strip along the track's bottom scrubbing.
+
                     val markH = lerpF(r.height, 5.dp.toPx(), seen)
                     val markBottom = lerpF(r.bottom, r.bottom - 5.dp.toPx(), seen)
                     segments.forEach { seg ->
@@ -1007,7 +921,7 @@ internal fun BarProgress(bar: PlayerBarState, player: PlayerState, played: Anima
                             CornerRadius(markH / 2f), alpha = alpha,
                         )
                     }
-                    // Chapter edges cut through as slits of the bar's tone.
+
                     val slit = lerpF(2.dp.toPx(), 3.dp.toPx(), seen)
                     chapters.forEach { ch ->
                         if (ch.startMs <= 0) return@forEach
@@ -1015,17 +929,16 @@ internal fun BarProgress(bar: PlayerBarState, player: PlayerState, played: Anima
                         drawRect(c.surfaceVariant, Offset(x - slit / 2f, r.top), Size(slit, r.height))
                     }
                 }
-                // Live: a dot past the line's end, red at the live edge, grey behind it (live-streams.html screen 2).
+
                 if (player.isLive) drawCircle(
                     if (player.atLiveEdge) LiveRed else c.onSurfaceVariant.copy(alpha = 0.6f),
                     radius = lerpF(3.5.dp.toPx(), 5.dp.toPx(), seen), center = Offset(r.right + lerpF(9.dp.toPx(), 12.dp.toPx(), seen), r.center.y), alpha = alpha,
                 )
-                // While scrubbing: "now" is a primary dot over the track (ringed in the bar's tone), and the
-                // knob — the landing spot — a line through the track under the thumb.
+
                 if (seen > 0f) {
                     val nx = r.left + r.width * now
                     val ny = r.top - 10.dp.toPx()
-                    // A pin: the dot on a thin stem down through the track.
+
                     drawRect(c.surfaceVariant, Offset(nx - 2.75.dp.toPx(), ny), Size(5.5.dp.toPx(), r.top - ny), alpha = seen)
                     drawRect(c.primary, Offset(nx - 1.25.dp.toPx(), ny), Size(2.5.dp.toPx(), r.bottom - ny), alpha = seen)
                     drawCircle(c.surfaceVariant, radius = 7.5.dp.toPx() * seen, center = Offset(nx, ny))
@@ -1051,9 +964,9 @@ internal fun BarProgress(bar: PlayerBarState, player: PlayerState, played: Anima
                 },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // The time on the left, the chapter on the right (the author: a right thumb scrubbing hid the time).
+
             if (player.isLive) {
-                // Live: how far behind the edge it would land ("−12:30", or LIVE), and when that went out.
+
                 val behind = (player.liveEdgeMs - shownMs).coerceAtLeast(0L)
                 Text(
                     if (behind < LiveBehindMs) stringResource(R.string.live_badge) else behindText(behind),
@@ -1069,7 +982,7 @@ internal fun BarProgress(bar: PlayerBarState, player: PlayerState, played: Anima
                 "${formatDuration(shownMs)} / ${formatDuration(player.durationMs)}",
                 color = c.onSurfaceVariant, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold,
             )
-            // How far from now the scrub would jump.
+
             val jump = (bar.previewMs ?: player.positionMs) - player.positionMs
             if (abs(jump) >= 1000L) Text(
                 (if (jump > 0) "+" else "−") + formatDuration(abs(jump)),
@@ -1085,7 +998,6 @@ internal fun BarProgress(bar: PlayerBarState, player: PlayerState, played: Anima
     }
 }
 
-/** The open panel, above the transport row: the quality list or the speed ruler. */
 @Composable
 internal fun BarPanelContent(bar: PlayerBarState, player: PlayerState, gate: () -> Float, scope: CoroutineScope, sheets: StoryboardSheets) {
     when (bar.panelKind) {
@@ -1112,10 +1024,6 @@ internal fun BarPanelContent(bar: PlayerBarState, player: PlayerState, gate: () 
     }
 }
 
-/**
- * The quality list inside the bar: Auto (and what it's playing now) and every height, the
- * current one filled with a check. Rows rise in from the bottom as the list opens.
- */
 @Composable
 private fun BarQualityList(bar: PlayerBarState, player: PlayerState, gate: () -> Float, scope: CoroutineScope) {
     val c = MaterialTheme.colorScheme
@@ -1129,7 +1037,7 @@ private fun BarQualityList(bar: PlayerBarState, player: PlayerState, gate: () ->
         Row(
             Modifier
                 .align(Alignment.BottomCenter)
-                // Pinned just above the rows, so a closing list clips it rather than sliding it over them.
+
                 .padding(bottom = PlayerBarHeight + 6.dp + rowsHeight + 10.dp)
                 .width(QualityWidth - 36.dp)
                 .graphicsLayer {
@@ -1169,7 +1077,7 @@ private fun BarQualityList(bar: PlayerBarState, player: PlayerState, gate: () ->
                             haptic(view, HapticFeedbackConstants.CONTEXT_CLICK)
                             picked = h
                             player.setQuality(h)
-                            // The check lands, then the bar folds back down.
+
                             scope.launch { delay(QualityPickedMs); bar.closeAll() }
                         }
                         .clip(RoundedCornerShape(50))
@@ -1195,11 +1103,6 @@ private fun BarQualityList(bar: PlayerBarState, player: PlayerState, gate: () ->
     }
 }
 
-/**
- * Every chapter in the bar (from the card's Chapters button): a storyboard frame from its start, its
- * title and start time, the one playing now filled. Opens scrolled to the current chapter; a tap
- * jumps to that chapter's start, the fill moves there, then the bar folds back down.
- */
 @Composable
 private fun BarChaptersList(bar: PlayerBarState, player: PlayerState, gate: () -> Float, scope: CoroutineScope, sheets: StoryboardSheets) {
     val c = MaterialTheme.colorScheme
@@ -1218,7 +1121,7 @@ private fun BarChaptersList(bar: PlayerBarState, player: PlayerState, gate: () -
         Row(
             Modifier
                 .align(Alignment.BottomCenter)
-                // Pinned just above the rows, so a closing list clips it rather than sliding it over them.
+
                 .padding(bottom = PlayerBarHeight + 6.dp + rowsHeight + 10.dp)
                 .width(ChaptersWidth - 36.dp)
                 .graphicsLayer {
@@ -1255,8 +1158,7 @@ private fun BarChaptersList(bar: PlayerBarState, player: PlayerState, gate: () -
                         .pressable(enabled = live, pressedScale = 0.97f) {
                             haptic(view, HapticFeedbackConstants.CONTEXT_CLICK)
                             player.seekTo(chapter.startMs)
-                            // The fill lands on the picked chapter, then the bar folds back down —
-                            // unless the list stays open for the next pick (Settings › Playback, #46).
+
                             if (!ChaptersStayOpen.on) scope.launch { delay(QualityPickedMs); bar.closeAll() }
                         }
                         .clip(RoundedCornerShape(18.dp))
@@ -1284,10 +1186,6 @@ private fun BarChaptersList(bar: PlayerBarState, player: PlayerState, gate: () -
     }
 }
 
-/**
- * The captions in the bar (the author, docs/design/captions.html): the switch beside the title, every track the
- * video has, then "Translated on your phone", then Transcript. A pick lands its check and the bar folds.
- */
 @Composable
 private fun BarCaptionsList(bar: PlayerBarState, player: PlayerState, gate: () -> Float, scope: CoroutineScope) {
     val c = MaterialTheme.colorScheme
@@ -1411,11 +1309,6 @@ private fun qualityNote(height: Int): String? = when {
     else -> null
 }
 
-/**
- * Every audio track YouTube offers for the open video (original, creator dubs, auto-dubs, audio
- * description): original pinned at the top, followed by the app's language and the rest. A tap
- * switches the audio stream at the current position, lands its check, and folds the bar down.
- */
 @Composable
 private fun BarAudioList(bar: PlayerBarState, player: PlayerState, gate: () -> Float, scope: CoroutineScope) {
     val c = MaterialTheme.colorScheme
@@ -1501,13 +1394,12 @@ private fun BarAudioList(bar: PlayerBarState, player: PlayerState, gate: () -> F
     }
 }
 
-/** Runs a picked tool: speed and quality open their panel; the others close the card and act. */
 internal fun pickTool(tool: BarTool, bar: PlayerBarState, player: PlayerState, pip: PipController?, onFullscreen: () -> Unit) {
     when (tool) {
         BarTool.Speed -> bar.openPanel(BarPanel.Speed)
         BarTool.Quality -> bar.openPanel(BarPanel.Quality)
         BarTool.Audio -> bar.openPanel(BarPanel.Audio)
-        // Turns captions on at once (the author: no second press), and opens the list to pick another language.
+
         BarTool.Captions -> { player.captions.turn(true); bar.openPanel(BarPanel.Captions) }
         BarTool.Pip -> {
             bar.closeAll()
@@ -1518,12 +1410,11 @@ internal fun pickTool(tool: BarTool, bar: PlayerBarState, player: PlayerState, p
     }
 }
 
-/** The scrub preview fits its frame's shape inside this box, this far above the bar. */
 private val PreviewMaxWidth = 184.dp
 private val PreviewMaxHeight = 132.dp
 private val PreviewGap = 12.dp
 private val PreviewCorner = 16.dp
-/** Cancel sits this far above the preview (or the bar, without one). */
+
 private val CancelHeight = 46.dp
 private val CancelGap = 10.dp
 
@@ -1533,19 +1424,13 @@ private fun previewSize(board: Storyboard): DpSize {
     return DpSize(w, w / aspect)
 }
 
-/** How far above the bar's top Cancel's bottom edge sits: over the preview frame when there is one. */
 private fun cancelRaise(player: PlayerState): Dp =
     player.details?.storyboards?.lastOrNull()?.let { PreviewGap + previewSize(it).height + CancelGap } ?: CancelGap
 
-/** Storyboard sheets kept decoded at once (each up to ~1000 × 600 px); the rest reload from Coil's disk cache. */
 private const val SheetsKept = 24
-/** The quick level's sheets fetched as a scrub starts, so a frame is there wherever the finger goes. */
+
 private const val QuickSheetsPrefetched = 12
 
-/**
- * Storyboard sheets for the scrub preview, fetched through Coil (its disk cache keeps them) and held
- * decoded while recently used. [loaded] is state, so the preview redraws as a sheet arrives.
- */
 internal class StoryboardSheets(private val scope: CoroutineScope, private val context: Context) {
     val loaded = mutableStateMapOf<String, ImageBitmap>()
     private val asked = LinkedHashSet<String>()
@@ -1553,7 +1438,7 @@ internal class StoryboardSheets(private val scope: CoroutineScope, private val c
     fun request(url: String) {
         if (url in asked) return
         asked += url
-        // Oldest first out: an evicted sheet can be asked for again.
+
         while (asked.size > SheetsKept) asked.first().let { asked.remove(it); loaded.remove(it) }
         scope.launch {
             try {
@@ -1561,14 +1446,13 @@ internal class StoryboardSheets(private val scope: CoroutineScope, private val c
                 val bitmap = ((context.imageLoader.execute(request) as? SuccessResult)?.drawable as? BitmapDrawable)?.bitmap
                 if (bitmap != null && url in asked) loaded[url] = bitmap.asImageBitmap()
             } finally {
-                // Failed or cancelled: forget it, so the next scrub over it tries again.
+
                 if (url !in loaded) asked.remove(url)
             }
         }
     }
 }
 
-/** The current video's storyboard sheets, shared by the scrub preview and the chapter list. */
 @Composable
 internal fun rememberStoryboardSheets(player: PlayerState): StoryboardSheets {
     val context = LocalContext.current
@@ -1576,7 +1460,6 @@ internal fun rememberStoryboardSheets(player: PlayerState): StoryboardSheets {
     return remember(player.details?.item?.id) { StoryboardSheets(scope, context) }
 }
 
-/** Draws [frame] (a spot in [image], a storyboard sheet) filling the whole draw area. */
 private fun DrawScope.drawStoryboardFrame(image: ImageBitmap, frame: StoryboardFrame) {
     val x = frame.x.coerceIn(0, (image.width - 1).coerceAtLeast(0))
     val y = frame.y.coerceIn(0, (image.height - 1).coerceAtLeast(0))
@@ -1589,7 +1472,6 @@ private fun DrawScope.drawStoryboardFrame(image: ImageBitmap, frame: StoryboardF
     )
 }
 
-/** The storyboard frame at [ms] (the sharpest level), drawn once its sheet is in; [modifier]'s own background until then. */
 @Composable
 internal fun StoryboardThumb(sheets: StoryboardSheets, boards: List<Storyboard>, ms: Long, durationMs: Long, modifier: Modifier) {
     val frame = boards.lastOrNull()?.frameAt(ms, durationMs.coerceAtLeast(1L))
@@ -1598,24 +1480,17 @@ internal fun StoryboardThumb(sheets: StoryboardSheets, boards: List<Storyboard>,
     Box(modifier.drawBehind { if (image != null && frame != null) drawStoryboardFrame(image, frame) })
 }
 
-/**
- * Above the scrub track, outside the bar's clip (NavPill places it in its slot, [barRect] being the
- * bar's bounds there): the frame the scrub would land on, from YouTube's storyboard, riding over the
- * knob; and, above it, Cancel, fading in as the finger swipes up off the track while the frame washes
- * out. Cancel arms only once the finger reaches it; let go there and the scrub is dropped (no seek).
- * Without a storyboard only Cancel shows, just over the bar.
- */
 @Composable
 internal fun ScrubOverlay(bar: PlayerBarState, player: PlayerState, sheets: StoryboardSheets, gate: () -> Float, barRect: () -> Rect?) {
     val c = MaterialTheme.colorScheme
     val details = player.details
-    // The last frame shown: the preview keeps it while it fades away after the scrub ends.
+
     val last = remember { arrayOfNulls<Any>(2) }
     if (!bar.scrubShown) return
     val duration = player.seekSpanMs.coerceAtLeast(1L)
     val boards = details?.storyboards.orEmpty()
     val best = boards.lastOrNull()
-    // A smaller level with few sheets: fetched whole up front, shown while the sharp sheet loads.
+
     val quick = boards.firstOrNull { it.frameWidth >= 80 && it !== best }
     LaunchedEffect(quick) { quick?.urls?.take(QuickSheetsPrefetched)?.forEach(sheets::request) }
     val ms = bar.previewMs ?: (last[0] as Long?) ?: player.positionMs
@@ -1629,15 +1504,13 @@ internal fun ScrubOverlay(bar: PlayerBarState, player: PlayerState, sheets: Stor
     val frame = shown ?: last[1] as Pair<ImageBitmap, StoryboardFrame>?
     val scrubAmount = { (bar.scrub.value * gate()).coerceIn(0f, 1f) }
     val size = best?.let { previewSize(it) }
-    /** The preview's left edge in the slot: centred over the knob, kept within the bar's width. */
+
     val previewLeft: Density.(Rect, Float) -> Float = { b, w ->
         val track = scrubTrackRect(b.width, b.height, scrubAmount())
         val knob = b.left + track.left + track.width * (ms.toFloat() / duration).coerceIn(0f, 1f)
         (knob - w / 2f).coerceIn(b.left, (b.right - w).coerceAtLeast(b.left))
     }
 
-    // Each piece is ONE layer holding its own shape, clip, shadow and fade: a fade on an outer layer
-    // around a separate shadow layer crops that shadow to a hard-edged box (the author's 6434.png).
     if (size != null) {
         val shape = RoundedCornerShape(PreviewCorner)
         Box(
@@ -1667,8 +1540,7 @@ internal fun ScrubOverlay(bar: PlayerBarState, player: PlayerState, sheets: Stor
                     val (image, f) = frame ?: return@drawBehind
                     drawStoryboardFrame(image, f)
                 }
-                // Heading for Cancel, the frame washes out toward the bar's tone (an opaque wash, so
-                // the page never shows through it).
+
                 .drawWithContent {
                     drawContent()
                     drawRect(c.surfaceVariant, alpha = 0.6f * bar.cancel.value.coerceIn(0f, 1f))
@@ -1676,7 +1548,6 @@ internal fun ScrubOverlay(bar: PlayerBarState, player: PlayerState, sheets: Stor
         )
     }
 
-    // Cancel, over the preview: a tone pill fading in as the finger heads up, full primary once it's on it.
     val armed = bar.cancelArmed
     val fill by animateColorAsState(if (armed) c.primary else c.surfaceContainerHighest, tween(140, easing = Motion.Emphasized), label = "cancelFill")
     val ink by animateColorAsState(if (armed) c.onPrimary else c.onSurface, tween(140, easing = Motion.Emphasized), label = "cancelInk")

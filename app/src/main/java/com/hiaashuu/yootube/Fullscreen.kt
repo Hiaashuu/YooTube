@@ -43,38 +43,6 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import kotlin.math.roundToInt
 
-/**
- * Decides the activity's orientation, YouTube-style:
- *  - Only the open player may rotate; tabs and the mini-player stay portrait.
- *  - With the player open, it follows the phone (and the system rotation lock), but never
- *    upside down: USER, not FULL_USER, which allowed reverse portrait (the author, 2026-10-10).
- *  - The fullscreen button forces landscape even while the phone is upright, and lets go
- *    once the phone is physically turned, so turning it back later exits naturally. The
- *    exit button does the mirror image.
- *  - Split screen (any multi-window mode) gets a pane, not the phone: locking the orientation
- *    there only letterboxed the app into a grey-barred box when the pane was wider than tall
- *    (the author, 2026-10-23). It asks for nothing and lays out in the pane's own shape, and
- *    fullscreen fills the pane: on by itself in a wide pane (as turning the phone does), and
- *    the button / swipe up / Back toggle it either way.
- *  - A vertical video (taller than wide; GitHub issues #20/#22) goes fullscreen UPRIGHT: the
- *    button / swipe up keep the phone portrait and fill the screen. Turning the phone sideways
- *    then makes it ordinary landscape fullscreen (and turning it back exits, as usual).
- *  - A near-square phone ([onSquareScreen]: keyboard phones like the Titan 2 Elite; GitHub #38)
- *    does the same for every video: there's next to nothing to gain from turning it, and its owners
- *    hold it upright. Turning it sideways still gives landscape fullscreen.
- *  - Folding or unfolding (another screen) starts over from how the phone is held: a landscape
- *    forced on the inner screen kept the cover screen sideways in fullscreen while it was held
- *    upright, and only turning the phone sideways and back (with auto-rotate on) let go
- *    (Z Fold 6 user, 2026-11-02).
- *  - A large screen (tablet, open foldable; Adaptive.kt) is never held portrait and is laid out for
- *    whichever way it's turned (the two-pane player, Rail 3). Turning it isn't fullscreen there:
- *    as in split screen, the button / swipe up / Back toggle it, and it carries on across a turn
- *    and from the cover screen to the open one.
- *  - Leaving landscape fullscreen (swipe down, the button, Back) holds the player upright for
- *    [ExitRotationHoldMs] whatever the phone does: the phone is still sideways at that moment, and
- *    it used to turn straight back into fullscreen before it could be turned upright (the author,
- *    2026-11-26). Going fullscreen again on purpose (button / swipe up) ends the hold.
- */
 @Stable
 class OrientationController(private val activity: ComponentActivity) {
     private enum class Forced { Landscape, Portrait }
@@ -84,18 +52,18 @@ class OrientationController(private val activity: ComponentActivity) {
 
     var multiWindow by mutableStateOf(activity.isInMultiWindowMode)
         private set
-    /** A tablet or an open foldable's inner screen ([onLargeScreen]). */
+
     var largeScreen by mutableStateOf(activity.onLargeScreen())
         private set
-    /** The pane's or the large screen's own shape decides, not the phone's: fullscreen is a choice there. */
+
     private val free get() = multiWindow || largeScreen
-    /** Split screen: fullscreen chosen with the button; null follows the pane's shape. */
+
     private var paneFullscreen by mutableStateOf<Boolean?>(null)
-    /** A near-square phone ([onSquareScreen]): fullscreen stays upright for every video. */
+
     private var squareScreen by mutableStateOf(activity.onSquareScreen())
-    /** Fullscreen in portrait, for a vertical video or a square screen; dropped once the window turns landscape. */
+
     private var portraitFullscreen by mutableStateOf(false)
-    /** Until this uptime the open player stays portrait (left landscape fullscreen just now). */
+
     private var holdUntil = 0L
     private val holdHandler = Handler(Looper.getMainLooper())
     private val holdEnded = Runnable { apply() }
@@ -107,8 +75,7 @@ class OrientationController(private val activity: ComponentActivity) {
             val physicallyLandscape = degrees in 60..120 || degrees in 240..300
             val physicallyPortrait = degrees <= 30 || degrees >= 330
             when {
-                // Only release a forced landscape when auto-rotate is on; with the rotation
-                // lock on, releasing would snap straight back to portrait.
+
                 forced == Forced.Landscape && physicallyLandscape && autoRotateOn() -> forced = null
                 forced == Forced.Portrait && physicallyPortrait -> forced = null
             }
@@ -118,16 +85,14 @@ class OrientationController(private val activity: ComponentActivity) {
     private fun autoRotateOn() =
         Settings.System.getInt(activity.contentResolver, Settings.System.ACCELEROMETER_ROTATION, 0) == 1
 
-    /** Whether the open player shows fullscreen; [landscape] is the window's (pane's) shape. */
     fun showsFullscreen(playerOpen: Boolean, landscape: Boolean): Boolean = when {
         !playerOpen -> false
-        // Audio only has no picture to fill the pane with.
+
         multiWindow -> !AudioOnly.enabled && (paneFullscreen ?: landscape)
         largeScreen -> !AudioOnly.enabled && paneFullscreen == true
         else -> landscape || (portraitFullscreen && !AudioOnly.enabled)
     }
 
-    /** [vertical]: the video is taller than wide, so fullscreen stays portrait (as on a square screen). */
     fun enterFullscreen(vertical: Boolean) {
         endHold()
         when {
@@ -135,8 +100,7 @@ class OrientationController(private val activity: ComponentActivity) {
             vertical || squareScreen -> portraitFullscreen = true
             else -> forced = Forced.Landscape
         }
-        // Asked for at once: left to Bind's effect, the turn waited for the next frame to be composed
-        // and drawn first (35–145 ms after letting go of a swipe, GitHub #94).
+
         apply()
     }
 
@@ -151,10 +115,7 @@ class OrientationController(private val activity: ComponentActivity) {
                 holdHandler.postDelayed(holdEnded, ExitRotationHoldMs)
             }
         }
-        // The system bars come back BEFORE the turn is asked for (GitHub #94). Android freezes the
-        // screen while it turns and waits for the portrait frame; bars shown only once that frame was
-        // composed (SystemBarsHidden) changed the insets and cost it a second frame. Measured on the
-        // release build: letting go → the turn starting ~510 ms before, ~375 ms with this and apply().
+
         WindowCompat.getInsetsController(activity.window, activity.window.decorView).show(WindowInsetsCompat.Type.systemBars())
         apply()
     }
@@ -196,18 +157,16 @@ class OrientationController(private val activity: ComponentActivity) {
                 activity.removeOnMultiWindowModeChangedListener(windowListener)
             }
         }
-        // A pane that changes shape (the divider dragged) starts over from its new shape. A large
-        // screen just turned keeps what was chosen.
+
         LaunchedEffect(landscape, multiWindow) {
             if (multiWindow || !largeScreen) paneFullscreen = null
-            // Turned sideways: from here it's landscape fullscreen, which turning back exits.
+
             if (landscape || multiWindow) portraitFullscreen = false
         }
-        // Another screen (fold / unfold): no forced side. Not the smallest width: on the near-square
-        // inner screen that changes with rotation too (the system bars come off it).
+
         val config = LocalConfiguration.current
         val screen = remember(config.screenWidthDp, config.screenHeightDp, config.densityDpi) { activity.screenSides() }
-        // Fullscreen as it was just before the screen changed: the open screen carries it on.
+
         val wasFullscreen = remember { booleanArrayOf(false) }
         LaunchedEffect(screen) {
             forced = null
@@ -221,13 +180,11 @@ class OrientationController(private val activity: ComponentActivity) {
     }
 }
 
-/** How long leaving landscape fullscreen keeps the player upright, so the phone can be turned without it coming back. */
 const val ExitRotationHoldMs = 5_000L
 
 @Composable
 fun rememberOrientationController(activity: ComponentActivity) = remember(activity) { OrientationController(activity) }
 
-/** Hides the status and navigation bars while [hidden]; a swipe from the edge peeks them. */
 @Composable
 fun SystemBarsHidden(hidden: Boolean) {
     val view = LocalView.current
@@ -244,17 +201,12 @@ fun SystemBarsHidden(hidden: Boolean) {
     }
 }
 
-/**
- * Picture-in-picture (the author, 2026-10-10): the button beside the quality pill shrinks the app
- * into a floating window that shows only the video, with rewind / play-pause / forward controls.
- * Expanding the window brings the player back; closing it pauses, as YouTube does.
- */
 @Stable
 class PipController(private val activity: ComponentActivity) {
     var isInPictureInPictureMode by mutableStateOf(activity.isInPictureInPictureMode)
         private set
     val supported = activity.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
-    /** The video's bounds in the window, so the floating window grows out of it. */
+
     var videoBounds by mutableStateOf<Rect?>(null)
         private set
 
@@ -267,7 +219,6 @@ class PipController(private val activity: ComponentActivity) {
         if (bounds != videoBounds) videoBounds = bounds
     }
 
-    /** False when the system refused (PiP switched off for the app in Settings). */
     fun enter(videoAspect: Float): Boolean {
         if (!supported) return false
         aspect = videoAspect
@@ -330,11 +281,6 @@ class PipController(private val activity: ComponentActivity) {
         if (Build.VERSION.SDK_INT >= 31 || isInPictureInPictureMode) setParams(buildParams())
     }
 
-    /**
-     * Keeps the PiP window's shape, system controls and auto-enter in step with playback (#42, [AutoPip]):
-     * auto-enter only while [wanted] (a video actively playing on the player screen), so pausing or
-     * leaving the player turns it off; Android 8–11 fall back to the user-leave hint (Home / Recents).
-     */
     @Composable
     fun Sync(wanted: Boolean, videoAspect: Float, playing: Boolean, actionsEnabled: Boolean) {
         if (!supported) return
@@ -353,7 +299,6 @@ class PipController(private val activity: ComponentActivity) {
         }
     }
 
-    /** The PiP window's RemoteActions (rewind, play/pause, forward); dynamic while the window lives. */
     @Composable
     fun BindActions(onRewind: () -> Unit, onTogglePlay: () -> Unit, onForward: () -> Unit) {
         if (!supported) return
@@ -385,7 +330,7 @@ class PipController(private val activity: ComponentActivity) {
         DisposableEffect(activity) {
             val listener = Consumer<PictureInPictureModeChangedInfo> { info ->
                 isInPictureInPictureMode = info.isInPictureInPictureMode
-                // Closing the window stops the activity; expanding it doesn't.
+
                 if (!info.isInPictureInPictureMode && !activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) onClosed()
             }
             activity.addOnPictureInPictureModeChangedListener(listener)
@@ -400,7 +345,6 @@ class PipController(private val activity: ComponentActivity) {
     }
 }
 
-// Android accepts 1:2.39 (0.418410) to 2.39:1; stay safely inside so a rounded Rational never throws.
 private const val PIP_MIN_ASPECT = 0.419f
 private const val PIP_MAX_ASPECT = 2.389f
 
@@ -410,5 +354,4 @@ internal fun pipAspect(aspect: Float): Float =
 internal fun pipAspectRatio(aspect: Float): Rational =
     Rational((pipAspect(aspect) * 10_000f).roundToInt(), 10_000)
 
-/** The app's [PipController]; null where there's none (previews). */
 val LocalPictureInPicture = staticCompositionLocalOf<PipController?> { null }

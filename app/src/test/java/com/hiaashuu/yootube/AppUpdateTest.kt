@@ -11,7 +11,7 @@ class AppUpdateTest {
 
     @Test
     fun latestReleaseParsed() {
-        // Real GitHub /releases/latest answer (v0.5.54).
+
         val release = AppUpdate.parseRelease(fixture("release_latest.json"))!!
         assertEquals("0.5.54", release.version)
         assertEquals("https://github.com/Hiaashuu/YooTube/releases/download/v0.5.54/yootube.apk", release.apkUrl)
@@ -48,7 +48,7 @@ class AppUpdateTest {
             ),
             sections,
         )
-        // The old releases' install line alone is no notes at all.
+
         assertTrue(AppUpdate.parseNotes("Install yootube.apk on Android (allow installs from your browser or file manager).").isEmpty())
     }
 

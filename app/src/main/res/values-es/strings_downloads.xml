@@ -1,30 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- ── Downloads (0.6.0) ─────────────────────────────────────────────── -->
-    <!-- Notification channel name in Android's settings. -->
+
     <string name="dl_channel">Descargas</string>
-    <!-- The notification while videos download in the background. -->
+
     <string name="dl_notification_title">Descargando para ver sin conexión</string>
     <string name="dl_title">Descargas</string>
-    <!-- The player's action pill and the long-press menu row. -->
+
     <string name="dl_action">Descargar</string>
     <string name="dl_action_waiting">Esperando</string>
     <string name="dl_action_done">Descargado</string>
-    <!-- The pill while downloading: "46%". -->
+
     <string name="dl_percent">%1$s%%</string>
-    <!-- The Download sheet. -->
+
     <string name="dl_sheet_title">Descargar</string>
     <string name="dl_sheet_line">Se reproduce sin conexión, con subtítulos incluidos</string>
     <string name="dl_video">Video</string>
     <string name="dl_sound_only">Solo sonido</string>
     <string name="dl_audio_only">Solo audio</string>
     <string name="dl_audio_only_line">Para podcasts y música</string>
-    <!-- A size that is only an estimate: "About 412 MB". -->
+
     <string name="dl_size_about">Unos %1$s</string>
     <string name="dl_button_wifi">Descargar con Wi-Fi</string>
     <string name="dl_sheet_loading">Comprobando tamaños…</string>
     <string name="dl_sheet_unavailable">Este video no se puede descargar ahora.</string>
-    <!-- Row states on the Downloads page. -->
+
     <string name="dl_waiting_wifi">Esperando Wi-Fi</string>
     <string name="dl_waiting_room">Esperando espacio</string>
     <string name="dl_downloading">Descargando %1$s%%</string>
@@ -33,9 +32,9 @@
     <string name="dl_ready">Listo</string>
     <string name="dl_offline">Sin conexión</string>
     <string name="dl_audio">Audio</string>
-    <!-- Storage line on the Downloads page: "1.4 GB on this phone". -->
+
     <string name="dl_used">%1$s de %2$s</string>
-    <!-- "Automatic: 0.8 GB of 4 GB". -->
+
     <string name="dl_auto_used">Automáticas: %1$s de %2$s</string>
     <plurals name="dl_count">
         <item quantity="one">%1$s video</item>
@@ -56,7 +55,7 @@
     <string name="dl_started_wifi">Se descargará con Wi-Fi</string>
     <string name="dl_open">Abrir Descargas</string>
     <string name="dl_library_line">Ver sin conexión</string>
-    <!-- Settings › Downloads -->
+
     <string name="settings_downloads">Descargas</string>
     <string name="dl_set_manage">Gestionar descargas</string>
     <string name="dl_set_automatic">Automáticas</string>
@@ -73,7 +72,7 @@
     <string name="dl_any_network">Cualquier red</string>
     <string name="dl_set_space">Espacio para descargas</string>
     <string name="dl_set_space_line">Cuando se llena, se borran primero las descargas ya vistas, de la más antigua a la más reciente. Las demás esperan.</string>
-    <!-- "4 GB" -->
+
     <string name="dl_gb">%1$s GB</string>
     <string name="dl_set_quality">Calidad para descargas automáticas</string>
     <string name="dl_note">Nada se borra mientras se reproduce. Las descargas sin ver se quedan hasta que las elimines.</string>

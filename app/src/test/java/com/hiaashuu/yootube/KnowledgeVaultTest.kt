@@ -5,7 +5,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Knowledge Vault (P2): local search, grouping, export and exact moment-to-video links. */
 class KnowledgeVaultTest {
     private fun video(id: String, title: String, channel: String = "Channel") = VideoItem(
         id = id, title = title, channel = channel, channelUrl = null, thumbnail = null,
@@ -61,7 +60,7 @@ class KnowledgeVaultTest {
         assertEquals("abc", moment.moment.videoId)
         assertEquals(65_000L, moment.moment.ms)
         assertEquals("Remember the loci technique", moment.moment.note)
-        // The timestamp link is generated from that same moment's video id.
+
         assertTrue(vaultExportText(data).contains("https://youtu.be/abc?t=65"))
     }
 
@@ -83,7 +82,7 @@ class KnowledgeVaultTest {
         val downloaded = vaultSearch(data, "repair maker").single() as VaultHit.Video
         assertEquals("ghi", downloaded.entry.video.id)
         assertEquals(VaultSource.Download, downloaded.entry.source)
-        // The playlist's name is also the source detail on its video entries, so both hit.
+
         val hits = vaultSearch(data, "study night")
         val playlist = hits.filterIsInstance<VaultHit.Playlist>().single()
         assertEquals("local:1", playlist.playlist.id)
@@ -112,7 +111,7 @@ class KnowledgeVaultTest {
         assertTrue(text.contains("## Videos on this phone"))
         assertTrue(text.contains("Cellular Repair"))
         assertTrue(text.contains("(download)"))
-        // Videos already listed in a playlist are not repeated in the extra section.
+
         assertEquals(1, Regex("https://youtu\\.be/ghi").findAll(text).count())
         assertFalse(text.contains("(empty)"))
         assertTrue(vaultExportText(VaultData()).contains("No saved moments, trails, playlists or videos"))

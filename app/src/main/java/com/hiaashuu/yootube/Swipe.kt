@@ -62,31 +62,15 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** Queues a video from a swipe (MainActivity provides it; null = nothing to queue into, e.g. on a TV). */
 val LocalQueueAdd = androidx.compose.runtime.staticCompositionLocalOf<((VideoItem) -> Unit)?> { null }
 
-/**
- * A video that can be swiped (the author, 2026-11-19): RIGHT queues it, LEFT takes it out of a list it can leave
- * (the account's own playlists #85, the queue). Every list of videos wraps its cards in this.
- *
- * Queuing needs a real swipe ("too easy to add to queue by accident"): the card has to travel [QueueSwipeShare]
- * of its width, a tray grows behind it and turns full primary with a tick once it's far enough, and letting go
- * short of that does nothing, however fast the flick. A drag only becomes a swipe when it starts clearly
- * sideways ([SwipeSideways]); anything steeper is the list's scroll, so scrolling never moves a card.
- *
- * The gesture is read on this box, never on the sliding content: a detector inside the moving layer sees its
- * own coordinates move under the finger and lags behind it.
- *
- * [inset] is where the card's own shape sits inside the box and [corner] its radius, so the trays line up
- * with it (a feed card: 6 / 7 dp in, 28 dp; a More videos row: the thumbnail's 16 dp).
- */
 @Composable
 fun SwipeVideo(
     video: VideoItem,
     modifier: Modifier = Modifier,
     inset: PaddingValues = PaddingValues(0.dp),
     corner: Dp = 28.dp,
-    /** Swiping right queues (false in the queue itself). */
+
     queue: Boolean = true,
     onSwipeLeft: (() -> Unit)? = null,
     content: @Composable () -> Unit,
@@ -107,24 +91,24 @@ fun SwipeVideo(
     var width by remember { mutableIntStateOf(0) }
     val queueLabel = stringResource(R.string.ui_add_to_queue)
     val removeLabel = stringResource(R.string.ui_remove)
-    // Read when a swipe ends, which can be long after the gesture started.
+
     val current by rememberUpdatedState(video)
     val queueIt by rememberUpdatedState(add)
     val removeIt by rememberUpdatedState(onSwipeLeft)
     Box(
         modifier
             .onSizeChanged { width = it.width }
-            // (TalkBack queues from the long-press menu, which every card and row has.)
+
             .pointerInput(right, left) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
-                    // Sideways or not is decided once the finger has moved past touch slop.
+
                     val slop = viewConfiguration.touchSlop
                     var travel = Offset.Zero
                     while (true) {
                         val event = awaitPointerEvent()
                         val change = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
-                        // Lifted, or taken by someone else (the list's scroll, a reorder): not a swipe.
+
                         if (!change.pressed || change.isConsumed) return@awaitEachGesture
                         travel += change.positionChange()
                         if (travel.getDistance() >= slop) {
@@ -156,12 +140,12 @@ fun SwipeVideo(
                     val velocity = tracker.calculateVelocity().x
                     val from = state.offset
                     when {
-                        // Queued: only from the far side of the line, whatever the speed.
+
                         right && from > 0f && swipeQueues(from, w) -> {
                             queueIt?.invoke(current)
                             state.settle(scope, 0f, velocity, reduced)
                         }
-                        // Out of the list: far enough, or flicked (it has an Undo).
+
                         left && from < 0f && (-from > w * RemoveSwipeShare || velocity < -RemoveFling) -> {
                             state.job = scope.launch {
                                 if (reduced) state.offset = -w
@@ -202,12 +186,11 @@ fun SwipeVideo(
     }
 }
 
-/** One card's swipe: where it is (px, + right) and whether letting go now would act. */
 private class SwipeState {
     var offset by mutableFloatStateOf(0f)
     var armedRight by mutableStateOf(false)
     var armedLeft by mutableStateOf(false)
-    /** The settle running (a new touch takes the card from wherever it is). */
+
     var job: Job? = null
 
     fun settle(scope: kotlinx.coroutines.CoroutineScope, to: Float, velocity: Float, reduced: Boolean) {
@@ -220,11 +203,6 @@ private class SwipeState {
     }
 }
 
-/**
- * The tray uncovered behind a sliding card: it grows from the card's resting edge to just short of where the
- * card now is ([TrayGap]), in the card's own shape, so it reads as a pill pulled out from under it. [rest]
- * colours it until letting go would act, [lit] (full primary / error) from then on.
- */
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.SwipeTray(
     reveal: () -> Float,
@@ -240,7 +218,7 @@ private fun androidx.compose.foundation.layout.BoxScope.SwipeTray(
     val reduced = rememberReducedMotion()
     val bg by animateColorAsState(if (armed) lit.first else rest.first, if (reduced) snap() else tween(140, easing = Motion.Emphasized), label = "trayBg")
     val ink by animateColorAsState(if (armed) lit.second else rest.second, if (reduced) snap() else tween(140, easing = Motion.Emphasized), label = "trayInk")
-    // Pops (an underdamped spring) as the line is crossed.
+
     val pop by animateFloatAsState(
         if (armed) 1.1f else 1f,
         if (reduced) snap() else spring(dampingRatio = 0.4f, stiffness = 700f),
@@ -251,8 +229,7 @@ private fun androidx.compose.foundation.layout.BoxScope.SwipeTray(
             .matchParentSize()
             .padding(inset)
             .layout { measurable, constraints ->
-                // Only the uncovered stretch: content without a background of its own (a More videos
-                // row) never shows the tray through its gaps.
+
                 val w = (reveal() - TrayGap.toPx()).roundToInt().coerceIn(0, constraints.maxWidth)
                 val placeable = measurable.measure(constraints.copy(minWidth = w, maxWidth = w))
                 layout(constraints.maxWidth, constraints.maxHeight) {
@@ -265,11 +242,11 @@ private fun androidx.compose.foundation.layout.BoxScope.SwipeTray(
     ) {
         Row(
             Modifier
-                // Never squeezed by the narrow tray: the words are uncovered as the card slides.
+
                 .wrapContentWidth(if (alignEnd) Alignment.End else Alignment.Start, unbounded = true)
                 .padding(horizontal = 22.dp)
                 .graphicsLayer {
-                    // Fades in over the first stretch of the swipe.
+
                     alpha = ((reveal() - TrayGap.toPx()) / 48.dp.toPx()).coerceIn(0f, 1f)
                     scaleX = pop
                     scaleY = pop
@@ -281,13 +258,12 @@ private fun androidx.compose.foundation.layout.BoxScope.SwipeTray(
                 { Spacer(Modifier.width(8.dp)) },
                 { Text(label, color = ink, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, maxLines = 1, softWrap = false) },
             )
-            // The icon sits at the tray's outer edge on both sides (the app is always laid out left to right).
+
             (if (alignEnd) parts.reversed() else parts).forEach { it() }
         }
     }
 }
 
-/** Crossing a swipe's line: Android's threshold haptics (14+), a confirm / tick before. */
 private fun View.thresholdTick(on: Boolean) {
     performHapticFeedback(
         when {
@@ -298,7 +274,6 @@ private fun View.thresholdTick(on: Boolean) {
     )
 }
 
-/** Where the card goes when the finger moves [delta]: 1:1 up to the queue line, then heavy, and never past [SwipeMaxShare]. */
 internal fun swipeOffset(current: Float, delta: Float, width: Float, right: Boolean, left: Boolean): Float {
     if (width <= 0f) return 0f
     val min = if (left) -width else 0f
@@ -307,22 +282,17 @@ internal fun swipeOffset(current: Float, delta: Float, width: Float, right: Bool
     return (current + if (past) delta * SwipePastDrag else delta).coerceIn(min, max)
 }
 
-/** Letting go here queues the video: the card is at least [QueueSwipeShare] of its width across. */
 internal fun swipeQueues(offset: Float, width: Float): Boolean = width > 0f && offset >= width * QueueSwipeShare
 
-/**
- * How far right a card must be pulled to queue it: a third of the way across (the author on 0.5.119, screenshots:
- * "activate around here", not at 60%), never a short tug or a flick.
- */
 internal const val QueueSwipeShare = 0.33f
-/** Past the queue line the card follows at this rate, up to [SwipeMaxShare]. */
+
 private const val SwipePastDrag = 0.45f
 private const val SwipeMaxShare = 0.6f
-/** A drag is a swipe only when it's this many times wider than tall at touch slop (≈ 31° off level at most). */
+
 private const val SwipeSideways = 1.65f
-/** Left: past this share of the width (or [RemoveFling]) the card comes out. */
+
 private const val RemoveSwipeShare = 0.4f
-/** px/s: a flick left this fast takes the card even short of [RemoveSwipeShare] (removing has an Undo). */
+
 private const val RemoveFling = 2200f
-/** Between the tray's edge and the card's. */
+
 private val TrayGap = 4.dp

@@ -251,7 +251,7 @@ object NewVideos {
             .putExtra(EXTRA_AVATAR, ch.avatar)
             .putExtra(EXTRA_SHORT, entry.short)
         val notification = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_nbtube)
+            .setSmallIcon(R.drawable.ic_stat_yootube)
             .setContentTitle(channelName)
             .setContentText(entry.title)
             .setWhen(entry.publishedMs)

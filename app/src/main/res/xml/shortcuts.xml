@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Long-pressing MyTube's icon: straight into Search, Downloads or Shorts (MainActivity's "shortcut" extra). -->
+
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut
         android:shortcutId="search"

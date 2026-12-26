@@ -20,7 +20,6 @@ import org.junit.Test
 import java.io.IOException
 import java.util.Collections
 
-/** Regional search-mix fallback, related videos and feed-state performance regressions. */
 class DiscoveryRelatedPerformanceTest {
     private class FakeCountryStorage(initial: String? = null) : CountryStorage {
         var value: String? = initial
@@ -63,8 +62,6 @@ class DiscoveryRelatedPerformanceTest {
         InnerTube.resetTestSession()
         InnerTube.resetExploreRoundForTest()
     }
-
-    // ── Public Explore search-mix fallback ──────────────────────────────────
 
     @Test
     fun exploreFallbackRotatesGeneralTopicsAndNeverUsesTrending() = runBlocking {
@@ -113,7 +110,7 @@ class DiscoveryRelatedPerformanceTest {
             ),
         ).map { it.id }
         assertEquals(listOf("a1", "b1", "music", "short", "a2", "music2"), ordered)
-        // Music/shorts are deferred when better candidates exist, but never hard-banned.
+
         assertEquals(
             setOf("only", "clip"),
             diverseDiscoveryOrder(listOf(video("only", channel = "X - Topic"), video("clip", seconds = 20))).map { it.id }.toSet(),
@@ -169,7 +166,7 @@ class DiscoveryRelatedPerformanceTest {
             signedIn = false,
             respond = { call ->
                 calls += call
-                // Continuation pages carry only the continuation token, not the query string.
+
                 if (!failedOnce) { failedOnce = true; throw IOException("topic offline") }
                 fixture("search_more")
             },
@@ -179,7 +176,7 @@ class DiscoveryRelatedPerformanceTest {
         assertTrue(more.videos.isNotEmpty())
         val next = ExploreMix.decodeToken(more.next)
         assertNotNull(next)
-        // The failed topic keeps its previous continuation cursor; the others advance.
+
         assertEquals(decoded.cursors.map { it.query }.toSet(), next!!.cursors.map { it.query }.toSet())
         assertEquals(1, next.cursors.count { it.token == oldToken })
         assertEquals(3, calls.size)
@@ -189,8 +186,6 @@ class DiscoveryRelatedPerformanceTest {
             assertRegional(it, "SA")
         }
     }
-
-    // ── Related videos ──────────────────────────────────────────────────────
 
     @Test
     fun relatedUsesAnonymousRegionalWatchNextAndParsesRealFixture() = runBlocking {
@@ -241,7 +236,7 @@ class DiscoveryRelatedPerformanceTest {
             errorText = { "error" },
         )
         feed.load("v1")
-        feed.load("v1") // duplicate while loading is ignored
+        feed.load("v1")
         assertEquals(1, calls.size)
         assertTrue(feed.loading)
         assertTrue(feed.items.isEmpty())
@@ -251,7 +246,7 @@ class DiscoveryRelatedPerformanceTest {
         assertFalse(feed.loading)
         assertNull(feed.error)
 
-        feed.load("v1") // already loaded for this video/context
+        feed.load("v1")
         assertEquals(1, calls.size)
 
         CountryPreference.set("JP")
@@ -327,8 +322,6 @@ class DiscoveryRelatedPerformanceTest {
         assertEquals(listOf("v1-FR"), feed.items.map { it.id })
     }
 
-    // ── Feed pagination / cancellation regressions ──────────────────────────
-
     @Test
     fun duplicateLoadMoreCallsSendOneRequestAndAppendDedupedPages() = runBlocking {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
@@ -355,7 +348,7 @@ class DiscoveryRelatedPerformanceTest {
         gate.complete(FeedPage(listOf(video("b"), video("c")), "tok-2"))
         yield()
         assertEquals(listOf("a", "b", "c"), feed.videos.map { it.id })
-        assertEquals(1, feed.generation) // appending never resets the list/scroll
+        assertEquals(1, feed.generation)
         assertTrue(feed.hasMore)
         assertFalse(feed.loading)
     }
@@ -381,7 +374,6 @@ class DiscoveryRelatedPerformanceTest {
         yield()
         assertTrue(feed.loadingAll)
 
-        // A refresh supersedes loadAll; the cancelled old job must not clear the new load's flags.
         feed.refresh()
         yield()
         assertTrue(feed.loading)
@@ -426,8 +418,6 @@ class DiscoveryRelatedPerformanceTest {
         assertEquals(listOf(null, "tok-1"), calls)
         assertTrue(feed.loading)
 
-        // "Play all" / list search starts while a page is in flight: it waits for that page to land
-        // and continues from its next token instead of sending the same token twice.
         feed.loadAll()
         assertTrue(feed.loadingAll)
         gate.complete(FeedPage(listOf(video("b"), video("c")), "tok-2"))

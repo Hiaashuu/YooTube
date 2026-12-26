@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- ── Your feed: filters for Home and Subscriptions (0.6.0) ─────────────── -->
+
     <string name="feed_title">خلاصتك</string>
-    <!-- The header's filter button (for screen readers). -->
+
     <string name="feed_filters">فلاتر الخلاصة</string>
     <plurals name="feed_hiding">
         <item quantity="zero">يتم إخفاء %1$s فيديو الآن</item>
@@ -17,26 +17,26 @@
     <string name="feed_hide_watched_line">تمت مشاهدتها حتى النهاية في YooTube أو تقريبًا</string>
     <string name="feed_shorter_than">إخفاء الفيديوهات الأقصر من</string>
     <string name="feed_off">إيقاف</string>
-    <!-- "3 min" -->
+
     <string name="feed_minutes">%1$s د</string>
     <string name="feed_muted_words">الكلمات المكتومة</string>
     <string name="feed_add">إضافة</string>
     <string name="feed_word_hint">كلمة أو عبارة</string>
     <string name="feed_add_word">إضافة كلمة</string>
-    <!-- Remove a muted word or channel (for screen readers). -->
+
     <string name="feed_unmute">إلغاء حظر %1$s</string>
     <string name="feed_muted_channels">القنوات المحظورة</string>
     <string name="feed_muted_channels_none">اضغط مطولًا على أي فيديو لحظر قناته</string>
     <string name="feed_subscription_shorts">Shorts من الاشتراكات</string>
     <string name="feed_subscription_shorts_line">صف من Shorts لاشتراكاتك في الصفحة الرئيسية والاشتراكات، حتى مع إيقاف تبويب Shorts</string>
-    <!-- Long-press menu row, and its note. -->
+
     <string name="feed_mute_channel">حظر هذه القناة</string>
     <string name="feed_muted">تم حظر %1$s</string>
     <string name="feed_filtered_out_title">تمت تصفية كل شيء هنا</string>
     <string name="feed_filtered_out_body">فلاترك تخفي جميع الفيديوهات المحمّلة حتى الآن.</string>
     <string name="feed_edit_filters">تعديل الفلاتر</string>
     <string name="feed_load_more">تحميل المزيد</string>
-    <!-- ── Subscription groups ── -->
+
     <string name="feed_group_all">الكل</string>
     <string name="feed_group_add">مجموعة</string>
     <string name="feed_group_new">مجموعة جديدة</string>
@@ -57,7 +57,7 @@
     <string name="feed_unwatched_only">غير المشاهدة فقط</string>
     <string name="feed_group_empty_title">لا جديد في %1$s</string>
     <string name="feed_group_empty_body">لا شيء من هذه القنوات في الفيديوهات المحمّلة حتى الآن.</string>
-    <!-- ── Watch later by length ── -->
+
     <string name="feed_wl_any">أي مدة</string>
     <string name="feed_wl_under10">أقل من 10 د</string>
     <string name="feed_wl_10to30">10–30 د</string>

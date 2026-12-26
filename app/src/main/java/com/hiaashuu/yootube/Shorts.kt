@@ -160,67 +160,50 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Animatable
 
-// Shorts (0.5.50, the author, 2026-10-28; a Shorts tab was first proposed by essopsp in PR #10).
-// A full-bleed vertical feed on its own players: the app's video pauses while it's open and
-// comes back when it's left. Entering it turns the tab bar into a dark frosted-glass bar —
-// ‹ on its own, then Like · Comments · Share · channel (tap to subscribe) — the author's mockup.
-
-/** The glass bar: 50 dp tall, ‹ 50 + 8 + the pill 236, centred; its bottom is the tab bar's. */
 internal val GlassHeight = 50.dp
 private val BackWidth = 50.dp
 private val GlassGap = 8.dp
 private val PillWidth = 236.dp
-/** The pill's four buttons spread over it minus this much at each rounded end. */
+
 private val PillInset = 6.dp
-/** The tab bar's left end that becomes ‹ (its first slot). */
+
 private val BackFrom = 62.dp
-/** One UI's dark glass tint (#252525), much lighter than its 85% so the video shows through. */
+
 private val GlassTint = Color(0xFF252525).copy(alpha = 0.38f)
-/** Before the first frame there's nothing to blur: a darker plain tint. */
+
 private val GlassTintBare = Color(0xFF252525).copy(alpha = 0.6f)
 private val Ink = Color(0xFFFAFAFA)
 
-/** In over 620 ms (linear; each part eases on its own ramp below), out over 460 ms, fast first. */
 const val ShortsEnterMs = 620
 const val ShortsExitMs = 460
 val ShortsExitEasing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
 
 private fun decel(t: Float): Float { val u = 1f - t; return 1f - u * u * u }
 
-/** How far tab [i] has dropped out of the bar at Shorts progress [p] (Home fades into ‹ instead). */
 internal fun shortsTabDrop(p: Float, i: Int) = if (i == 0) 0f else decel(ramp(p, 0.04f * (i - 1), 0.24f + 0.04f * (i - 1)))
 internal fun shortsHomeFade(p: Float) = ramp(p, 0f, 0.18f)
-/** The tab bar's own tone fading out under the glass. */
+
 internal fun shortsBarFade(p: Float) = ramp(p, 0.04f, 0.4f)
 
 private const val TAG = "MyTube"
-/** Players for the short before (swiping back), this one and the two after it. */
+
 private const val PoolSize = 4
 private const val TickMs = 150L
-/** Each short's player loads it whole (a short is ≤ 3 min), within this much memory. */
+
 private const val ShortBufferBytes = 20 * 1024 * 1024
 private const val ShortBufferMs = 180_000
-/**
- * A waiting short loads this much at first: enough to start at once when swiped to. It loads in
- * full only once the shorts before it have (2026-10-29: loading the next short only after the
- * current one was complete meant a swipe usually found nothing loaded — 2–3.5 s to start).
- */
+
 private const val PreviewMs = 5_000L
-/** The short on screen keeps at least this much loaded ahead before a waiting short may load. */
+
 private const val LeadMs = 5_000L
-/** How many shorts' links (extractions, 2–3.5 s each) are fetched at once, nearest first. */
+
 private const val LinkFetches = 3
-/** Links are kept ready this far ahead (and one behind). */
+
 private const val LinksAhead = 5
-/** The glass samples the frame this wide (px), then blurs it: ~20 dp of blur once drawn full size. */
+
 private const val GlassSampleWidth = 40
 private const val GlassBlurRadius = 2
 
-/**
- * The Shorts tab can be turned off (GitHub issue #21; a switch in the account sheet). Off, the
- * tab is gone from the bar and nothing about Shorts runs: no feed, no bank (its shorts are
- * deleted from disk), no player waiting for the tab.
- */
 object ShortsSetting {
     private const val KEY = "shorts_enabled"
     private var prefs: android.content.SharedPreferences? = null
@@ -241,37 +224,10 @@ object ShortsSetting {
     }
 }
 
-/**
- * The Shorts feed and its playback.
- *
- * Feed: [InnerTube.shorts] (the reel sequence; signed out it's a generic one). Each short's
- * streams and details come from [YouTube.details] like any video: the one on screen first,
- * then the next three.
- *
- * Playback flows without waits: a small pool of players holds the short before this one,
- * this one and the two after, each on its own page's TextureView. The short on screen always
- * comes first: only once it has [LeadMs] loaded ahead do the next two load their first
- * [PreviewMs] (so a swipe lands on a short already showing its first frame and ready to play),
- * and each loads in full once every short before it has (the author, 2026-10-28: "if the current
- * video is fully loaded, start loading the next"). Links for the next [LinksAhead] are fetched
- * ahead of all that. Shorts loop.
- *
- * Under all that, the [ShortsBank]: the next 10 unseen shorts kept whole on disk, so they play
- * from flash at once — also right after the app opens. It's topped up one short at a time
- * whenever the connection isn't needed for what's playing; a banked short is forgotten once
- * seen. Created once per process ([MyTubeApplication]), so it keeps filling with the app in
- * the background.
- */
-/**
- * Shorts to play in the pager instead of the feed ([ShortsState.openList]): a channel's, from
- * [start]. [more] loads the page after [next] (null: the list ends there).
- */
 class ShortsList(val items: List<VideoItem>, val start: Int, val next: String? = null, val more: (suspend (String) -> FeedPage)? = null)
 
-/** Account actions in Shorts; guests get a focused sign-in prompt only when one is invoked. */
 internal enum class ShortsAccountAction { Like, Subscribe, Comment }
 
-/** The prompt string for a signed-out guest invoking [action], or null when the action can run. */
 @androidx.annotation.StringRes
 internal fun shortsSignInPromptFor(action: ShortsAccountAction, signedIn: Boolean): Int? {
     if (signedIn) return null
@@ -286,33 +242,30 @@ internal fun shortsSignInPromptFor(action: ShortsAccountAction, signedIn: Boolea
 class ShortsState(context: Context, private val scope: CoroutineScope) {
     private val app = context.applicationContext
 
-    /** Shorts seen this session (on screen at least once): never banked, never offered again. */
     private val viewed = HashSet<String>()
     private var bankJob: Job? = null
-    /** Serializes bank clears (and a feed start waiting on one) off the main thread. */
+
     private var bankClearJob: Job? = null
     private var bankingId: String? = null
     private val bankFailed = HashSet<String>()
-    /** The app's own video is waiting on the network (set by the shell); the bank holds off then. */
+
     var mainBusy: () -> Boolean = { false }
 
-    // ── Feed ──
     var items by mutableStateOf<List<VideoItem>>(emptyList())
         private set
     var loading by mutableStateOf(false)
         private set
     var error by mutableStateOf<String?>(null)
         private set
-    /** Bumped when the feed is replaced, so the pager starts again from the top. */
+
     var feedVersion by mutableIntStateOf(0)
         private set
     private var next: String? = null
-    /** Region/language context of the discovery feed's [next] token. */
+
     private var tokenContext: String? = null
     private var pageJob: Job? = null
     private var moreFailedAt = 0L
 
-    /** The short on screen (the pager's settled page). */
     var index by mutableIntStateOf(0)
         private set
     val current: VideoItem? get() = items.getOrNull(index)
@@ -320,19 +273,18 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
     val details = mutableStateMapOf<String, VideoDetails>()
     val failed = mutableStateMapOf<String, String>()
     private val detailJobs = HashMap<String, Job>()
-    /** Width / height of the frames actually decoded (better than the stream's numbers). */
+
     val aspects = mutableStateMapOf<String, Float>()
 
-    // ── Account (signed in) ──
     val accountStates = mutableStateMapOf<String, VideoAccountState>()
     private val accountAsked = HashSet<String>()
     private val watched = HashSet<String>()
-    /** Short notes ("Sign in to like Shorts."), shown by the app shell. */
+
     var onMessage: (String) -> Unit = {}
-    /** Opened only when a guest invokes an account action; never a wall over playback. */
+
     var signInPrompt by mutableStateOf<String?>(null)
         private set
-    /** Runs after the guest confirms the focused sign-in prompt. */
+
     var onSignIn: () -> Unit = {}
 
     fun dismissSignInPrompt() { signInPrompt = null }
@@ -347,15 +299,14 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
 
     val comments = CommentsState(scope)
     var commentsOpen by mutableStateOf(false)
-    /** The channel button's card (Subscribe · Go to channel) is open. */
+
     var channelMenu by mutableStateOf(false)
-    /** A page (the channel) covers Shorts: the short waits, paused. */
+
     var covered by mutableStateOf(false)
     private var commentsFor: String? = null
 
-    // ── Playback ──
     private val pool = ArrayList<ShortPlayer>()
-    /** Which player holds which page; a page shows its player's picture. */
+
     internal val assigned = mutableStateMapOf<Int, ShortPlayer>()
     var active by mutableStateOf(false)
         private set
@@ -366,29 +317,27 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
         private set
     var buffering by mutableStateOf(false)
         private set
-    /** How far into the short on screen, 0..1 (the line just above the glass bar). */
+
     var progress by mutableFloatStateOf(0f)
         private set
-    /** Where a finger on that line has put the short on screen, 0..1 (#44); null while nobody scrubs. */
+
     var scrub by mutableStateOf<Float?>(null)
         private set
-    /** The short on screen's length in ms; 0 until known. */
+
     val durationMs: Long get() = assigned[index]?.exo?.duration?.takeIf { it > 0 } ?: 0L
     private var loop: Job? = null
-    /** How many shorts past this one get a player loading them; 1 once the device runs out of video decoders. */
+
     private var maxAhead = 2
     private val decoderFailures = HashMap<String, Int>()
-    /** When the short on screen came on screen, and what was ready then (for the timing log). */
+
     private var onScreenAt = 0L
     private var readyWhenShown = ""
     private var startLogged = false
 
-    // ── Glass ── tiny blurred copies of the frames under the bar, drawn under its tint. One per
-    // page, so mid-swipe the glass over the incoming short shows that short, not the one leaving.
     internal val glassFrames = mutableStateMapOf<Int, ImageBitmap>()
-    /** Each page's video box in root pixels (unclipped), to line the glass up with the picture. */
+
     internal val videoRects = mutableStateMapOf<Int, Rect>()
-    /** The bar's span in root pixels (set by [ShortsBar]); only frames reaching it are sampled. */
+
     internal var barTop = 0f
     internal var barBottom = 0f
     private val samples = HashMap<Int, Array<Bitmap?>>()
@@ -400,8 +349,7 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
     private val countryListener: (String?) -> Unit = { onCountryChanged() }
 
     init {
-        // Last time's bank first: these play at once, before any request. A bank from another
-        // country context is discarded instead of shown or continued under the new one.
+
         val context = CountryPreference.contextKey
         val bankContext = ShortsBank.nextContext
         val bankFits = bankContext == null || tokenMatchesContext(bankContext, context)
@@ -421,15 +369,10 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
             clearBank("country context changed")
         }
         CountryPreference.addListener(countryListener)
-        // Shortly after the app opens (its own pages load first), then every 1.5 s for good.
+
         scope.launch { delay(3_000); while (isActive) { if (ShortsSetting.enabled) fillBank(); delay(1_500) } }
     }
 
-    /**
-     * Shorts turned off ([ShortsSetting]; the tab is never open then — the switch lives in the
-     * account sheet, which Shorts has no header for): the bank's download stops, the waiting
-     * player goes, the bank is deleted and the feed is dropped (turned back on, it loads afresh).
-     */
     fun turnOff() {
         if (active) return
         bankJob?.cancel()
@@ -451,20 +394,12 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
         playable = true, quality = null, qualities = emptyList(), aspect = aspect,
     )
 
-    // ── Someone's shorts (a channel's) in place of the feed ──
-
-    /** The feed and its spot, put aside while a [ShortsList] plays; back on [closeList] or [leave]. */
     private class SavedFeed(val items: List<VideoItem>, val next: String?, val index: Int, val tokenContext: String?)
     private var saved: SavedFeed? = null
     private var listMore: (suspend (String) -> FeedPage)? = null
-    /** A channel's shorts are playing instead of the feed. */
+
     val inList get() = saved != null
 
-    /**
-     * Plays [list] in the pager from its start in place of the feed (a channel's shorts, GitHub #53):
-     * swiping goes on through the rest and their next pages. The feed comes back, at the short it
-     * was on, with [closeList] or when the tab closes. Nothing from such a list is banked.
-     */
     fun openList(list: ShortsList) {
         if (list.items.isEmpty()) return
         if (saved == null) saved = SavedFeed(items, next, index, tokenContext)
@@ -473,13 +408,12 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
         listMore = list.more
     }
 
-    /** The feed back from [openList], on the short it was on. */
     fun closeList() {
         val back = saved ?: return
         saved = null
         listMore = null
         if (back.items.isEmpty()) {
-            // The country changed while a channel's list played: start the discovery feed afresh.
+
             swapFeed(emptyList(), null, 0)
             tokenContext = null
             if (active) loadWhenBankClearDone(requireActive = true)
@@ -508,23 +442,15 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
         if (active) { markShown(); tick() }
     }
 
-    /** The tab opened: load the feed if there's none, and start playing where it was left. */
     fun enter() {
         if (active) return
         active = true
-        // Players still being let go from last time carry on going in the background (none is in use).
+
         markShown()
         if (items.isEmpty() && !loading) loadWhenBankClearDone(requireActive = true)
         loop = scope.launch { while (isActive) { tick(); delay(TickMs) } }
     }
 
-    /**
-     * The tab closed: everything stops at once; the feed and the spot stay. The players go after
-     * the bar has turned back into tabs, one a frame: releasing an ExoPlayer blocks until its
-     * decoder is shut, and releasing four on the tap froze the ‹ button on the phone (the author,
-     * 2026-10-29; the Back gesture hid it behind the system's own animation). The player of the
-     * short it will reopen on stays, paused, so reopening is instant too ([prewarm]).
-     */
     fun leave() {
         if (!active) return
         active = false
@@ -536,7 +462,7 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
         playing = false
         buffering = false
         pool.forEach { it.exo.playWhenReady = false }
-        // A channel's shorts were playing: the feed comes back where it was (none of the players hold it).
+
         val back = saved
         if (back != null) {
             saved = null
@@ -550,7 +476,7 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
             feedVersion++
             if (items.isEmpty()) loadWhenBankClearDone(requireActive = false)
         }
-        // Next time it opens on a short not seen yet (the bank's next one), like YouTube.
+
         else if (current?.id in viewed && index < items.lastIndex) {
             index++
             feedVersion++
@@ -572,7 +498,6 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
         }
     }
 
-    /** Players left behind by [leave], released one a frame once the tab has closed. */
     private val retired = ArrayList<ShortPlayer>()
     private var retiring: Job? = null
 
@@ -581,20 +506,13 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
         retired.clear()
     }
 
-    /** The app left the screen (or came back): Shorts don't play in the background. */
     fun setForeground(value: Boolean) {
         foreground = value
         if (active) tick()
-        // In the background the waiting player ([prewarm]) gives its decoder back.
+
         else if (!value) releasePlayers()
     }
 
-    /**
-     * The app is open but Shorts isn't: the short it will open on sits ready — player made,
-     * decoder up, its start read from the bank — so the tab plays the moment it opens (making
-     * all that on the tap took 1–2.4 s on the emulator, 2026-10-29). Only from the bank: nothing
-     * is downloaded for a tab that isn't open.
-     */
     private fun prewarm() {
         if (active || !foreground) return
         val id = items.getOrNull(index)?.id ?: return
@@ -613,13 +531,8 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
         tick()
     }
 
-    /** A remote's ▲ / ▼ on a TV (Tv.kt): the pager turns to this page, then clears it. */
     var pageRequest by mutableStateOf<Int?>(null)
 
-    /**
-     * A finger on the progress line (#44): the short waits, paused, on the frame under it. Seeks go
-     * to the nearest keyframe while it moves (fast, even mid-download); [endScrub] lands exactly.
-     */
     fun scrubTo(fraction: Float) {
         val exo = assigned[index]?.exo ?: return
         val f = fraction.coerceIn(0f, 1f)
@@ -640,7 +553,6 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
         tick()
     }
 
-    /** The pager settled on [page]. The short left behind rewinds, ready to play again. */
     fun select(page: Int) {
         if (page == index) return
         assigned[index]?.exo?.let { it.playWhenReady = false; it.setSeekParameters(SeekParameters.EXACT); it.seekTo(0) }
@@ -655,8 +567,7 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
     }
 
     private fun markShown() {
-        // Seen: out of the bank (another unseen short takes its place), and its comments start
-        // loading now so they're there when the panel opens.
+
         current?.id?.let { id ->
             viewed.add(id)
             CommentFeed.prefetch(id)
@@ -674,7 +585,6 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
         }
     }
 
-    /** A player started playing: how long the short on screen took to (Shorts' feel, in the log). */
     internal fun onStartedPlaying(player: ShortPlayer) {
         if (startLogged || player.index != index) return
         startLogged = true
@@ -705,7 +615,7 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
                     if (it is CancellationException) throw it
                     if (CountryPreference.contextKey != ctx) return@onFailure
                     AppLog.w(TAG, "shorts: feed failed", it)
-                    // InnerTube.shorts says "YouTube didn't offer any Shorts right now." (English) when there's no seed.
+
                     error = if (it is java.io.IOException && it.message?.startsWith("YouTube didn't") == true) str(R.string.shorts_none_offered) else YouTube.friendlyError(it)
                 }
             if (CountryPreference.contextKey == ctx) loading = false
@@ -715,18 +625,18 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
     private fun loadMore() {
         val token = next ?: return
         if (loading || SystemClock.elapsedRealtime() - moreFailedAt < 10_000) return
-        // A channel's list pages on through that channel; the feed through its reel sequence.
+
         val more = listMore
         val ctx = CountryPreference.contextKey
         if (more == null && !tokenMatchesContext(tokenContext, ctx)) {
-            // Never reuse a reel sequence token across country/language contexts.
+
             next = null; tokenContext = null; ShortsBank.setNext(null)
             return
         }
         loading = true
         pageJob = scope.launch {
             if (more == null && !tokenMatchesContext(tokenContext, ctx)) {
-                // Country changed before this continuation started: drop the stale token.
+
                 loading = false; next = null; tokenContext = null; ShortsBank.setNext(null)
                 return@launch
             }
@@ -747,7 +657,7 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
                     AppLog.w(TAG, "shorts: next page failed", it)
                     moreFailedAt = SystemClock.elapsedRealtime()
                     onMessage(str(R.string.shorts_more_failed))
-                    // A kept token can go stale (the bank's, from days ago): start a new sequence.
+
                     if (more == null && items.isNotEmpty()) { next = null; tokenContext = null; ShortsBank.setNext(null); pendingFresh = true }
                     else if (more == null) error = YouTube.friendlyError(it)
                 }
@@ -755,18 +665,11 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
         }
     }
 
-    /**
-     * Country Experience changed. A reel sequence, the shorts banked from it and its continuation
-     * token all belong to the old region: cancel the in-flight page, drop them and reload when
-     * Shorts is on screen (the bank loop loads a fresh sequence otherwise). A channel's Shorts
-     * list is not regional discovery, so it keeps playing; its saved feed is replaced by a fresh
-     * one when the list closes.
-     */
     fun onCountryChanged() {
         val ctx = CountryPreference.contextKey
         clearBank("country changed")
         if (saved != null) {
-            // Channel list playing: discard the old discovery feed put aside, keep the list.
+
             saved = SavedFeed(emptyList(), null, 0, null)
             return
         }
@@ -785,7 +688,6 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
         if (active) loadWhenBankClearDone(requireActive = true, ctx = ctx)
     }
 
-    /** Clears the bank off the main thread, after any clear already queued. */
     private fun clearBank(reason: String) {
         val previous = bankClearJob
         bankClearJob = scope.launch {
@@ -794,7 +696,6 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
         }
     }
 
-    /** Starts the feed once a pending bank clear has finished, so a new token isn't wiped by an old clear. */
     private fun loadWhenBankClearDone(requireActive: Boolean = true, ctx: String = CountryPreference.contextKey) {
         fun go() {
             if (CountryPreference.contextKey != ctx) return
@@ -812,7 +713,6 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
 
     private var pendingFresh = false
 
-    /** The kept token failed: a fresh sequence (new seed) goes after what's there. */
     private fun appendFresh() {
         if (loading) return
         pendingFresh = false
@@ -842,11 +742,6 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
     private var ticking = false
     private var tickAgain = false
 
-    /**
-     * Everything follows the short on screen; runs every [TickMs] while the tab is open and on
-     * any change. Never nested: ExoPlayer tells its listeners about a prepare() before returning,
-     * and a nested pass prepared the same short twice (seen as doubled "loading" lines).
-     */
     private fun tick() {
         if (ticking) { tickAgain = true; return }
         ticking = true
@@ -861,7 +756,7 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
         val list = items
         if (!active || list.isEmpty()) return
         val cur = index.coerceIn(0, list.lastIndex)
-        // Players follow the pages around this one; one that falls out is reused for a new one.
+
         val window = (cur - 1)..(cur + 2)
         pool.forEach { p -> if (p.index != -1 && p.index !in window) { assigned.remove(p.index); p.free() } }
         for (i in window) {
@@ -870,8 +765,7 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
             p.take(i, list[i].id)
             assigned[i] = p
         }
-        // Links (streams and details), nearest first, a few at a time: this short, the next
-        // ones, the one before.
+
         val curId = list[cur].id
         (listOf(cur) + (cur + 1..cur + LinksAhead) + (cur - 1)).forEach { i -> list.getOrNull(i)?.let { want(it.id) } }
 
@@ -879,11 +773,7 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
         if (now != null && !now.prepared) prepare(now, "on screen")
         now?.capMs = Long.MAX_VALUE
         pool.forEach { it.exo.playWhenReady = it === now && foreground && !userPaused && !covered && scrub == null }
-        // The shorts after it: their first seconds once this one has a safe lead, all of each
-        // once everything before it is loaded.
-        // Nothing else starts until this short has played its first second: three players starting
-        // at once took 2.4 s to show a banked short, and a decoder starting just as one begins
-        // stalled it (emulator, 2026-10-29).
+
         val started = now == null || failed.containsKey(curId) || !foreground ||
             now.exo.currentPosition >= 1_000 || (userPaused && now.firstFrame)
         val nowOk = started && (now == null || failed.containsKey(curId) || now.loaded || now.lead >= LeadMs)
@@ -894,7 +784,7 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
             val id = p.id ?: break
             if (failed.containsKey(id)) continue
             if (!started) break
-            // Banked: it's on disk, it takes nothing from the connection; ready it now.
+
             if (ShortsBank.has(id) || p.banked) {
                 p.capMs = Long.MAX_VALUE
                 if (!p.prepared) prepare(p, if (i == cur + 1) "next, banked" else "after next, banked")
@@ -906,7 +796,7 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
             previewBefore = p.loaded || p.lead >= PreviewMs - 500
             allBefore = allBefore && p.loaded
         }
-        // The bank may use the connection once what's playing and the previews don't need it.
+
         bankMay = started && previewBefore && (now == null || now.banked || now.loaded || now.lead >= LeadMs)
         pool.forEach { it.noteLoaded() }
         if (cur >= list.size - 4) loadMore()
@@ -915,22 +805,17 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
         buffering = now != null && !failed.containsKey(curId) && (!now.prepared || now.exo.playbackState == Player.STATE_BUFFERING)
         val duration = now?.exo?.duration ?: 0L
         progress = scrub ?: if (now != null && duration > 0) (now.exo.currentPosition.toFloat() / duration).coerceIn(0f, 1f) else 0f
-        // This short's like / subscribe state, then the next two's, so a double tap or the
-        // like button works the moment one comes on screen (it waited ~2 s for this answer).
+
         (cur..cur + 2).forEach { i -> list.getOrNull(i)?.let { accountFor(it.id) } }
         if (playing) joinHistory(curId)
     }
 
-    /**
-     * Starts [p] on its short: from the bank (no request at all) or from fetched links. False
-     * while there's nothing to play it from yet.
-     */
     private fun prepare(p: ShortPlayer, why: String): Boolean {
         val id = p.id ?: return false
         val item = MediaItem.Builder().setMediaId(id).setUri(YouTube.watchUrl(id)).build()
         ShortsBank.get(id)?.let { e ->
             p.prepare(why, ShortsBank.mediaSource(e.video, e.audio, item), e.urls, banked = true)
-            // Seen already (it's the one on screen): the player has it now; the bank lets it go.
+
             if (id in viewed) ShortsBank.forget(id)
             return true
         }
@@ -938,7 +823,7 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
         val info = StreamCache.get(id)
         val tracks = info?.let { ShortsBank.tracks(it) }
         if (tracks == null) {
-            // Links expired (or the network changed) since they were fetched: fetch again.
+
             if (info == null) details.remove(id) else failed[id] = str(R.string.shorts_cant_play_now)
             return false
         }
@@ -946,23 +831,16 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
         return true
     }
 
-    // ── The bank ──
-
     private var bankMay = true
 
-    /**
-     * Keeps the bank at [ShortsBank.Size]: the next unseen shorts of the feed, downloaded one at
-     * a time, only while the connection is free (on Shorts: what's playing and the previews are
-     * loaded; elsewhere: the app's video isn't waiting on it). Runs every 1.5 s, app open or not.
-     */
     private fun fillBank() {
-        // The bank is the feed's; it waits while a channel's shorts play or its clear runs.
+
         if (saved != null) return
         if (bankClearJob?.isActive == true) return
         val list = items
         if (list.isEmpty()) { if (!active && !loading && error == null) refresh(); return }
         if (pendingFresh) appendFresh()
-        // Seen shorts leave the bank, unless a player is about to start one from it.
+
         ShortsBank.entries().forEach { e ->
             val id = e.item.id
             if (id in viewed && pool.none { it.id == id && !it.prepared }) ShortsBank.forget(id)
@@ -971,7 +849,7 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
         if (upcoming.size < ShortsBank.Size) loadMore()
         val busy = if (active) !bankMay else mainBusy()
         val running = bankJob?.isActive == true
-        // What it's fetching came on screen (it plays live now), or the network's busy: stop.
+
         if (running && (bankingId in viewed || busy)) { bankJob?.cancel(); return }
         prewarm()
         if (running || busy || ShortsBank.size >= ShortsBank.Size) return
@@ -1018,14 +896,13 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
         }
     }
 
-    /** Something changed (links in, a player loaded more): act on it now, not at the next tick. */
     internal fun poke() {
         if (active) tick()
     }
 
     internal fun onPlayerError(player: ShortPlayer, error: PlaybackException) {
         val id = player.id ?: return
-        // A banked short missing some bytes asked YouTube with its old link: play it live instead.
+
         if (player.banked) {
             AppLog.w(TAG, "shorts bank: $id didn't play from the bank (${error.errorCodeName}); playing it live")
             ShortsBank.forget(id)
@@ -1033,15 +910,14 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
             player.unprepare()
             return
         }
-        // An expired or network-bound link (HTTP 403): fresh links once, as the main player does.
+
         if (error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS && player.retry()) {
             AppLog.i(TAG, "shorts: stream refused for $id; fetching fresh links")
             StreamCache.invalidate(id)
             details.remove(id)
             return
         }
-        // Out of hardware video decoders (each loaded short holds one): load one ahead from now
-        // on, and for the short on screen the one before gives its decoder up.
+
         if (error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED ||
             error.errorCode == PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED
         ) {
@@ -1069,7 +945,6 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
         samples.clear()
     }
 
-    /** A page left the pager: its glass sample goes with it. */
     internal fun forgetPage(page: Int) {
         videoRects.remove(page)
         glassFrames.remove(page)
@@ -1077,13 +952,11 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
         sampledAt.remove(page)
     }
 
-    // ── Account ──
-
     private fun accountFor(id: String) {
         if (!Account.signedIn || GuestMode.active || !accountAsked.add(id)) return
         scope.launch {
             runCatching { InnerTube.videoState(id) }
-                // A like (or subscribe) made before this answer came wins over it.
+
                 .onSuccess { got ->
                     val local = accountStates[id]
                     accountStates[id] = if (local == null) got
@@ -1093,7 +966,6 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
         }
     }
 
-    /** Watched Shorts join the account's history, as on YouTube (the start ping; no watch time). */
     private fun joinHistory(id: String) {
         if (!Account.signedIn || GuestMode.active || !watched.add(id)) return
         scope.launch(Dispatchers.IO) {
@@ -1104,7 +976,7 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
     fun toggleLike() {
         val id = current?.id ?: return
         if (!requireSignIn(ShortsAccountAction.Like)) return
-        // Not known yet (the answer is on its way): like it now, without waiting.
+
         val before = accountStates[id] ?: VideoAccountState(LikeStatus.None, subscribed = null, channelId = null)
         val next = if (before.like == LikeStatus.Like) LikeStatus.None else LikeStatus.Like
         val item = details[id]?.item ?: current
@@ -1121,10 +993,6 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
         }
     }
 
-    /**
-     * Double tap on the short (GitHub #47): likes it, never unlikes, as on YouTube. True when it's
-     * liked now, so the page throws a thumb up; signed out it only says so.
-     */
     fun likeFromTap(): Boolean {
         val id = current?.id ?: return false
         if (!requireSignIn(ShortsAccountAction.Like)) return false
@@ -1141,8 +1009,7 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
             ?: return
         val channelName = details[id]?.item?.channel ?: current?.channel.orEmpty()
         val subscribe = before?.subscribed != true
-        // Every loaded short from that channel shows it. Works even before the account-state
-        // answer arrived (or if it failed): the subscribe action itself must not need cached state.
+
         val touched = accountStates.filterValues { it.channelId == channelId }.keys + id
         val previous = touched.associateWith { accountStates[it] }
         val base = before ?: VideoAccountState(LikeStatus.None, subscribed = null, channelId = channelId)
@@ -1169,7 +1036,6 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
         channelMenu = !channelMenu
     }
 
-    /** A page went over Shorts (or away): pause the short under it (or carry on). */
     fun cover(value: Boolean) {
         if (covered == value) return
         covered = value
@@ -1183,12 +1049,6 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
         commentsOpen = true
     }
 
-    // ── Glass ──
-
-    /**
-     * A frame reached page [page]'s view: sample it for the glass while it reaches the bar (≤ 30
-     * a second), and once in any case — a waiting short's still first frame, ready for a swipe.
-     */
     internal fun onFrameDrawn(view: TextureView, page: Int) {
         if (view.width <= 0 || view.height <= 0) return
         val rect = videoRects[page] ?: return
@@ -1199,7 +1059,7 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
         sampledAt[page] = now
         val w = GlassSampleWidth
         val h = (w.toLong() * view.height / view.width).toInt().coerceIn(1, w * 4)
-        // Two bitmaps in turn: the one being drawn is never the one being written.
+
         val flip = 1 - (flips[page] ?: 0)
         flips[page] = flip
         val pair = samples.getOrPut(page) { arrayOfNulls(2) }
@@ -1210,7 +1070,6 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
         glassFrames[page] = bitmap.asImageBitmap()
     }
 
-    /** Three box-blur passes each way (close to a Gaussian), on a bitmap a few dozen pixels wide. */
     private fun blur(bitmap: Bitmap) {
         val w = bitmap.width
         val h = bitmap.height
@@ -1243,17 +1102,15 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
     }
 }
 
-/** One player of the pool: a short's streams, looping, on whichever page view it's given. */
 @OptIn(UnstableApi::class)
 internal class ShortPlayer(context: Context, private val state: ShortsState) {
     val exo: ExoPlayer = ExoPlayer.Builder(context, SyncedRenderersFactory(context))
         .setMediaSourceFactory(YouTubeMediaSourceFactory(context))
-        // The whole short, up to a memory cap (four of these are alive at once); a waiting
-        // short only its first seconds ([capMs]).
+
         .setLoadControl(CappedLoadControl(capUs = { capMs.let { if (it == Long.MAX_VALUE) it else it * 1_000 } }))
         .setAudioAttributes(
             AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
-            /* handleAudioFocus = */ true,
+             true,
         )
         .build()
         .apply { repeatMode = Player.REPEAT_MODE_ONE }
@@ -1264,17 +1121,16 @@ internal class ShortPlayer(context: Context, private val state: ShortsState) {
         private set
     var prepared = false
         private set
-    /** Its current short has a frame on its current view (until then the page shows the first-frame image). */
+
     var firstFrame by mutableStateOf(false)
         private set
     private var surface: Surface? = null
     private var retried = false
     private var loadedNoted = false
-    /** How far ahead of its position it may load (ms); read on the playback thread. */
+
     @Volatile
     var capMs = Long.MAX_VALUE
 
-    /** Loaded ahead of where it is, in ms. */
     val lead: Long get() = if (prepared) (exo.bufferedPosition - exo.currentPosition).coerceAtLeast(0) else 0
 
     init {
@@ -1294,7 +1150,7 @@ internal class ShortPlayer(context: Context, private val state: ShortsState) {
             }
             override fun onPlayerError(error: PlaybackException) = state.onPlayerError(this@ShortPlayer, error)
         })
-        // Lip sync: the same TextureView correction as the main player (AvSync).
+
         exo.setVideoFrameMetadataListener { _, releaseTimeNs, _, _ -> AvSync.onFrameReleased(releaseTimeNs) }
     }
 
@@ -1317,14 +1173,12 @@ internal class ShortPlayer(context: Context, private val state: ShortsState) {
         id = null
     }
 
-    /** The stream URLs it reads (cache keys the bank's cleanup must leave alone). */
     var urls: List<String> = emptyList()
         private set
-    /** Playing from the bank (on disk). */
+
     var banked = false
         private set
 
-    /** Start loading [source] (its short's video + audio, through the bank's cache). */
     fun prepare(why: String, source: androidx.media3.exoplayer.source.MediaSource, streamUrls: List<String>, banked: Boolean) {
         val v = id ?: return
         AppLog.i("MyTube", "shorts: loading $v ($why)")
@@ -1335,7 +1189,6 @@ internal class ShortPlayer(context: Context, private val state: ShortsState) {
         exo.prepare()
     }
 
-    /** Once per short: start over on fresh links. */
     fun retry(): Boolean {
         if (retried) return false
         retried = true
@@ -1343,7 +1196,6 @@ internal class ShortPlayer(context: Context, private val state: ShortsState) {
         return true
     }
 
-    /** Drops what it loaded (and its decoder); the next tick that wants it prepares it again. */
     fun unprepare() {
         exo.stop()
         prepared = false
@@ -1352,7 +1204,6 @@ internal class ShortPlayer(context: Context, private val state: ShortsState) {
         loadedNoted = false
     }
 
-    /** Loaded to its end, or as much as it's allowed to hold (a long short) with plenty ahead. */
     val loaded: Boolean
         get() {
             val duration = exo.duration
@@ -1361,7 +1212,6 @@ internal class ShortPlayer(context: Context, private val state: ShortsState) {
             return buffered >= duration - 300 || (!exo.isLoading && buffered - exo.currentPosition >= 30_000)
         }
 
-    /** Logs once when its short is in memory (what lets the next one start loading). */
     fun noteLoaded() {
         if (loadedNoted || !loaded) return
         loadedNoted = true
@@ -1385,11 +1235,6 @@ internal class ShortPlayer(context: Context, private val state: ShortsState) {
     fun release() = exo.release()
 }
 
-/**
- * The Shorts players' load control: the whole short within [ShortBufferBytes], but never more
- * than [capUs] ahead of the playhead (a waiting short's preview). Forwarded one by one, as in
- * PlaybackService (Kotlin's `by` skips Java default methods).
- */
 @OptIn(UnstableApi::class)
 private class CappedLoadControl(
     private val capUs: () -> Long,
@@ -1423,12 +1268,6 @@ private class CappedLoadControl(
     }
 }
 
-// ── The page ────────────────────────────────────────────────────────────────
-
-/**
- * The Shorts tab: a vertical pager of full-bleed shorts (top to bottom, under the system bars).
- * Tap pauses / plays. [overlayBottom] keeps the channel and title clear of the glass bar.
- */
 @Composable
 fun ShortsScreen(
     shorts: ShortsState,
@@ -1437,8 +1276,7 @@ fun ShortsScreen(
     shortFocus: FocusRequester = remember { FocusRequester() },
     barFocus: FocusRequester? = null,
 ) {
-    // A TV remote (Tv.kt): the short itself takes focus — ▲ ▼ change short, OK pauses, ▶ goes to the glass bar's Like
-    // (the short covers the screen, so nothing lies "to its right" for the D-pad to find).
+
     val tv = LocalWindowLayout.current.tv
     LaunchedEffect(tv) { if (tv) shortFocus.focusWhenReady() }
     Box(
@@ -1469,7 +1307,7 @@ fun ShortsScreen(
         Box(
             Modifier
                 .fillMaxSize()
-                // The picture settles in as the bar turns to glass.
+
                 .graphicsLayer {
                     val s = lerpF(1.07f, 1f, decel(ramp(progress(), 0f, 0.8f)))
                     scaleX = s
@@ -1483,10 +1321,10 @@ fun ShortsScreen(
             }
         }
         if (shorts.commentsOpen) {
-            // A short's comments: timestamps / links stay plain (the opener drives the app's player, not this short).
+
             androidx.compose.runtime.CompositionLocalProvider(LocalLinkOpener provides null) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
-                // Wide: beside the short (where its details are), so it keeps playing in full view.
+
                 val height = maxHeight
                 val margin = shortsMargin(LocalWindowLayout.current, maxWidth, height)
                 if (margin == null) CommentsPanel(shorts.comments, partialTop = height * 0.42f, onClose = { shorts.commentsOpen = false }, onSignIn = shorts::requestCommentSignIn, signedIn = Account.signedIn && !GuestMode.active)
@@ -1519,11 +1357,6 @@ fun ShortsScreen(
     }
 }
 
-/**
- * Home on a wide window (Rail 3, the author: Shorts must not take a big shelf): one card the size of a video
- * card, the next three shorts side by side in it, and who made them. A tap opens the Shorts tab on the
- * first of them.
- */
 @Composable
 fun ShortsHomeCard(shorts: ShortsState, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
@@ -1567,10 +1400,6 @@ fun ShortsHomeCard(shorts: ShortsState, onOpen: () -> Unit, modifier: Modifier =
     }
 }
 
-/**
- * Wide windows: the margin beside a (9:16) short that holds its buttons and comments — the right one on
- * a tablet, the right page on an open foldable — as (start, width). Null on a phone.
- */
 internal fun shortsMargin(window: WindowLayout, width: Dp, height: Dp): Pair<Dp, Dp>? {
     if (!window.wide) return null
     val video = minOf(width, height * (9f / 16f))
@@ -1590,7 +1419,7 @@ private fun ShortsPager(shorts: ShortsState, overlayBottom: Dp, barProgress: () 
     VerticalPager(
         state = pager,
         modifier = Modifier.fillMaxSize(),
-        // The pages either side are composed, so their views (and loaded first frames) are ready mid-swipe.
+
         beyondViewportPageCount = 1,
         key = { shorts.items.getOrNull(it)?.id ?: it },
     ) { page -> ShortPage(shorts, page, overlayBottom, barProgress) }
@@ -1604,10 +1433,9 @@ private fun ShortPage(shorts: ShortsState, page: Int, overlayBottom: Dp, barProg
     val aspect = shorts.aspects[item.id] ?: details?.aspect ?: (9f / 16f)
     val onScreen = shorts.index == page
     DisposableEffect(page) { onDispose { shorts.forgetPage(page) } }
-    // Wide windows (Rail 3): the short as big as the window allows, never cropped — full height,
-    // centred on a tablet, against the left edge on an open foldable (its details on the right page).
+
     val window = LocalWindowLayout.current
-    // Thumbs thrown by double taps, each where its tap landed (GitHub #47).
+
     val thumbs = remember { mutableStateListOf<TapThumb>() }
     BoxWithConstraints(
         Modifier
@@ -1623,14 +1451,14 @@ private fun ShortPage(shorts: ShortsState, page: Int, overlayBottom: Dp, barProg
         val videoWidth = if (wide) minOf(maxWidth, maxHeight * aspect) else maxWidth
         val videoStart = if (!wide || window.foldX != null) 0.dp else (maxWidth - videoWidth) / 2
         if (wide) {
-            // Either side: the short's own colours, blurred and dimmed.
+
             AsyncImage(
                 model = item.thumbnail, contentDescription = null, contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().blur(48.dp).graphicsLayer { alpha = 0.55f },
             )
         }
         Box(Modifier.fillMaxSize().clipToBounds()) {
-            // Vertical shorts fill a phone's screen (a little cropped at the sides); wider ones fit its width.
+
             Box(
                 Modifier
                     .padding(start = videoStart)
@@ -1643,7 +1471,7 @@ private fun ShortPage(shorts: ShortsState, page: Int, overlayBottom: Dp, barProg
                 ShortVideo(shorts, page, Modifier.fillMaxSize())
             }
         }
-        // Shades for the status bar's icons and the text.
+
         Box(
             Modifier.fillMaxWidth().height(110.dp)
                 .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.38f), Color.Black.copy(alpha = 0f)))),
@@ -1652,7 +1480,7 @@ private fun ShortPage(shorts: ShortsState, page: Int, overlayBottom: Dp, barProg
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(330.dp)
                 .background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0f), 0.35f to Color.Black.copy(alpha = 0.18f), 1f to Color.Black.copy(alpha = 0.62f))),
         )
-        // A finger on the progress line: the words make way for the time it lands on.
+
         val scrubbing = onScreen && shorts.scrub != null
         val reduced = rememberReducedMotion()
         val swell by animateFloatAsState(
@@ -1662,8 +1490,7 @@ private fun ShortPage(shorts: ShortsState, page: Int, overlayBottom: Dp, barProg
         )
         if (details != null) {
             val shade = LocalTextStyle.current.copy(shadow = Shadow(Color.Black.copy(alpha = 0.3f), Offset(0f, 2f), 4f))
-            // Wide: in the margin beside the short, a size up — the left one on a tablet (the glass bar
-            // has the right), the right page on an open foldable, above the bar.
+
             val textPlace = when {
                 !wide -> Modifier.fillMaxWidth().padding(start = 16.dp, end = 24.dp, bottom = overlayBottom + LineRoom)
                 window.foldX != null -> Modifier.fillMaxWidth().padding(start = videoWidth + 28.dp, end = 28.dp, bottom = overlayBottom + 8.dp)
@@ -1680,8 +1507,7 @@ private fun ShortPage(shorts: ShortsState, page: Int, overlayBottom: Dp, barProg
                 }
             }
         }
-        // How far in (#48): a line between the words and the glass bar (on a wide window, along the
-        // short's own bottom); drag along it, or tap it, to go anywhere in the short (#44).
+
         val lineStart = if (wide) videoStart + LineInset else LineInset
         val lineWidth = (if (wide) videoWidth else maxWidth) - LineInset * 2
         val lineCentre = if (wide) LineWideBottom else overlayBottom - LineOverBar
@@ -1720,13 +1546,13 @@ private fun ShortPage(shorts: ShortsState, page: Int, overlayBottom: Dp, barProg
                             while (true) {
                                 val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                                 if (!change.pressed) {
-                                    // A tap on the line jumps there; consumed, so it isn't also the page's pause.
+
                                     if (!dragging) { change.consume(); shorts.scrubTo(at(change.position.x)) }
                                     break
                                 }
                                 moved += change.positionChange()
                                 if (!dragging) {
-                                    // Up or down first: a swipe to the next short, the pager's.
+
                                     if (abs(moved.y) > slop && abs(moved.y) >= abs(moved.x)) return@awaitEachGesture
                                     if (abs(moved.x) <= slop) continue
                                     dragging = true
@@ -1767,13 +1593,6 @@ private fun ShortPage(shorts: ShortsState, page: Int, overlayBottom: Dp, barProg
     }
 }
 
-/**
- * Taps that leave the touch to the pager: nothing is consumed (detectTapGestures takes the
- * down, and a quick flick then came out as a tap that paused instead of a swipe), and a touch
- * that travels past touch slop is no tap. A lone tap waits out the double-tap timeout; a second
- * one within it is [onDoubleTap], and so is every further tap that follows as quickly (a run of
- * thumbs, as on YouTube) — none of them pause.
- */
 private fun Modifier.shortTaps(key: Any, onTap: () -> Unit, onDoubleTap: (Offset) -> Unit) =
     this.then(
         Modifier.pointerInput(key) {
@@ -1803,31 +1622,27 @@ private fun Modifier.shortTaps(key: Any, onTap: () -> Unit, onDoubleTap: (Offset
         },
     )
 
-/** A run of double-tap thumbs carries on while each tap comes this soon after the last. */
 private const val ThumbRunWindowMs = 600L
 
-// The progress line (#48 / #44). Its centre sits [LineOverBar] under the words' bottom edge
-// (overlayBottom), 12 dp over the glass bar's top; the words move up [LineRoom] to make way.
 private val LineOverBar = 4.dp
 private val LineRoom = 14.dp
 private val LineInset = 16.dp
-/** On a wide window: up from the short's bottom edge. */
+
 private val LineWideBottom = 22.dp
 private val LineThickness = 3.dp
 private val LineScrubThickness = 6.dp
 private val LineKnob = 7.dp
-/** What a finger can grab: this tall, centred on the line. */
+
 private val LineTouch = 36.dp
-/** The time a scrub lands on: its bottom this far over the line. */
+
 private val LineTimeRaise = 34.dp
 
-/** One thumb thrown by a double tap made at [at] in the page, with its own handful of confetti. */
 private class TapThumb(val at: Offset) {
     val confetti = List(ConfettiCount) { k ->
         Confetto(
             color = ConfettiColors[k % ConfettiColors.size],
             round = k % 3 == 0,
-            // Up and out: anywhere from just above level on the left to just above level on the right.
+
             angle = Math.toRadians(-170.0 + Random.nextDouble() * 160.0).toFloat(),
             speed = 167f + Random.nextFloat() * 153f,
             spin = -540f + Random.nextFloat() * 1080f,
@@ -1835,26 +1650,19 @@ private class TapThumb(val at: Offset) {
     }
 }
 
-/** A piece of confetti: thrown at [angle] (radians) at [speed] dp/s, turning [spin] degrees a second. */
 private class Confetto(val color: Color, val round: Boolean, val angle: Float, val speed: Float, val spin: Float)
 
 private val ThumbSize = 104.dp
-/**
- * The thumb's centre sits this far above the tap, so the finger that tapped doesn't cover it
- * (the author, 2026-11-03: at the tap itself it hid under his fingertip). Its glyph's bottom edge
- * then clears the touch by ~64 dp, past the fingertip's own reach above the contact point.
- */
+
 private val ThumbAboveFinger = 96.dp
-/** Kept at least this far from the page's top when the tap is near it. */
+
 private val ThumbTopMargin = 24.dp
 
-// the author picked "B · Confetti" in docs/design/shorts-double-tap.html (2026-11-03); these are its
-// numbers, in dp (the mockup drew 0.72 px per dp).
 private const val ThumbMs = 1100
 private const val ConfettiCount = 16
 private const val ConfettiDelayMs = 40
 private const val ConfettiFlightMs = 900
-/** Pulls the confetti back down, dp/s². */
+
 private const val ConfettiGravity = 722f
 private val ThumbRise = 42.dp
 private val ConfettiDot = 8.3.dp
@@ -1863,10 +1671,9 @@ private val ConfettiStripH = 12.5.dp
 private val ConfettiColors = listOf(
     Color(0xFFFF0033), Color(0xFFFFD000), Color(0xFF3EA6FF), Color(0xFFFF4FB8), Color(0xFF7CF29A), Color.White,
 )
-/** CSS "ease-out", which the mockup ran the thumb's whole timeline on. */
+
 private val ThumbEasing = CubicBezierEasing(0f, 0f, 0.58f, 1f)
 
-/** [keys] = position, value, position, value… (positions rising 0..1); straight lines between them. */
 private fun keyframe(p: Float, vararg keys: Float): Float {
     var i = 2
     while (i < keys.size - 2 && p > keys[i]) i += 2
@@ -1874,15 +1681,10 @@ private fun keyframe(p: Float, vararg keys: Float): Float {
     return if (p1 <= p0) v1 else v0 + (v1 - v0) * ((p - p0) / (p1 - p0)).coerceIn(0f, 1f)
 }
 
-/**
- * The double-tap thumb: pops out just above the tap (overshoot, a small lean back and forth) while
- * a handful of confetti bursts out of it and tumbles down under gravity; it holds, then floats up
- * and fades. Layer transforms and drawing only. Reduced motion: the thumb just shows and fades.
- */
 @Composable
 private fun ThumbBurst(thumb: TapThumb, onDone: () -> Unit) {
     val reduced = rememberReducedMotion()
-    // Milliseconds since the tap: the thumb and every piece of confetti are read off this one clock.
+
     val clock = remember { Animatable(0f) }
     val fade = remember { Animatable(0f) }
     val done by rememberUpdatedState(onDone)
@@ -1908,7 +1710,7 @@ private fun ThumbBurst(thumb: TapThumb, onDone: () -> Unit) {
             .size(ThumbSize)
             .drawBehind {
                 val c = center
-                // A soft shade under it, so a white thumb reads on a bright picture.
+
                 drawCircle(
                     Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.22f * thumbAlpha()), Color.Black.copy(alpha = 0f)), c, size.minDimension * 0.62f),
                     radius = size.minDimension * 0.62f, center = c,
@@ -1916,7 +1718,7 @@ private fun ThumbBurst(thumb: TapThumb, onDone: () -> Unit) {
                 if (reduced) return@drawBehind
                 val flight = (clock.value - ConfettiDelayMs) / ConfettiFlightMs
                 if (flight <= 0f || flight >= 1f) return@drawBehind
-                // Seconds in the air (0.9 s over the 900 ms flight), fading over its last 40%.
+
                 val t = flight * ConfettiFlightMs / 1000f
                 val alpha = if (flight < 0.6f) 1f else 1f - (flight - 0.6f) / 0.4f
                 val dp = density
@@ -1961,10 +1763,6 @@ private fun ThumbBurst(thumb: TapThumb, onDone: () -> Unit) {
     }
 }
 
-/**
- * The page's own TextureView, showing whichever pool player holds this page. Hidden until that
- * player has drawn a frame of its short here, so a reused view never flashes an older picture.
- */
 @Composable
 private fun ShortVideo(shorts: ShortsState, page: Int, modifier: Modifier) {
     val player = shorts.assigned[page]
@@ -2014,24 +1812,13 @@ private fun ShortsProblem(message: String, onRetry: () -> Unit) {
     }
 }
 
-// ── The glass bar ───────────────────────────────────────────────────────────
-
-/**
- * The tab bar's Shorts form (the author's mockup, 2026-10-28): it splits into ‹ and a pill of dark
- * frosted glass, both shrinking to 50 dp, while the tabs drop out (NavPill) and the buttons pop
- * in. All of it follows one [progress] (0 tabs, 1 glass), read in draw and layer lambdas only.
- *
- * The glass is One UI Launcher's recipe over the live video: the frame, sampled tiny and
- * blurred ([ShortsState.onFrameDrawn]), saturation ×1.25 and Samsung's tone curve, under a
- * 38% #252525 tint. No outline (rule 7).
- */
 @Composable
 fun ShortsBar(
     shorts: ShortsState,
     progress: () -> Float,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    /** TV: the remote's way in (Like) and back out to the short (◀ / ▲ off the bar). */
+
     focus: FocusRequester? = null,
     shortFocus: FocusRequester? = null,
 ) {
@@ -2060,7 +1847,7 @@ fun ShortsBar(
         val details = id?.let { shorts.details[it] }
         val account = id?.let { shorts.accountStates[it] }
         with(density) {
-            // ‹ rides the left piece; it turns in as the bar splits.
+
             GlassSlot(g, g.backCenterX, BackWidth.toPx(), progress, piece = { g.left(it) }, follow = { r, x -> x - g.backCenterX + r.center.x }, appear = { p ->
                 val t = ramp(p, 0.12f, 0.4f)
                 Appear(alpha = t, dx = lerpF(7.dp.toPx(), 0f, decel(t)), rotation = lerpF(-25f, 0f, decel(t)))
@@ -2075,7 +1862,7 @@ fun ShortsBar(
             val onPill = { r: Rect, x: Float -> r.left + (x - g.pillLeft) * r.width / g.pw }
             GlassSlot(g, g.toolCenterX(0), slot, progress, piece = { g.right(it) }, follow = onPill, appear = tool(0), enabled = live, description = stringResource(R.string.shorts_like), focus = focus, onClick = shorts::toggleLike) {
                 val liked = account?.like == LikeStatus.Like
-                // Keyed so a short that arrives already liked (or loads its state) doesn't pop.
+
                 key(id, account != null) {
                     Box(Modifier.optical(Mass.like, 22.dp)) {
                         FlourishIcon(if (liked) LikedGlyph else LikeGlyph, null, active = liked, kind = Flourish.Pop, tint = Ink, size = 22.dp)
@@ -2092,7 +1879,7 @@ fun ShortsBar(
                 Icon(ShareGlyph, contentDescription = null, tint = Ink, modifier = Modifier.size(23.dp).optical(Mass.share, 23.dp))
             }
             GlassSlot(g, g.toolCenterX(3), slot, progress, piece = { g.right(it) }, follow = onPill, appear = tool(3), enabled = live, description = stringResource(R.string.shorts_channel), onClick = shorts::toggleChannelMenu) {
-                // The channel as drawn (no optical nudge: the author, 2026-10-28), its badge + / ✓.
+
                 Box(Modifier.size(30.dp)) {
                     ChannelAvatar(details?.item?.avatar, details?.item?.channel.orEmpty(), size = 30)
                     if (Account.signedIn && !GuestMode.active && account != null) {
@@ -2113,13 +1900,8 @@ fun ShortsBar(
     }
 }
 
-/** A button's way in: fade, nudge, turn, pop (each one's own ramp of the progress). */
 private class Appear(val alpha: Float, val dx: Float = 0f, val dy: Float = 0f, val rotation: Float = 0f, val scale: Float = 1f)
 
-/**
- * One of the bar's buttons, [width] wide and the glass's height, centred at [centerX] where it
- * ends up; until then it rides its glass piece ([piece] at the progress, [follow] maps its x).
- */
 @Composable
 private fun GlassSlot(
     g: GlassGeometry,
@@ -2161,7 +1943,6 @@ private fun GlassSlot(
 private fun Modifier.semanticsLabel(label: String) =
     this.then(Modifier.semantics { contentDescription = label })
 
-/** The bar's shapes along the progress, in the bar's own pixels: tab bar (0) → ‹ + pill (1). */
 private class GlassGeometry(val w: Float, val h: Float, density: Density) {
     val h2: Float
     private val cw: Float
@@ -2206,7 +1987,6 @@ private class GlassGeometry(val w: Float, val h: Float, density: Density) {
     }
 }
 
-/** Saturation ×1.25, then Samsung's blur curve (15–255 → 53.5–232), as One UI Launcher's glass. */
 private val GlassTone: ColorFilter = run {
     val s = 1.25f
     val inv = 1f - s
@@ -2227,12 +2007,11 @@ private val GlassTone: ColorFilter = run {
     )
 }
 
-/** The two glass pieces: the blurred frame lined up with the picture under them, then the tint. */
 private fun DrawScope.drawGlass(shorts: ShortsState, g: GlassGeometry, p: Float, origin: Offset) {
     val alpha = ramp(p, 0f, 0.28f)
     if (alpha <= 0f) return
     val s = g.split(p)
-    // The pages under the bar right now (two mid-swipe), each with its blurred frame.
+
     val under = shorts.framesUnder(origin, size)
     for (leftPiece in booleanArrayOf(true, false)) {
         val rect = if (leftPiece) g.left(p) else g.right(p)
@@ -2253,7 +2032,6 @@ private fun DrawScope.drawGlass(shorts: ShortsState, g: GlassGeometry, p: Float,
     }
 }
 
-/** Frosted glass in [shape]: the blurred frames ([under], root rects) lined up with the picture, then [tint]. */
 private fun DrawScope.drawFrost(shape: Path, under: List<Pair<Rect, ImageBitmap>>, origin: Offset, alpha: Float, tint: Color) {
     clipPath(shape) {
         under.forEach { (video, frame) ->
@@ -2272,20 +2050,12 @@ private fun DrawScope.drawFrost(shape: Path, under: List<Pair<Rect, ImageBitmap>
     }
 }
 
-/** The frames of the pages reaching a box at [origin] of [size] (root pixels). */
 private fun ShortsState.framesUnder(origin: Offset, size: Size) = glassFrames.mapNotNull { (page, frame) ->
     videoRects[page]?.takeIf { it.top < origin.y + size.height && it.bottom > origin.y }?.let { it to frame }
 }
 
-/** The channel card's glass: darker than the bar's, so its words read over any picture. */
 private val MenuTint = Color(0xFF252525).copy(alpha = 0.62f)
 
-/**
- * The channel button's card (the author, 2026-10-29: "two options, one to subscribe, one to go to the
- * channel"): the same dark frosted glass as the bar, rising from the button, its right edge on
- * the pill's. The channel's name, then Subscribe / Unsubscribe and Go to channel. A tap anywhere
- * else, Back or the next short closes it. [bottom] is the glass bar's top plus a gap.
- */
 @Composable
 fun ShortsChannelMenu(shorts: ShortsState, bottom: Dp, onChannel: (String) -> Unit) {
     val reduced = rememberReducedMotion()
@@ -2302,9 +2072,7 @@ fun ShortsChannelMenu(shorts: ShortsState, bottom: Dp, onChannel: (String) -> Un
     val subscribed = account?.subscribed == true
     val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        // Outside the card: any touch only closes it (the short underneath doesn't see it). A layer
-        // BEHIND the card, not around it: around it, it saw the card's own taps first and closed
-        // the card on touch-down, so Subscribe / Go to channel never got their tap (the author, 2026-10-29).
+
         if (open) {
             Box(
                 Modifier.fillMaxSize().pointerInput(Unit) {
@@ -2319,7 +2087,7 @@ fun ShortsChannelMenu(shorts: ShortsState, bottom: Dp, onChannel: (String) -> Un
                 },
             )
         }
-        // Right edge on the pill's: the bar's ‹ + gap + pill, centred in the tab bar's slot.
+
         val slot = minOf(maxWidth - 32.dp, NavWidth)
         val group = BackWidth + GlassGap + minOf(PillWidth, slot - BackWidth - GlassGap)
         val end = (maxWidth - group) / 2
@@ -2335,7 +2103,7 @@ fun ShortsChannelMenu(shorts: ShortsState, bottom: Dp, onChannel: (String) -> Un
                     val k = 0.82f + 0.18f * shown
                     scaleX = k
                     scaleY = k
-                    // Grows out of the channel button (bottom right).
+
                     transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.86f, 1.15f)
                 }
                 .drawBehind {
@@ -2343,7 +2111,7 @@ fun ShortsChannelMenu(shorts: ShortsState, bottom: Dp, onChannel: (String) -> Un
                     val shape = Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, size), CornerRadius(r))) }
                     drawFrost(shape, shorts.framesUnder(origin, size), origin, 1f, MenuTint)
                 }
-                // The whole card is the card's: a touch between its rows doesn't reach the layer behind.
+
                 .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
                 .padding(vertical = 8.dp),
         ) {
@@ -2356,7 +2124,7 @@ fun ShortsChannelMenu(shorts: ShortsState, bottom: Dp, onChannel: (String) -> Un
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 4.dp),
             )
-            // Subscribed: the bell key sits at the row's end (as on the player's Subscribe button).
+
             val channelId = account?.channelId
             val toggleBell = rememberBellToggle(shorts.onMessage)
             MenuRow(
@@ -2393,7 +2161,7 @@ fun ShortsChannelMenu(shorts: ShortsState, bottom: Dp, onChannel: (String) -> Un
                 shorts.channelMenu = false
                 details?.item?.channelUrl?.let(onChannel) ?: shorts.onMessage(str(R.string.shorts_channel_unavailable))
             }
-            // Blocking works from a short too: the channel's videos leave Home, Subscriptions, search and More videos.
+
             details?.item?.takeIf { it.channelId() != null }?.let { video ->
                 MenuRow(icon = Icons.Rounded.Block, label = stringResource(R.string.feed_mute_channel), enabled = open) {
                     shorts.channelMenu = false
@@ -2412,7 +2180,7 @@ private fun MenuRow(icon: ImageVector, label: String, enabled: Boolean, trailing
         Modifier
             .fillMaxWidth()
             .pressable(enabled = enabled, pressedScale = 0.97f, onClick = onClick)
-            // A trailing key keeps the row its usual height.
+
             .padding(start = 18.dp, end = if (trailing != null) 10.dp else 18.dp, top = if (trailing != null) 4.dp else 12.dp, bottom = if (trailing != null) 4.dp else 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -2422,8 +2190,6 @@ private fun MenuRow(icon: ImageVector, label: String, enabled: Boolean, trailing
         trailing?.invoke()
     }
 }
-
-// ── Glyphs ── (the mockup's own paths, so the bar matches it exactly)
 
 private fun glyph(name: String, vararg paths: String, stroke: Float = 0f): ImageVector =
     ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
@@ -2454,13 +2220,6 @@ private val ShareGlyph = glyph(
 private val PlusGlyph = glyph("ShortsPlus", "M12 5.5v13M5.5 12h13", stroke = 3.2f)
 private val CheckGlyph = glyph("ShortsCheck", "M5 12.6l4.6 4.6L19.2 7.4", stroke = 2.6f)
 
-/**
- * Where each glyph's weight sits in its 24-unit box (centroid of its filled silhouette, measured
- * at 480 px). Centring that point instead of the box is what makes them look centred (the author,
- * 2026-10-28); the comment bubble goes only halfway (his call). The open ‹ is read as the
- * triangle it outlines, so it uses that triangle's centroid (tip 6.1, ends 16.4 with the round
- * caps); its stroke's own centroid left it looking shifted right (the author, 2026-10-29).
- */
 private object Mass {
     val back = Offset(12.97f, 11.97f)
     val like = Offset(11.64f, 13.42f)
@@ -2468,6 +2227,5 @@ private object Mass {
     val share = Offset(13.38f, 11.9f)
 }
 
-/** Shifts a glyph drawn [size] big so its [mass] point lands where its box centre was. */
 private fun Modifier.optical(mass: Offset, size: Dp) =
     this.then(Modifier.offset(x = size * ((12f - mass.x) / 24f), y = size * ((12f - mass.y) / 24f)))

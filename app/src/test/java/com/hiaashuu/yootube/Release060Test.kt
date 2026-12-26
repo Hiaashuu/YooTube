@@ -8,11 +8,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 0.6.0: search (filters, results), comment order, feed filters. Fixtures are real anonymous captures. */
 class Release060Test {
     private fun fixture(name: String) = JSONObject(javaClass.classLoader!!.getResource(name)!!.readText())
-
-    // ── Search filters: YouTube's own params (search.json's filter menu, 2026-10) ──
 
     @Test fun filterParamsMatchYouTubesMenu() {
         assertNull(SearchFilters().params())
@@ -28,7 +25,7 @@ class Release060Test {
     }
 
     @Test fun everyMenuParamIsOneWeCanMake() {
-        // Every option of the Type / Duration / Upload date / Prioritize groups the menu offers that nbtube uses.
+
         val offered = HashMap<String, String>()
         fixture("search.json").walk { key, obj ->
             if (key == "searchFilterRenderer") {
@@ -48,14 +45,12 @@ class Release060Test {
     }
 
     @Test fun combinedFiltersMakeOneMessage() {
-        // Probed live 2026-11-23: answered with 20 videos.
+
         assertEquals("EgYIBBABGAI=", SearchFilters(type = SearchType.Videos, date = SearchDate.Month, length = SearchLength.Long).params())
         assertEquals("CAMSAhAB", SearchFilters(type = SearchType.Videos, sort = SearchSort.Popularity).params())
-        // Channels / playlists drop the video-only filters, as YouTube's page does.
+
         assertEquals("EgIQAg==", SearchFilters(type = SearchType.Channels, date = SearchDate.Today, sort = SearchSort.Popularity).params())
     }
-
-    // ── Search results ──
 
     @Test fun mixedResultsInOrder() {
         val page = InnerTube.parseSearch(fixture("search.json"))
@@ -66,7 +61,7 @@ class Release060Test {
         assertEquals("@kurzgesagt", channel.handle)
         assertEquals(25_600_000L, channel.subscribers)
         assertTrue(channel.channel.avatar!!.startsWith("https://"))
-        // Shorts shelves are left out; videos keep YouTube's order around the channel.
+
         assertTrue(page.hits.filterIsInstance<SearchHit.Video>().size >= 10)
         assertTrue(page.hits.indexOf(channel) > 0)
         assertEquals(page.hits.size, page.hits.map { it.key }.toSet().size)
@@ -97,8 +92,6 @@ class Release060Test {
         assertNotNull(page.next)
     }
 
-    // ── Comments: Top / Newest (#60) ──
-
     @Test fun commentSortsFromTheHeader() {
         val page = CommentFeed.parsePage(fixture("comments.json"))
         assertEquals(2, page.sorts.size)
@@ -109,8 +102,6 @@ class Release060Test {
         assertTrue(newest.token.startsWith("Eg0SC"))
         assertTrue(top.token != newest.token)
     }
-
-    // ── Feed filters ──
 
     private fun video(id: String, title: String, seconds: Long, channel: String = "UCaaaaaaaaaaaaaaaaaaaaaa") = VideoItem(
         id = id, title = title, channel = "Some Channel", channelUrl = "https://www.youtube.com/channel/$channel",

@@ -55,21 +55,12 @@ val ExpressiveShapes = Shapes(
     extraLarge = RoundedCornerShape(32.dp),
 )
 
-/**
- * Heavy rounded face for titles (header, section titles, video titles). Pixel ships a
- * rounded sans; other devices fall back to the regular sans at the same weight.
- */
 val RoundedHeavy = FontFamily(
     Font(DeviceFontFamilyName("sans-serif-rounded"), weight = FontWeight.ExtraBold),
     Font(DeviceFontFamilyName("sans-serif-rounded"), weight = FontWeight.Bold),
     Font(DeviceFontFamilyName("sans-serif"), weight = FontWeight.ExtraBold),
     Font(DeviceFontFamilyName("sans-serif"), weight = FontWeight.Bold),
 )
-
-// ── Themes ported from Ledgii (2026-10-05) ────────────────────────────────────
-// Everything from hexToHsl down to the end of seedScheme is copied verbatim from
-// ~/decio/ledgii/android/.../Theme.kt so a theme looks identical in both apps. If a
-// palette changes in Ledgii, re-copy it here rather than editing values by hand.
 
 private fun hexToHsl(hex: String): Triple<Float, Float, Float> {
     var h2 = hex.removePrefix("#")
@@ -108,19 +99,8 @@ private fun hsl(h: Float, s: Float, l: Float): Color {
     return Color((r + m).coerceIn(0f, 1f), (g + m).coerceIn(0f, 1f), (b + m).coerceIn(0f, 1f))
 }
 
-/** A theme the user can pick, in the order they are offered. */
 data class ThemeChoice(val name: String, val hex: String, val isNew: Boolean = false)
 
-/* Stored as ordinary hex, exactly like every other seed. Storing an id such as
- * "pumpkin" would have been tidier here and wrong everywhere else: seedHex is
- * persisted and SYNCED, so an older build or the web app would meet a value it
- * cannot parse. As hex, they simply render through the generic generator on any
- * client that has not learned the tuning yet — a slightly different brown or
- * grey rather than a broken theme. */
-/*  Pumpkin and Moonstone were called Erica and Sleek. Only the LABEL changed —
- *  the seeds are the same hexes they always were, and a theme is stored and
- *  synced as its hex, never as its name. Nobody's colours move, on either
- *  platform, and no migration is needed. */
 const val SEED_CREAM_ROSE = "#833761"
 fun normalizedThemeSeed(seed: String): String =
     if (seed.lowercase() in setOf("#1f8a70", "#2e7d32", "#b5651d")) SEED_CREAM_ROSE else seed
@@ -140,10 +120,7 @@ val THEME_CHOICES = listOf(
     ThemeChoice("Moonstone", SEED_MOONSTONE, isNew = true),
     ThemeChoice("Iris",   "#6750A4"),
     ThemeChoice("Harbor", "#3B5BDB"),
-    /* Cerise removed — Jai is the pink theme now. Anyone still holding the old
-       seed keeps working: nothing validates seedHex against this list, so it
-       renders through the generic maths and simply reads as "Custom" until they
-       pick something else. Their colours do not change under them. */
+
 )
 
 fun seedScheme(seedHex: String, dark: Boolean): ColorScheme {
@@ -166,7 +143,7 @@ fun seedScheme(seedHex: String, dark: Boolean): ColorScheme {
             background = Color(0xFFFCF4EE),
             onBackground = Color(0xFF422334)
         ) else darkColorScheme(
-            // Glass Rose. Opaque roles keep dialogs readable; page glass comes from referenceColors.
+
             primary = Color(0xFFF0B4CC),
             onPrimary = Color(0xFF3A1628),
             primaryContainer = Color(0xFF4A2A3C),
@@ -185,7 +162,7 @@ fun seedScheme(seedHex: String, dark: Boolean): ColorScheme {
             onBackground = Color(0xFFFBEFF2)
         )
     }
-    // Opaque Material roles keep dialogs and controls readable. Page glass is separate.
+
     if (seedHex.equals(SEED_AURORA, ignoreCase = true)) {
         return if (!dark) lightColorScheme(
             primary = Color(0xFF6C2BD9),
@@ -261,25 +238,9 @@ fun seedScheme(seedHex: String, dark: Boolean): ColorScheme {
             onBackground = Color(0xFFF1E9FA)
         )
     }
-    /* Pumpkin is the first theme that cannot be generated.
-     *
-     * Every other theme is one hue run through the maths below: surfaces, text,
-     * dividers and the accent all share it. Pumpkin needs TWO families — warm
-     * neutral surfaces and a burnt-orange accent — and no single hue produces
-     * both, which is why the earlier attempt could only ever be brown.
-     *
-     * So it is written out. Every pair here was contrast checked, and these are
-     * the same values the web ships — the two must not drift, or the same theme
-     * looks different on the two platforms. */
+
     if (seedHex.equals(SEED_JAI, ignoreCase = true)) {
-        /* Pink on pink. Written out rather than generated for the same reason as
-         * Pumpkin: the surfaces and the accent need different treatments, and one
-         * hue through the maths gives them the same one.
-         *
-         * The accent is hot but not the hottest possible — it is used as TEXT in
-         * the app (day headers, the expand cue), and on a tinted pink card a more
-         * vivid pink measures under 4.5:1 and stops being readable. Lightening
-         * the card does not fix that; only darkening the ink does. */
+
         return if (!dark) lightColorScheme(
             primary = Color(0xFFD6005C), onPrimary = Color(0xFFFFFFFF),
             primaryContainer = Color(0xFFFFD3E4), onPrimaryContainer = Color(0xFF4D0020),
@@ -335,15 +296,7 @@ fun seedScheme(seedHex: String, dark: Boolean): ColorScheme {
             error = Color(0xFFB3261E), onError = Color.White,
             errorContainer = Color(0xFFFFDAD5), onErrorContainer = Color(0xFF410E0B)
         ) else darkColorScheme(
-            /* Not brown. Brown surfaces under a brown accent was the whole
-             * problem — everything sat in one narrow band and nothing read as
-             * light. The ground here is near-black and NEUTRAL so the orange has
-             * something colourless to burn against, which is what every fall
-             * photograph is actually doing.
-             *
-             * The accent is held at about 80% saturation rather than full: at
-             * 100 against this much black it reads as neon, which is a different
-             * thing from warm. */
+
             primary = Color(0xFFE97A3A), onPrimary = Color(0xFF2A1200),
             primaryContainer = Color(0xFF63300F), onPrimaryContainer = Color(0xFFFFD9BE),
             secondary = Color(0xFFCFC4BB), onSecondary = Color(0xFF2E2A27),
@@ -363,15 +316,7 @@ fun seedScheme(seedHex: String, dark: Boolean): ColorScheme {
         )
     }
     val (h, s, _) = hexToHsl(seedHex)
-    /* Two of the named themes cannot come out of the default maths.
-     *
-     * Moonstone wants grey, and the accent floor of 45 exists precisely to stop a
-     * washed-out seed producing a washed-out theme — so a grey seed would be
-     * dragged back to colour. It needs the floor lifted.
-     *
-     * Pumpkin wants pastel, which is the opposite problem: the default accent is
-     * too saturated to read as soft, and the surfaces are too neutral to read
-     * as warm. Both knobs move together. */
+
     val isMoonstone = seedHex.equals(SEED_MOONSTONE, ignoreCase = true)
     val isPumpkin = seedHex.equals(SEED_PUMPKIN, ignoreCase = true)
     val accent = when {
@@ -379,7 +324,7 @@ fun seedScheme(seedHex: String, dark: Boolean): ColorScheme {
         isPumpkin -> 37f
         else -> maxOf(s, 45f)
     }
-    /* How much of the hue bleeds into backgrounds, cards and dividers. */
+
     val surf = when {
         isMoonstone -> 3f
         isPumpkin -> 24f
@@ -420,43 +365,28 @@ fun seedScheme(seedHex: String, dark: Boolean): ColorScheme {
     )
 }
 
-
-/**
- * Ledgii's palettes leave some Material roles unset (Cream Rose, Erica and Lilac Air skip
- * surfaceVariant; none set tertiaryContainer), which would fall back to Material's stock
- * purple. nbtube uses those roles for the nav bar, avatars and tiles, so they're filled
- * from each theme's own colors.
- */
 private fun completeLedgiiScheme(seedHex: String, cs: ColorScheme): ColorScheme {
     val sparse = seedHex.lowercase() in setOf(SEED_CREAM_ROSE.lowercase(), SEED_AURORA.lowercase(), SEED_LILAC_AIR.lowercase())
     val filled = cs.copy(tertiaryContainer = cs.secondaryContainer, onTertiaryContainer = cs.onSecondaryContainer)
     return if (!sparse) filled else filled.copy(
         secondary = cs.primary, tertiary = cs.primary,
         surfaceVariant = cs.surfaceContainerHigh,
-        // Halfway between page and card, so cards stay visible on sheets.
+
         surfaceContainerLow = androidx.compose.ui.graphics.lerp(cs.surface, cs.surfaceContainer, 0.5f),
         surfaceContainerLowest = cs.surface,
     )
 }
 
-/**
- * The chosen theme and light/dark mode, persisted. [seed] null = wallpaper colors
- * (Material You), the default on Android 12+; below that the default is Cream Rose,
- * Ledgii's default.
- */
 object ThemeSettings {
     private var prefs: SharedPreferences? = null
     val wallpaperAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     var seed by mutableStateOf<String?>(null)
         private set
-    /** "system", "light" or "dark". */
+
     var mode by mutableStateOf("system")
         private set
-    /**
-     * Dark on pure black (the author 2026-10-14), whenever the app is dark: Dark, or System at night.
-     * A switch since 2026-11-06; before that "amoled" was a fourth mode (read as dark + this).
-     */
+
     var amoled by mutableStateOf(false)
         private set
 
@@ -491,7 +421,6 @@ object ThemeSettings {
     }
 }
 
-/** nbtube's own addition to the Ledgii set: YouTube's red on YouTube's white / near-black. */
 const val SEED_YOUTUBE = "#FF0033"
 
 private fun youTubeScheme(dark: Boolean): ColorScheme = if (!dark) lightColorScheme(
@@ -522,11 +451,6 @@ private fun youTubeScheme(dark: Boolean): ColorScheme = if (!dark) lightColorSch
     outline = Color(0xFF717171), outlineVariant = Color(0xFF303030),
 )
 
-/**
- * Lagoon (the author picked it from the 2026-11-26 theme round, `docs/design/themes-claude.html`): nbtube's own,
- * clear tropical water. Deep teal on a page with a breath of the same hue by day, a bright aqua on near-black
- * blue-green by night. Written out like YouTube's; every text pair is at least 4.5:1 (AMOLED included).
- */
 const val SEED_LAGOON = "#00677A"
 
 private fun lagoonScheme(dark: Boolean): ColorScheme = if (!dark) lightColorScheme(
@@ -563,14 +487,8 @@ private fun lagoonScheme(dark: Boolean): ColorScheme = if (!dark) lightColorSche
     errorContainer = Color(0xFF93000A), onErrorContainer = Color(0xFFFFDAD6),
 )
 
-/** Every pickable theme: YooTube's YouTube theme first, then Midnight, Lagoon and Ledgii's set. */
 val BRAND_THEMES = listOf(ThemeChoice("YouTube", SEED_YOUTUBE), ThemeChoice("Midnight", SEED_NBTUBE), ThemeChoice("Lagoon", SEED_LAGOON, isNew = true)) + THEME_CHOICES
 
-/**
- * nbtube's default identity, matching the latest NBTUBE dark-monochrome tokens in
- * OPENCODE_REFERENCE.md: Near Black / Charcoal / Graphite surfaces, grey type and a single quiet
- * sky-blue accent for primary actions. Written out so no other colour leaks in from the generator.
- */
 const val SEED_NBTUBE = "#101010"
 
 private fun nbTubeScheme(dark: Boolean): ColorScheme = if (!dark) lightColorScheme(
@@ -615,7 +533,6 @@ private fun nbTubeScheme(dark: Boolean): ColorScheme = if (!dark) lightColorSche
     surfaceContainerHighest = Color(0xFF2A2A2A), surfaceDim = Color(0xFF101010),
 )
 
-/** The scheme for a choice, also used to paint the theme picker's swatches. */
 fun schemeFor(context: Context, seedHex: String?, dark: Boolean): ColorScheme =
     if (seedHex.equals(SEED_NBTUBE, ignoreCase = true)) {
         nbTubeScheme(dark)
@@ -630,10 +547,6 @@ fun schemeFor(context: Context, seedHex: String?, dark: Boolean): ColorScheme =
         completeLedgiiScheme(seedValue, seedScheme(seedValue, dark))
     }
 
-/**
- * AMOLED: the page is pure black (pixels off) and every container is pulled toward black,
- * the higher ones less, so tone still separates cards, sheets and the nav from the page.
- */
 fun ColorScheme.amoled(): ColorScheme = copy(
     background = Color.Black,
     surface = Color.Black,
@@ -647,14 +560,9 @@ fun ColorScheme.amoled(): ColorScheme = copy(
     surfaceBright = androidx.compose.ui.graphics.lerp(surfaceBright, Color.Black, 0.25f),
 )
 
-/** [schemeFor] in the chosen mode, AMOLED included. */
 fun themedScheme(context: Context, seedHex: String?, dark: Boolean): ColorScheme =
     schemeFor(context, seedHex, dark).let { if (dark && ThemeSettings.amoled) it.amoled() else it }
 
-/**
- * Paints [surface] with a subtle dynamic ambient wash derived from [scheme]'s primary and
- * tertiary accents. Pure black AMOLED mode skips the wash to keep pixels off.
- */
 fun Modifier.themedPageBackground(
     scheme: ColorScheme,
     surface: Color = scheme.surface,
@@ -699,50 +607,31 @@ fun MyTubeTheme(content: @Composable () -> Unit) {
     SystemBars(dark, scheme.surface)
     MaterialTheme(colorScheme = scheme, shapes = ExpressiveShapes, typography = Typography()) {
         CompositionLocalProvider(
-            // No tap ripples anywhere: press feedback is the scale-down from Motion.kt.
+
             LocalRippleConfiguration provides null,
-            // Text and icons without an explicit color follow the theme. Without this they
-            // default to black, which vanished on dark surfaces (the dark-mode bug).
+
             LocalContentColor provides scheme.onSurface,
-            // Text in its own direction, laid out as in English (see AndroidManifest's supportsRtl).
+
             LocalTextStyle provides LocalTextStyle.current.merge(OwnDirectionText),
             content = content,
         )
     }
 }
 
-/**
- * The layout is the English one on every phone (supportsRtl="false", the author, 2026-10-30: nothing
- * moves on an Arabic phone), but each text runs in its own direction (Unicode's first strong
- * letter): an Arabic title right to left, so its punctuation lands where it belongs, still
- * left-aligned like the English. Compose's default gave every text the layout's direction, so an
- * Arabic title's full stop showed at its start. Every Text here reads [LocalTextStyle] (none passes
- * a typography style); text fields set the same two fields on their own [TextStyle].
- */
 internal val OwnDirectionText = TextStyle(textDirection = TextDirection.Content, textAlign = TextAlign.Left)
 
-/**
- * Whether the phone's language is written right to left (Arabic, Hebrew, Persian, Urdu…). The app's
- * layout ignores it (supportsRtl="false"), so this is read from the locale, not the layout direction.
- */
 @Composable
 fun rememberRtlLanguage(): Boolean {
     val locale = LocalConfiguration.current.locales[0]
     return remember(locale) { android.text.TextUtils.getLayoutDirectionFromLocale(locale) == android.view.View.LAYOUT_DIRECTION_RTL }
 }
 
-/** True while the open player paints the status bar black over its video: icons go white. */
 object StatusBarOverVideo {
     var on by mutableStateOf(false)
-    /** The Shorts tab: video under both system bars, so both bars' icons go white. */
+
     var shorts by mutableStateOf(false)
 }
 
-/**
- * Status/navigation bar icon colors and the window background follow the app's mode,
- * not the phone's: with Light forced on a dark-mode phone the icons would otherwise be
- * white on white (from Ledgii's SystemBars).
- */
 @Composable
 private fun SystemBars(dark: Boolean, windowBg: Color) {
     val view = LocalView.current

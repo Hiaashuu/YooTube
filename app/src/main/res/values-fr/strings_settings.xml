@@ -85,14 +85,14 @@
     <string name="settings_chapters_open_line">Choisir un chapitre laisse la liste ouverte, pour passer de l\'un à l\'autre</string>
     <string name="settings_auto_pip_title">Picture-in-picture en quittant</string>
     <string name="settings_auto_pip_line">Revenir à l\'écran d\'accueil pendant une vidéo la garde dans une petite fenêtre</string>
-    <!-- Settings › Playback: playback controls as a live activity (Android's Live Updates) while the app is off screen. -->
+
     <string name="settings_live_title">Activité en direct</string>
     <string name="settings_live_line">Quitter YooTube pendant une vidéo place ses commandes dans la barre d\'état et sur l\'écran de verrouillage</string>
     <string name="settings_live_needs">Nécessite Android 16 QPR1 ou version ultérieure</string>
     <string name="settings_live_refused">Ce téléphone l\'affiche seulement comme une notification normale : seules les commandes multimédias restent</string>
     <string name="settings_live_allow_title">Autoriser les mises à jour en direct</string>
     <string name="settings_live_allow_line">Les mises à jour en direct sont désactivées pour YooTube dans les paramètres d\'Android</string>
-    <!-- Only for Settings' search: other words people use for it. -->
+
     <string name="settings_live_words">Mise à jour en direct, Now Bar, barre d\'état, écran de verrouillage</string>
     <string name="settings_swipe_brightness_title">Glisser pour régler la luminosité</string>
     <string name="settings_swipe_brightness_line">En plein écran, glissez vers le haut ou le bas sur le côté gauche de la vidéo.</string>
@@ -100,7 +100,7 @@
     <string name="settings_swipe_volume_line">En plein écran, glissez vers le haut ou le bas sur le côté droit de la vidéo.</string>
     <string name="settings_pinch_zoom_title">Pincer pour zoomer en plein écran</string>
     <string name="settings_pinch_zoom_line">Pincer vers l\'extérieur pour remplir l\'écran, vers l\'intérieur pour voir toute la vidéo. Désactivé conserve le format ci-dessus.</string>
-    <!-- Only for Settings' search: other words people use for them. -->
+
     <string name="settings_swipe_words">geste, gestes, glisser, balayer, luminosité, volume, son</string>
     <string name="settings_background_play_title">Lecture en arrière-plan</string>
     <string name="settings_background_play_on">Continue de jouer quand vous quittez YooTube ou que l\'écran s\'éteint</string>
@@ -113,7 +113,7 @@
     <string name="settings_open_links_step1_line">Ouvrir par défaut › Dans le navigateur, ou désactivez Ouvrir les liens compatibles</string>
     <string name="settings_open_links_step2_title">2. Laisser YooTube les ouvrir</string>
     <string name="settings_open_links_step2_line">Ouvrir par défaut › Ajouter des liens › cochez-les tous</string>
-    <!-- The problem report (GitHub #102): the player's button and the note under a video that won't start. -->
+
     <string name="report_send">Envoyer le rapport</string>
     <string name="report_email_prompt">Que s\'est-il passé ? (facultatif, dans n\'importe quelle langue)</string>
     <string name="report_stuck">Cette vidéo met longtemps à démarrer.</string>

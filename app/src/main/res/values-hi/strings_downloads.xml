@@ -1,30 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- ── Downloads (0.6.0) ─────────────────────────────────────────────── -->
-    <!-- Notification channel name in Android's settings. -->
+
     <string name="dl_channel">डाउनलोड</string>
-    <!-- The notification while videos download in the background. -->
+
     <string name="dl_notification_title">ऑफ़लाइन के लिए डाउनलोड हो रहा है</string>
     <string name="dl_title">डाउनलोड</string>
-    <!-- The player's action pill and the long-press menu row. -->
+
     <string name="dl_action">डाउनलोड करें</string>
     <string name="dl_action_waiting">प्रतीक्षा में</string>
     <string name="dl_action_done">डाउनलोड हो गया</string>
-    <!-- The pill while downloading: "46%". -->
+
     <string name="dl_percent">%1$s%%</string>
-    <!-- The Download sheet. -->
+
     <string name="dl_sheet_title">डाउनलोड करें</string>
     <string name="dl_sheet_line">बिना कनेक्शन के चलता है, कैप्शन के साथ</string>
     <string name="dl_video">वीडियो</string>
     <string name="dl_sound_only">सिर्फ़ आवाज़</string>
     <string name="dl_audio_only">सिर्फ़ ऑडियो</string>
     <string name="dl_audio_only_line">पॉडकास्ट और संगीत के लिए</string>
-    <!-- A size that is only an estimate: "About 412 MB". -->
+
     <string name="dl_size_about">लगभग %1$s</string>
     <string name="dl_button_wifi">Wi-Fi पर डाउनलोड करें</string>
     <string name="dl_sheet_loading">साइज़ जांचा जा रहा है…</string>
     <string name="dl_sheet_unavailable">यह वीडियो अभी डाउनलोड नहीं हो सकता.</string>
-    <!-- Row states on the Downloads page. -->
+
     <string name="dl_waiting_wifi">Wi-Fi की प्रतीक्षा में</string>
     <string name="dl_waiting_room">जगह की प्रतीक्षा में</string>
     <string name="dl_downloading">डाउनलोड हो रहा है %1$s%%</string>
@@ -33,9 +32,9 @@
     <string name="dl_ready">तैयार</string>
     <string name="dl_offline">ऑफ़लाइन</string>
     <string name="dl_audio">ऑडियो</string>
-    <!-- Storage line on the Downloads page: "1.4 GB on this phone". -->
+
     <string name="dl_used">%2$s में से %1$s</string>
-    <!-- "Automatic: 0.8 GB of 4 GB". -->
+
     <string name="dl_auto_used">ऑटोमैटिक: %2$s में से %1$s</string>
     <plurals name="dl_count">
         <item quantity="one">%1$s वीडियो</item>
@@ -56,7 +55,7 @@
     <string name="dl_started_wifi">Wi-Fi पर डाउनलोड होगा</string>
     <string name="dl_open">डाउनलोड खोलें</string>
     <string name="dl_library_line">बिना कनेक्शन के देखें</string>
-    <!-- Settings › Downloads -->
+
     <string name="settings_downloads">डाउनलोड</string>
     <string name="dl_set_manage">डाउनलोड प्रबंधित करें</string>
     <string name="dl_set_automatic">ऑटोमैटिक</string>
@@ -73,7 +72,7 @@
     <string name="dl_any_network">कोई भी नेटवर्क</string>
     <string name="dl_set_space">डाउनलोड के लिए जगह</string>
     <string name="dl_set_space_line">जब जगह भर जाए, तो देखे गए डाउनलोड पहले हटते हैं, सबसे पुराने पहले। बाकी प्रतीक्षा करते हैं।</string>
-    <!-- "4 GB" -->
+
     <string name="dl_gb">%1$s GB</string>
     <string name="dl_set_quality">ऑटोमैटिक डाउनलोड की क्वालिटी</string>
     <string name="dl_note">चलते समय कुछ नहीं हटता। बिना देखे डाउनलोड तब तक रहते हैं जब तक आप उन्हें न हटाएँ।</string>

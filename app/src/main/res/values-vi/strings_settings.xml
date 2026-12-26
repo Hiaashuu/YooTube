@@ -83,14 +83,14 @@
     <string name="settings_chapters_open_line">Chọn một chương thì danh sách vẫn mở, để chuyển từ chương này sang chương khác</string>
     <string name="settings_auto_pip_title">Hình trong hình khi rời ứng dụng</string>
     <string name="settings_auto_pip_line">Về màn hình chính khi video đang phát thì video tiếp tục trong một cửa sổ nhỏ</string>
-    <!-- Settings › Playback: playback controls as a live activity (Android's Live Updates) while the app is off screen. -->
+
     <string name="settings_live_title">Hoạt động trực tiếp</string>
     <string name="settings_live_line">Rời YooTube khi video đang phát sẽ đưa các nút điều khiển lên thanh trạng thái và màn hình khóa</string>
     <string name="settings_live_needs">Cần Android 16 QPR1 trở lên</string>
     <string name="settings_live_refused">Điện thoại này chỉ hiện nó như thông báo thường, nên chỉ còn các nút điều khiển phương tiện</string>
     <string name="settings_live_allow_title">Cho phép cập nhật trực tiếp</string>
     <string name="settings_live_allow_line">Cập nhật trực tiếp đang tắt cho YooTube trong cài đặt Android</string>
-    <!-- Only for Settings' search: other words people use for it. -->
+
     <string name="settings_live_words">Cập nhật trực tiếp, Now Bar, thanh trạng thái, màn hình khóa</string>
     <string name="settings_swipe_brightness_title">Vuốt để chỉnh độ sáng</string>
     <string name="settings_swipe_brightness_line">Khi toàn màn hình, vuốt lên hoặc xuống ở bên trái video.</string>
@@ -98,7 +98,7 @@
     <string name="settings_swipe_volume_line">Khi toàn màn hình, vuốt lên hoặc xuống ở bên phải video.</string>
     <string name="settings_pinch_zoom_title">Chụm để thu phóng toàn màn hình</string>
     <string name="settings_pinch_zoom_line">Chụm ra ngoài để lấp đầy màn hình, chụm vào trong để xem toàn bộ video. Tắt sẽ giữ tỷ lệ khung hình ở trên.</string>
-    <!-- Only for Settings' search: other words people use for them. -->
+
     <string name="settings_swipe_words">cử chỉ, vuốt, độ sáng, âm lượng, âm thanh</string>
     <string name="settings_background_play_title">Phát trong nền</string>
     <string name="settings_background_play_on">Vẫn phát khi bạn rời YooTube hoặc màn hình tắt</string>
@@ -111,7 +111,7 @@
     <string name="settings_open_links_step1_line">Mở theo mặc định › Trong trình duyệt, hoặc tắt Mở các đường liên kết được hỗ trợ</string>
     <string name="settings_open_links_step2_title">2. Cho YooTube mở chúng</string>
     <string name="settings_open_links_step2_line">Mở theo mặc định › Thêm đường liên kết › chọn tất cả</string>
-    <!-- The problem report (GitHub #102): the player's button and the note under a video that won't start. -->
+
     <string name="report_send">Gửi báo cáo</string>
     <string name="report_email_prompt">Đã xảy ra chuyện gì? (không bắt buộc, ngôn ngữ nào cũng được)</string>
     <string name="report_stuck">Video này đang mất nhiều thời gian để bắt đầu.</string>

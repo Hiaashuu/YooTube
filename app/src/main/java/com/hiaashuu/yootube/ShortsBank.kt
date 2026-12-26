@@ -28,31 +28,15 @@ import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import java.io.File
 
-/**
- * The Shorts bank (0.5.51, the author, 2026-10-29: "always keep 10 shorts in memory even when the
- * app is closed … once a short that's saved has been viewed the app forgets it and loads more").
- *
- * RAM doesn't outlive the app (Android drops it whenever the app is closed or killed), so the
- * bank is on disk, where it does: the next [Size] unseen shorts of the feed, each downloaded
- * whole (video + audio, one fixed quality) into a media cache, with what's needed to play it
- * without asking YouTube anything — its details and its two generated DASH manifests, whose
- * stream URLs are the cache keys. A banked short starts from flash at once, even right after
- * the app opens. Seen = forgotten ([forget]); its bytes go once no player holds them
- * ([cleanup]). [ShortsState] keeps it full.
- *
- * Every Shorts player reads through the same cache ([mediaSource]): a short streamed live is
- * cached as it plays and the bank's download picks up where it left off.
- */
 @OptIn(UnstableApi::class)
 object ShortsBank {
-    /** How many unseen shorts are kept ready. */
+
     const val Size = 10
-    /** Downloads go in ranged pieces this big (one whole-file request gets throttled). */
+
     private const val ChunkBytes = 1L shl 20
-    /** The banked quality: 720p (by the short side; a vertical short is 720×1280), lower if a lower one is pinned. */
+
     private const val BankShortSide = 720
 
-    /** One stream of a short: its URL (also its cache key), its DASH manifest, its size. */
     class Track(val url: String, val manifest: String, val bytes: Long)
 
     class Entry(val item: VideoItem, val aspect: Float, val video: Track, val audio: Track) {
@@ -62,13 +46,13 @@ object ShortsBank {
     @Volatile private var cache: SimpleCache? = null
     @Volatile private var indexFile: File? = null
     private val entries = LinkedHashMap<String, Entry>()
-    /** The feed's next page after the banked shorts (kept with them, so the feed carries on). */
+
     @Volatile var next: String? = null
         private set
-    /** The country/language context that issued [next]; a token is never used in another context. */
+
     @Volatile var nextContext: String? = null
         private set
-    /** Bumped on [clear]; a bank download from before a clear never adds its entry. */
+
     @Volatile private var generation = 0
 
     private val upstream by lazy { OkHttpDataSource.Factory(Net.client).setUserAgent(Net.USER_AGENT) }
@@ -82,21 +66,17 @@ object ShortsBank {
         AppLog.i("MyTube", "shorts bank: ${entries.size} shorts ready from last time")
     }
 
-    // ── What's banked ──
-
     fun entries(): List<Entry> = synchronized(entries) { entries.values.toList() }
     fun has(id: String) = synchronized(entries) { entries.containsKey(id) }
     fun get(id: String): Entry? = synchronized(entries) { entries[id] }
     val size get() = synchronized(entries) { entries.size }
 
-    /** Seen: out of the bank for good (its bytes go at the next [cleanup]). */
     fun forget(id: String) {
         val gone = synchronized(entries) { entries.remove(id) } ?: return
         AppLog.i("MyTube", "shorts bank: ${gone.item.id} seen, forgotten (${size} left)")
         save()
     }
 
-    /** Shorts turned off ([ShortsSetting]) or the country changed: everything banked goes, bytes and all. */
     fun clear(reason: String = "Shorts turned off") {
         generation++
         synchronized(entries) { entries.clear() }
@@ -115,13 +95,6 @@ object ShortsBank {
         save()
     }
 
-    // ── Playing ──
-
-    /**
-     * The two streams the Shorts players play for [info] (and the bank keeps): H.264 video at
-     * [BankShortSide] by the short side (lower if pinned lower), M4A audio, each with its manifest.
-     * One fixed quality: an adaptive switch mid-short briefly stalled playback (2026-10-29).
-     */
     fun tracks(info: StreamInfo): Pair<Track, Track>? {
         val durationSec = info.duration.takeIf { it > 0 } ?: return null
         val side = minOf(BankShortSide, QualityPreference.height ?: BankShortSide)
@@ -136,14 +109,13 @@ object ShortsBank {
             val itag = s.itagItem!!
             val xml = YoutubeProgressiveDashManifestCreator.fromProgressiveStreamingUrl(s.content, itag, durationSec)
             val manifest = DashManifestParser().parse(Uri.parse(s.content), xml.byteInputStream())
-            // The URL exactly as the player will request it: that string is the cache key.
+
             val url = manifest.getPeriod(0).adaptationSets[0].representations[0].baseUrls[0].url
             Track(url, xml, itag.contentLength)
         }.getOrNull()
         return (track(video) ?: return null) to (track(audio) ?: return null)
     }
 
-    /** A short's video + audio from its manifests, read through the cache (network only for what isn't in it). */
     fun mediaSource(video: Track, audio: Track, mediaItem: MediaItem): MediaSource {
         val sources = DashMediaSource.Factory(dataSourceFactory())
         fun one(t: Track) = sources.createMediaSource(DashManifestParser().parse(Uri.parse(t.url), t.manifest.byteInputStream()), mediaItem)
@@ -158,9 +130,6 @@ object ShortsBank {
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
     }
 
-    // ── Filling ──
-
-    /** Downloads [item]'s two streams whole, then banks it. Throws if it can't; cancellable between pieces. */
     suspend fun download(item: VideoItem, aspect: Float, video: Track, audio: Track) = withContext(Dispatchers.IO) {
         val c = cache ?: error("no media cache")
         val startedGeneration = generation
@@ -194,14 +163,11 @@ object ShortsBank {
         )
     }
 
-    /** Drops cached bytes nothing needs: neither banked nor held by a player ([inUse] URLs). */
     fun cleanup(inUse: Set<String>) {
         val c = cache ?: return
         val keep = entries().flatMapTo(HashSet()) { it.urls } + inUse
         c.keys.filter { it !in keep }.forEach { runCatching { c.removeResource(it) } }
     }
-
-    // ── On disk ──
 
     private fun save() {
         val file = indexFile ?: return
@@ -228,11 +194,11 @@ object ShortsBank {
             val loaded = ArrayList<Entry>()
             for (i in 0 until list.length()) {
                 val e = entryFrom(list.getJSONObject(i)) ?: continue
-                // Only shorts whose bytes are all still there (the system may clear the cache).
+
                 if (complete(e)) loaded += e
             }
             val currentContext = CountryPreference.contextKey
-            // A bank from another country/language is not offered or continued under this one.
+
             val staleContext = loadedNext != null && loadedContext != null && !tokenMatchesContext(loadedContext, currentContext)
             if (staleContext) {
                 if (generation == startedGeneration) {
@@ -244,8 +210,7 @@ object ShortsBank {
                 AppLog.i("MyTube", "shorts bank: dropped (country context changed)")
                 return@runCatching
             }
-            // Runs on its own thread at startup; entries() is read from the UI thread.
-            // A country change/clear while reading wins: the old bank never lands after it.
+
             synchronized(entries) {
                 if (generation == startedGeneration) {
                     loaded.forEach { entries[it.item.id] = it }

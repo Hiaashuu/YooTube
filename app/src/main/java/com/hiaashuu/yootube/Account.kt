@@ -26,69 +26,47 @@ import kotlin.random.Random
 @Immutable
 data class Profile(val name: String, val handle: String?, val avatar: String?)
 
-/** One saved account, for the switcher (the session itself stays in Account). */
 @Immutable
 data class AccountSummary(val id: String, val name: String, val handle: String?, val avatar: String?)
 
 @Immutable
 data class PlaylistRef(val id: String, val title: String, val thumbnail: String?, val subtitle: String?)
 
-/** A playlist a video can be saved to, and whether it's in it ([contains] null: not known). */
 @Immutable
 data class PlaylistChoice(val id: String, val title: String, val contains: Boolean?, val privacy: String?)
 
 @Immutable
 data class ChannelRef(val id: String, val name: String, val avatar: String?)
 
-/**
- * One page of a feed plus the token for the next page, if any. [chips]: the category chips
- * YouTube put over the feed (Home's first page only; empty everywhere else).
- */
 @Immutable
 data class FeedPage(
     val videos: List<VideoItem>,
     val next: String?,
     val chips: List<FeedChip> = emptyList(),
-    /** Shorts the page carried (Subscriptions only, for "Shorts from subscriptions", #96); feeds otherwise leave them out. */
+
     val shorts: List<VideoItem> = emptyList(),
-    /** Home: the signed-in request failed, so this page came from public anonymous Explore instead. */
+
     val fallback: Boolean = false,
-    /** Home: YouTube returned no public feed, so this page came from the regional search fallback. */
+
     val searchFallback: Boolean = false,
 )
 
-/**
- * One of Home's category chips ("All", "Music", "Gaming", "Recently uploaded"…), titled as
- * YouTube sent it. [token] is the continuation that loads the chip's own feed; null for the
- * chip that stands for the plain feed ("All", the one selected on the first page).
- */
 @Immutable
 data class FeedChip(val title: String, val token: String?)
 
-/** One video in the account's YouTube watch history: [percent] of its length YouTube says was watched, if given. */
 @Immutable
 data class HistoryPlay(val item: VideoItem, val percent: Int?)
 
-/** A page of playlists (a channel's Playlists tab) and the token for the next one. */
 @Immutable
 data class PlaylistPage(val playlists: List<PlaylistRef>, val next: String?)
 
-/**
- * The channel page's tabs nbtube shows (GitHub #53), by YouTube's English titles. Posts, Store,
- * Playables, Live and the rest hold nothing nbtube plays.
- */
 enum class ChannelTab(val title: String) { Home("Home"), Videos("Videos"), Shorts("Shorts"), Playlists("Playlists"), Search("Search") }
 
-/** Where a channel shelf's "See all" goes: one of the channel's tabs, or a playlist page. */
 sealed interface ShelfLink {
     data class Tab(val tab: ChannelTab) : ShelfLink
     data class Playlist(val ref: PlaylistRef) : ShelfLink
 }
 
-/**
- * One row of a channel's Home tab, as the creator arranged it ("Videos", "Popular videos", a
- * playlist's row, "Shorts", "Featured channels"). Usually one kind of item per shelf.
- */
 @Immutable
 data class ChannelShelf(
     val title: String,
@@ -99,10 +77,6 @@ data class ChannelShelf(
     val link: ShelfLink? = null,
 )
 
-/**
- * A channel page's Home tab: which tabs the channel has (each with its browse params), the
- * featured video and the shelves. [subscribed] only signed in (null otherwise or not shown).
- */
 @Immutable
 data class ChannelHome(
     val tabs: Map<ChannelTab, String>,
@@ -116,15 +90,10 @@ enum class LikeStatus { Like, Dislike, None }
 @Immutable
 data class VideoAccountState(val like: LikeStatus, val subscribed: Boolean?, val channelId: String?, val bell: Boolean? = null)
 
-/** One channel of the account's subscriptions list, with its bell (true = "All"; null = not given). */
 data class SubscribedChannel(val ref: ChannelRef, val bell: Boolean?)
 
 class NotSignedInException : IOException("Not signed in")
 
-/**
- * YouTube answered a signed-in request with an error status. [message] stays English (it's logged, and
- * Feeds shows messages that start with "YouTube"); [getLocalizedMessage] is the same in the app's language.
- */
 class YouTubeRefusedException(val code: Int) : IOException(
     if (code == 401 || code == 403) "YouTube rejected the session ($code). Try signing in again." else "YouTube returned $code",
 ) {
@@ -133,16 +102,8 @@ class YouTubeRefusedException(val code: Int) : IOException(
         else str(R.string.app_error_youtube_returned, code.toString())
 }
 
-/**
- * The signed-in Google session (user chose full sync, 2026-10-04).
- *
- * Sign-in happens on Google's own page in a WebView; afterwards only the youtube.com
- * cookies are kept, encrypted with a Keystore key ([SecureStore]). Requests are authorized
- * the way youtube.com itself does it (SAPISIDHASH). Cookies YouTube rotates in responses
- * are merged back in so the session stays alive.
- */
 object Account {
-    /** True once the saved session has been read off the main thread and published here. */
+
     var ready by mutableStateOf(false)
         private set
     private val readyLatch = CountDownLatch(1)
@@ -151,15 +112,14 @@ object Account {
         private set
     val signedIn get() = profile != null
 
-    /** Every saved account, the active one first (the switcher's list). */
     var accounts by mutableStateOf<List<AccountSummary>>(emptyList())
         private set
     var activeId by mutableStateOf<String?>(null)
         private set
-    /** Bumped whenever the session changes (sign-in, sign-out, another account picked). */
+
     var revision by mutableIntStateOf(0)
         private set
-    /** Bumped after a write that changes YouTube playlists/history, so Library reloads its lists. */
+
     var contentRevision by mutableIntStateOf(0)
         private set
 
@@ -167,13 +127,12 @@ object Account {
 
     private var store: SecureStore? = null
     private var accountsStore: SecureStore? = null
-    /** The saved sessions, each encrypted as one JSON string ([KEY_LIST]). The active one is also in [store]. */
+
     private var list = mutableListOf<Saved>()
     private val cookies = linkedMapOf<String, String>()
     private var clientVersion = FALLBACK_CLIENT_VERSION
     private var visitorData: String? = null
 
-    /** One account on disk. */
     private data class Saved(
         val id: String,
         val name: String,
@@ -184,7 +143,6 @@ object Account {
         val visitor: String?,
     )
 
-    /** The background read's result, published on main. */
     private class LoadedSession(
         val store: SecureStore?,
         val accountsStore: SecureStore?,
@@ -192,15 +150,10 @@ object Account {
         val entry: Saved?,
     )
 
-    /**
-     * Reads the encrypted session on a background lane: opening the Keystore and decrypting every saved
-     * account is the heaviest work of a cold start and must never hold the first frame. The app shell
-     * draws immediately and its screens wait for [ready]; background workers can [awaitReady].
-     */
     fun init(context: Context) {
         if (ready) return
         val app = context.applicationContext
-        // Resolve any localized fallback name on main, before the background read.
+
         val fallbackName = str(R.string.app_account_fallback_name)
         StartupIo.critical("account session", {
             runCatching {
@@ -209,7 +162,7 @@ object Account {
                 val saved = readSaved(accounts, fallbackName)
                 val activeId = s.get(KEY_ID)
                 if (saved.isEmpty()) {
-                    // First start of this build (or a single-account install): the active session becomes the first entry.
+
                     val legacy = s.get(KEY_COOKIES)?.takeIf { it.contains("SAPISID") }
                     if (legacy != null) {
                         val name = s.get(KEY_NAME)
@@ -241,10 +194,6 @@ object Account {
         }
     }
 
-    /**
-     * Waits for [ready] on a background thread (workers, playback service): never call on the main
-     * thread, where the UI gates its screens on [ready] instead.
-     */
     fun awaitReady(timeoutMs: Long = 5_000L): Boolean {
         if (ready) return true
         return try {
@@ -275,12 +224,10 @@ object Account {
         publish()
     }
 
-    /** The switcher's list: the active account first (Instagram's order), then the others. */
     private fun publish() {
         accounts = list.sortedByDescending { it.id == activeId }.map { AccountSummary(it.id, it.name, it.handle, it.avatar) }
     }
 
-    /** Writes the in-memory session into the active entry and the entry list to disk. */
     private fun saveActive() {
         val id = activeId ?: return
         val i = list.indexOfFirst { it.id == id }
@@ -321,27 +268,24 @@ object Account {
 
     private fun newId() = "acc-" + java.util.UUID.randomUUID().toString().take(8)
 
-    /** Another saved account becomes the active one: its cookies, name and bells take over. */
     fun switchTo(id: String) {
         if (id == activeId) return
         val entry = list.firstOrNull { it.id == id } ?: return
         saveActive()
         android.webkit.CookieManager.getInstance().apply { removeAllCookies(null); flush() }
         apply(entry, persist = true)
-        // Bells, feeds and the library are the account's: they start over for the new one.
+
         Bells.clear()
         revision++
     }
 
-    /** True once the WebView's cookies prove a completed YouTube sign-in. */
     fun looksSignedIn(cookieHeader: String?): Boolean {
         val names = cookieHeader.orEmpty().split(';').map { it.substringBefore('=').trim() }.toSet()
         return ("SAPISID" in names || "__Secure-3PAPISID" in names) && "LOGIN_INFO" in names
     }
 
-    /** Takes over the WebView session: stores the cookies, then loads the account's name. */
     suspend fun completeSignIn(cookieHeader: String) = withContext(Dispatchers.IO) {
-        // An account added from the switcher: the one that was active keeps its own session on disk.
+
         saveActive()
         synchronized(cookies) {
             cookies.clear()
@@ -357,10 +301,10 @@ object Account {
         } catch (_: Exception) {
             runCatching { InnerTube.post("account/account_menu", JSONObject()) }.getOrElse { JSONObject() }
         }
-        // A fallback name is stored with the session, so it stays in the language of the sign-in.
+
         val fallbackName = str(R.string.app_account_fallback_name)
         val p = parseAccountProfile(menu) ?: Profile(fallbackName, null, null)
-        // The handle identifies the account in the switcher; the name is the fallback for one without a handle.
+
         val id = p.handle ?: p.name.ifBlank { null } ?: newId()
         val entry = Saved(id, p.name, p.handle, p.avatar, cookieHeader(), clientVersion, visitorData)
         val i = list.indexOfFirst { it.id == id }
@@ -378,10 +322,6 @@ object Account {
         }
     }
 
-    /**
-     * Re-reads the active account's real profile from YouTube's account menu. Keeps the saved copy if
-     * the menu has no active account header (returns null): the page can say so instead of pretending.
-     */
     suspend fun refreshProfile(): Profile? = withContext(Dispatchers.IO) {
         if (!signedIn) throw NotSignedInException()
         val menu = InnerTube.post("account/account_menu", JSONObject())
@@ -406,12 +346,12 @@ object Account {
     fun signOut() {
         list.removeAll { it.id == activeId }
         writeSaved()
-        // The bells are the account's; signed out there are none (and no new-video notifications).
+
         Bells.clear()
         android.webkit.CookieManager.getInstance().apply { removeAllCookies(null); flush() }
         val next = list.firstOrNull()
         if (next != null) {
-            // Other accounts are saved: this one leaves, the next takes over.
+
             apply(next, persist = true)
         } else {
             synchronized(cookies) { cookies.clear() }
@@ -423,7 +363,6 @@ object Account {
         revision++
     }
 
-    /** youtube.com embeds the current web client version; requests with a stale one get odd results. */
     private fun refreshClientConfig() {
         runCatching {
             val request = Request.Builder().url("https://www.youtube.com/?hl=en")
@@ -448,7 +387,6 @@ object Account {
 
     internal fun cookiePairs(): List<Pair<String, String>> = synchronized(cookies) { cookies.entries.map { it.key to it.value } }
 
-    /** youtube.com's own request signature: SHA-1 of "timestamp SAPISID origin". */
     internal fun authorization(origin: String = ORIGIN): String? {
         val ts = System.currentTimeMillis() / 1000
         fun hash(secret: String): String {
@@ -466,7 +404,6 @@ object Account {
         }
     }
 
-    /** Merges rotated cookies from a response (Google refreshes __Secure-*PSIDTS regularly). */
     internal fun absorbSetCookies(setCookies: List<String>) {
         if (setCookies.isEmpty()) return
         var changed = false
@@ -506,7 +443,6 @@ object Account {
     private const val KEY_AVATAR = "avatar"
 }
 
-/** What the Account & privacy page shows: a useful guest state, or the signed-in account's real saved data. */
 sealed interface AccountUiState {
     data object Guest : AccountUiState
     data class SignedIn(val profile: Profile, val accounts: List<AccountSummary>) : AccountUiState
@@ -515,7 +451,6 @@ sealed interface AccountUiState {
 internal fun accountUiState(profile: Profile?, accounts: List<AccountSummary>): AccountUiState =
     if (profile == null) AccountUiState.Guest else AccountUiState.SignedIn(profile, accounts)
 
-/** The active account header of YouTube's account/account_menu answer, or null when it didn't send one. */
 internal fun parseAccountProfile(menu: JSONObject): Profile? {
     var found: Profile? = null
     menu.walk { key, obj ->
@@ -533,20 +468,14 @@ internal fun parseAccountProfile(menu: JSONObject): Profile? {
     return found
 }
 
-/**
- * One InnerTube call. [regional] marks discovery feeds (Home, Search, Shorts) that take the
- * user's Country Experience `gl`; all other calls keep the previous `gl` (US).
- */
 internal data class InnerTubeRequest(val endpoint: String, val body: JSONObject, val regional: Boolean)
 
-/** Home's first page or a continuation (the feed's own next token or a category chip's token). */
 internal fun homeRequest(next: String? = null) = InnerTubeRequest(
     endpoint = "browse",
     body = if (next != null) JSONObject().put("continuation", next) else JSONObject().put("browseId", "FEwhat_to_watch"),
     regional = true,
 )
 
-/** YouTube web search, first page or continuation. */
 internal fun searchRequest(query: String, filters: SearchFilters, continuation: String? = null) = InnerTubeRequest(
     endpoint = "search",
     body = if (continuation != null) JSONObject().put("continuation", continuation)
@@ -554,28 +483,24 @@ internal fun searchRequest(query: String, filters: SearchFilters, continuation: 
     regional = true,
 )
 
-/** Shorts' reel sequence, first page (from a seed short) or its continuation token. */
 internal fun shortsSequenceRequest(sequenceParams: String) = InnerTubeRequest(
     endpoint = "reel/reel_watch_sequence",
     body = JSONObject().put("sequenceParams", sequenceParams),
     regional = true,
 )
 
-/** The signed-in Shorts seed comes from Home, so it uses the same regional context. */
 internal fun shortsSeedHomeRequest() = InnerTubeRequest(
     endpoint = "browse",
     body = JSONObject().put("browseId", "FEwhat_to_watch"),
     regional = true,
 )
 
-/** The anonymous Shorts seed comes from a safe/personalized public Shorts search. */
 internal fun shortsSeedSearchRequest(query: String = "shorts") = InnerTubeRequest(
     endpoint = "search",
     body = JSONObject().put("query", query),
     regional = true,
 )
 
-/** One request recorded by [InnerTubeTestSession], with whether account credentials were attached. */
 internal data class InnerTubeTestCall(
     val endpoint: String,
     val body: JSONObject,
@@ -584,7 +509,6 @@ internal data class InnerTubeTestCall(
     val authorization: String?,
 )
 
-/** Unit-test seam for InnerTube: no Android session or network is touched while [InnerTube.testSession] is set. */
 internal class InnerTubeTestSession(
     var signedIn: Boolean,
     var authorization: String? = "SAPISIDHASH test",
@@ -592,37 +516,23 @@ internal class InnerTubeTestSession(
     val respond: (InnerTubeTestCall) -> JSONObject,
 )
 
-/**
- * YouTube's internal web API ("InnerTube"), signed in. Reads: home, subscriptions,
- * channels, history, playlists. Writes: like/dislike, subscribe, Watch later, watch history
- * and watch time.
- */
 object InnerTube {
-    /** Tests set this to exercise signed-in/anonymous request paths and fallback without a real session. */
+
     internal var testSession: InnerTubeTestSession? = null
     internal fun resetTestSession() { testSession = null }
 
-    /** Signed in for server calls. Guest Mode is deliberately anonymous, even with a saved account. */
     private fun signedInNow(): Boolean = testSession?.signedIn ?: (Account.signedIn && !GuestMode.active)
 
     private const val BASE = "https://www.youtube.com/youtubei/v1/"
     private val JSON_TYPE = "application/json".toMediaType()
 
-    /** The client language sent with every InnerTube request (parsers expect English). */
     internal const val CLIENT_HL = "en"
 
-    /** Public Explore rotates a multi-topic search fallback; see [ExploreMix]. */
     private val exploreRound = java.util.concurrent.atomic.AtomicInteger(0)
     internal fun resetExploreRoundForTest() { exploreRound.set(0) }
 
-    /** The client country used when no Country Experience choice applies (the old default). */
     internal const val DEFAULT_GL = CountryPreference.DEFAULT_GL
 
-    /**
-     * Adds the client context to [body]. `hl` is always [hl] (English), independent of both
-     * the app language and the picked country. `gl` is the picked country (or Automatic's US)
-     * only for regional discovery requests ([regional]); other endpoints keep the old US value.
-     */
     internal fun applyRequestContext(
         body: JSONObject,
         regional: Boolean,
@@ -645,7 +555,6 @@ object InnerTube {
         return body
     }
 
-    /** Signed in when there's a session, otherwise anonymous (public pages like channels). */
     internal fun postAny(endpoint: String, body: JSONObject, regional: Boolean = false, gl: String? = null): JSONObject =
         if (signedInNow()) post(endpoint, body, regional = regional, gl = gl)
         else post(endpoint, body, anonymous = true, regional = regional, gl = gl)
@@ -697,23 +606,11 @@ object InnerTube {
         }
     }
 
-    // ── Reads ──────────────────────────────────────────────────────────────────
-
     suspend fun browse(browseId: String, continuation: String? = null): FeedPage = withContext(Dispatchers.IO) {
         val body = if (continuation != null) JSONObject().put("continuation", continuation) else JSONObject().put("browseId", browseId)
         parseFeed(post("browse", body))
     }
 
-    /**
-     * Signed-in "For you" Home. [next] is either the feed's own next page or a category chip's
-     * token: a chip loads as a continuation of FEwhat_to_watch (its answer replaces the feed's
-     * body, and its own "load more" pages on from there). The first page also carries the chips.
-     * Regional discovery: uses the Country Experience `gl`.
-     *
-     * On the first page an expired/invalid session or an empty answer falls back to [explore],
-     * the truly anonymous public regional Home. Continuation failures are left visible so a stale
-     * token is never silently sent under another context.
-     */
     suspend fun home(next: String? = null): FeedPage = withContext(Dispatchers.IO) {
         if (next == null) {
             val signed = try {
@@ -745,17 +642,6 @@ object InnerTube {
         }
     }
 
-    /**
-     * Public regional discovery: Home's FEwhat_to_watch browse strictly anonymously, so it works
-     * for guests and as the fallback when a signed-in session fails. Uses the picked `gl` and
-     * never sends account cookies.
-     *
-     * YouTube's logged-out FEwhat_to_watch currently answers with feedNudgeRenderer and zero
-     * videos. When the first page is empty (or fails) this falls back to [exploreSearch], the
-     * same anonymous regional search endpoint the app already supports, and marks the page as
-     * [FeedPage.searchFallback] so Home states plainly that it is a fallback. Both empty answers
-     * stay an honest empty page; failures surface as errors (never a permanent blank list).
-     */
     suspend fun explore(next: String? = null): FeedPage {
         val gl = CountryPreference.resolvedGl
         return withContext(Dispatchers.IO) {
@@ -791,22 +677,13 @@ object InnerTube {
                 throw primaryError ?: e
             }
             if (fallback.videos.isNotEmpty()) return@withContext fallback
-            // Primary failed and the fallback had nothing either: show the failure with Retry.
+
             if (primaryError != null) throw primaryError
-            // Both answered without errors but had no videos: an honest empty discovery page.
+
             fallback
         }
     }
 
-    /**
-     * Anonymous multi-topic regional search fallback used only as [explore]'s clearly marked
-     * fallback when YouTube sends no public Home videos. This is not presented as a country
-     * trending feed: it rotates broad general topics through the supported search endpoint with
-     * the picked `gl`, mixes/deduplicates/down-ranks their results, drops dismissed/blocked
-     * videos, and binds its local composite continuation token to the exact country/language
-     * context. [next] is that local token; each underlying YouTube continuation token is still
-     * sent to the same search endpoint anonymously.
-     */
     suspend fun exploreSearch(next: String? = null): FeedPage {
         val gl = CountryPreference.resolvedGl
         val context = CountryPreference.contextKey
@@ -814,7 +691,7 @@ object InnerTube {
             if (next != null) {
                 val decoded = ExploreMix.decodeToken(next)
                 if (decoded == null || decoded.context != context) {
-                    // Never send a continuation token from another country/language context.
+
                     if (BuildConfig.DEBUG) AppLog.d("Discovery", "explore source=search-mix-next rejected=out-of-context ctx=$context")
                     return@withContext FeedPage(emptyList(), null, searchFallback = true)
                 }
@@ -871,12 +748,6 @@ object InnerTube {
             }.awaitAll()
         }
 
-    /**
-     * Related videos for a video, fetched anonymously from the supported watch-next endpoint
-     * with the selected country context (`gl`). Playback streams stay untouched: this request
-     * only produces the recommendation list, so changing country can refresh it without
-     * restarting playback.
-     */
     suspend fun related(videoId: String, gl: String = CountryPreference.resolvedGl): List<VideoItem> {
         val requestGl = CountryPreference.normalizeCode(gl) ?: DEFAULT_GL
         return withContext(Dispatchers.IO) {
@@ -897,7 +768,6 @@ object InnerTube {
         }
     }
 
-    /** The watch-next `secondaryResults` videos, in YouTube's order; empty when the page has none. */
     internal fun parseRelated(root: JSONObject): List<VideoItem> {
         val secondary = root.optJSONObject("contents")
             ?.optJSONObject("twoColumnWatchNextResults")
@@ -906,11 +776,6 @@ object InnerTube {
         return if (secondary != null) parseFeed(secondary).videos else emptyList()
     }
 
-    /**
-     * A channel's uploads (Videos tab), members-only ones filtered out like everywhere else. The
-     * first page carries the tab's sort as chips (Latest · Popular · Oldest); a chip's token is a
-     * continuation that reloads the list in that order, read like any next page.
-     */
     suspend fun channelVideos(channelId: String, continuation: String? = null): FeedPage = withContext(Dispatchers.IO) {
         val body = if (continuation != null) JSONObject().put("continuation", continuation)
         else JSONObject().put("browseId", channelId).put("params", CHANNEL_VIDEOS_TAB)
@@ -919,14 +784,8 @@ object InnerTube {
         if (continuation == null) page.copy(chips = parseHomeChips(root)) else page
     }
 
-    /** The channel page's Videos tab selector (as on youtube.com, 2026-10-06). */
     private const val CHANNEL_VIDEOS_TAB = "EgZ2aWRlb3PyBgQKAjoA"
 
-    /**
-     * A channel page's Home tab (the page itself, no params), anonymous when signed out: the
-     * tabs it has, the featured video and the creator's shelves. Signed in, the subscribe
-     * button's state comes along and its bell goes to [Bells].
-     */
     suspend fun channelHome(channelId: String, name: String?, avatar: String?): ChannelHome = withContext(Dispatchers.IO) {
         val root = postAny("browse", JSONObject().put("browseId", channelId))
         val home = parseChannelHome(root, channelId)
@@ -943,25 +802,18 @@ object InnerTube {
         home.copy(subscribed = subscribed)
     }
 
-    /** A channel's Shorts tab, a page at a time ([params]: the tab's, from [ChannelHome.tabs]). */
     suspend fun channelShorts(channelId: String, params: String, continuation: String? = null): FeedPage = withContext(Dispatchers.IO) {
         val body = if (continuation != null) JSONObject().put("continuation", continuation)
         else JSONObject().put("browseId", channelId).put("params", params)
         parseChannelShorts(postAny("browse", body))
     }
 
-    /**
-     * YouTube's own "Search this channel" box (the page's /channel/<id>/search?query=), captured from
-     * the web player on 2026-11-30: one browse continuation holding the channel, the "search" tab and
-     * the query. Later pages come from the answer's own continuation.
-     */
     suspend fun channelSearch(channelId: String, query: String, continuation: String? = null): FeedPage = withContext(Dispatchers.IO) {
         val body = if (continuation != null) JSONObject().put("continuation", continuation)
         else JSONObject().put("continuation", channelSearchToken(channelId, query))
         parseFeed(postAny("browse", body))
     }
 
-    /** The opaque protobuf YouTube builds for [channelSearch], one field at a time. */
     internal fun channelSearchToken(channelId: String, query: String): String {
         fun varint(value: Long): ByteArray {
             var v = value
@@ -981,10 +833,9 @@ object InnerTube {
             return tagged(field, 2, varint(bytes.size.toLong()) + bytes)
         }
         fun number(field: Int, value: Long) = tagged(field, 0, varint(value))
-        /** A nested message carried as its own URL-safe base64 text (what YouTube's tokens do). */
+
         fun wrapped(field: Int, inner: ByteArray) = text(field, java.util.Base64.getUrlEncoder().encodeToString(inner))
 
-        // "browse-feed<id>search": the channel's search tab, page 1.
         val searchTab = text(2, "search") + number(6, 1) + number(7, 1) + number(12, 1) +
             wrapped(15, number(3, 0)) + number(23, 0)
         val inner = text(2, channelId) + wrapped(3, searchTab) + text(11, query) +
@@ -992,7 +843,6 @@ object InnerTube {
         return java.util.Base64.getUrlEncoder().encodeToString(tagged(80226972, 2, varint(inner.size.toLong()) + inner))
     }
 
-    /** A channel's Playlists tab, a page at a time. */
     suspend fun channelPlaylists(channelId: String, params: String, continuation: String? = null): PlaylistPage = withContext(Dispatchers.IO) {
         val body = if (continuation != null) JSONObject().put("continuation", continuation)
         else JSONObject().put("browseId", channelId).put("params", params)
@@ -1006,23 +856,16 @@ object InnerTube {
     }
     suspend fun history(next: String? = null) = browse("FEhistory", next)
 
-    /** YouTube's notification history ("FEnotifications_inbox"), newest first. */
     suspend fun notifications(next: String? = null): FeedPage = withContext(Dispatchers.IO) {
         val body = if (next != null) JSONObject().put("continuation", next) else JSONObject().put("browseId", "FEnotifications_inbox")
         parseNotifications(post("browse", body))
     }
 
-    /**
-     * The signed-in account's YouTube watch history, newest first, read a page at a time. It keeps every
-     * entry (not only the first of each video) and YouTube's watched percentage, for Wrapped.
-     */
-    /** One page of the account's YouTube watch history and the continuation token for the next. */
     suspend fun historyPage(continuation: String? = null): Pair<List<HistoryPlay>, String?> = withContext(Dispatchers.IO) {
         val body = if (continuation != null) JSONObject().put("continuation", continuation) else JSONObject().put("browseId", "FEhistory")
         parseHistoryPage(post("browse", body))
     }
 
-    // shortcut: the latest 24 pages (about 480 entries); raise if a year's total needs older history.
     suspend fun historyPlays(maxPages: Int = 24): List<HistoryPlay> {
         val out = ArrayList<HistoryPlay>()
         var next: String? = null
@@ -1036,19 +879,12 @@ object InnerTube {
         return out
     }
 
-    /**
-     * YouTube's own "Search watch history" (the history page's searchBoxRenderer: FEhistory + `query`), a page at a
-     * time. It searches only the RECENT part of a long history: probed on the author's account 2026-11-20, a title from
-     * page 39 was found, three exact titles from page ~195 (mid-2024) answered with no results. The whole history
-     * (200+ pages, 17,000+ videos) is too much to fetch and filter on the phone, so the UI says "recent".
-     */
     suspend fun historySearch(query: String, next: String? = null): FeedPage = withContext(Dispatchers.IO) {
         val body = if (next != null) JSONObject().put("continuation", next)
         else JSONObject().put("browseId", "FEhistory").put("query", query)
         parseFeed(post("browse", body))
     }
 
-    /** A playlist's videos; anonymous when signed out, so a channel's public playlists open too. */
     suspend fun playlist(id: String, next: String? = null): FeedPage = withContext(Dispatchers.IO) {
         val body = if (next != null) JSONObject().put("continuation", next) else JSONObject().put("browseId", "VL$id")
         parseFeed(postAny("browse", body))
@@ -1067,22 +903,11 @@ object InnerTube {
         out.values.toList()
     }
 
-    /**
-     * YouTube's web search (0.6.0): [query] with [filters] ([SearchFilters.params]), or the next page for
-     * [continuation]. Anonymous when signed out (probed 2026-11-23: every filter answers without an account).
-     */
     suspend fun search(query: String, filters: SearchFilters, continuation: String? = null): SearchPage = withContext(Dispatchers.IO) {
         val req = searchRequest(query, filters, continuation)
         parseSearch(postAny(req.endpoint, req.body, regional = req.regional))
     }
 
-    /**
-     * A search answer's results in YouTube's order: each `itemSectionRenderer`'s contents (the first page's, or a
-     * continuation's appended items). Videos (videoRenderer / video lockups; members-only, live and movies left out
-     * as in every feed), channels (channelRenderer: its `subscriberCountText` holds the @handle and
-     * `videoCountText` the subscribers, as captured 2026-11-23) and playlists (playlist lockups). Shorts shelves
-     * (gridShelfViewModel) are skipped: Shorts open in their own pager, not from here.
-     */
     internal fun parseSearch(root: JSONObject): SearchPage {
         val hits = ArrayList<SearchHit>()
         val seen = HashSet<String>()
@@ -1133,7 +958,6 @@ object InnerTube {
         parsePlaylists(post("browse", JSONObject().put("browseId", "FEplaylist_aggregation"))).filterNot { it.id == "WL" || it.id == "LL" }
     }
 
-    /** Every playlist a response lists (old grid/list renderers or lockups), in order. */
     internal fun parsePlaylists(root: JSONObject): List<PlaylistRef> {
         val out = LinkedHashMap<String, PlaylistRef>()
         root.walk { key, obj -> playlistOf(key, obj)?.let { out.putIfAbsent(it.id, it) } }
@@ -1157,10 +981,6 @@ object InnerTube {
         else -> null
     }
 
-    /**
-     * Like state, subscription and bell for a video, from the signed-in watch page data. The bell
-     * it reports is kept in [Bells] (every page that shows it keeps the local copy current).
-     */
     suspend fun videoState(videoId: String): VideoAccountState = withContext(Dispatchers.IO) {
         val next = post("next", JSONObject().put("videoId", videoId))
         val state = parseVideoState(next)
@@ -1194,11 +1014,6 @@ object InnerTube {
         return VideoAccountState(like, subscribed, channelId, bell)
     }
 
-    /**
-     * A subscribe button's bell (`subscriptionNotificationToggleButtonRenderer`): true = "All",
-     * false = "Personalized" or "None", null = can't tell. Read from the current state's icon
-     * (NOTIFICATIONS_ACTIVE = All), else its id (2 All, 3 Personalized, 0 None).
-     */
     internal fun parseBell(toggle: JSONObject): Boolean? {
         val current = toggle.optInt("currentStateId", -1)
         val states = toggle.optJSONArray("states")
@@ -1217,10 +1032,6 @@ object InnerTube {
         }
     }
 
-    /**
-     * Every channel the account follows with its bell, from the subscriptions page (FEchannels),
-     * all its pages. Null if a page failed (a partial list mustn't turn bells off).
-     */
     suspend fun subscriptions(): List<SubscribedChannel>? = withContext(Dispatchers.IO) {
         val out = LinkedHashMap<String, SubscribedChannel>()
         var page: JSONObject? = post("browse", JSONObject().put("browseId", "FEchannels"))
@@ -1256,21 +1067,8 @@ object InnerTube {
         return out.values.toList() to next
     }
 
-    // ── Shorts ─────────────────────────────────────────────────────────────────
-
     private data class ShortSeed(val id: String, val fromAccount: Boolean)
 
-    /**
-     * One page of the Shorts feed; [token] null for the first. YouTube's Shorts feed is no browse
-     * page but the "reel sequence" that follows one short (reel/reel_watch_sequence, as on
-     * youtube.com/shorts). The first page starts from a seed: signed in, the first short on your
-     * Home (so the sequence is yours); else, or with none there, one from a public "shorts"
-     * search — the sequence then works anonymously (checked 2026-10-28). The seed plays first.
-     *
-     * Guests never send account cookies. A signed-in seed/sequence failure (expired session, 403,
-     * or an empty answer) retries the same sequence anonymously, and a failed signed-in Home seed
-     * falls back to the public search seed, so discovery and playback still work.
-     */
     suspend fun shorts(token: String? = null): FeedPage = withContext(Dispatchers.IO) {
         if (token != null) {
             val req = shortsSequenceRequest(token)
@@ -1317,35 +1115,24 @@ object InnerTube {
             }
             if (homeSeed != null) return ShortSeed(homeSeed, fromAccount = true)
         }
-        // Seed Shorts from the user's likes, saves, subscriptions, and watch history (or safe
-        // wholesome topics when empty), never a bare random "shorts" search.
+
         val req = shortsSeedSearchRequest(PersonalFeed.shortsSeedQuery())
         val root = post(req.endpoint, req.body, anonymous = true, regional = req.regional)
         return reelIds(root).take(10).randomOrNull()?.let { ShortSeed(it, fromAccount = false) }
     }
 
-    /** Every short a response links to (Home's Shorts shelf, search results), in order. */
     private fun reelIds(root: JSONObject): List<String> {
         val ids = LinkedHashSet<String>()
         root.walk { key, obj -> if (key == "reelWatchEndpoint") obj.optString("videoId").takeIf { it.length == 11 }?.let(ids::add) }
         return ids.toList()
     }
 
-    /**
-     * The sequence's start, as youtube.com encodes it (the ReelSequence protobuf, per YouTube.js):
-     * 1 = the seed's id, 5 = params { 3 = 5 }, 10 = 25. Written by hand; no protobuf library.
-     */
     internal fun reelSequenceParams(shortId: String): String {
         val id = shortId.toByteArray()
         val bytes = byteArrayOf(0x0A, id.size.toByte()) + id + byteArrayOf(0x2A, 0x02, 0x18, 0x05, 0x50, 25)
         return java.util.Base64.getEncoder().encodeToString(bytes)
     }
 
-    /**
-     * A reel sequence: each `entries[]` item's command carries a reelWatchEndpoint (the short's
-     * id and its 9:16 first frame); the next page is `continuationEndpoint`'s token. Titles and
-     * channels aren't in it; they come with the streams (YouTube.details).
-     */
     internal fun parseShorts(root: JSONObject): FeedPage {
         val videos = LinkedHashMap<String, VideoItem>()
         val entries = root.optJSONArray("entries")
@@ -1359,14 +1146,11 @@ object InnerTube {
         return FeedPage(videos.values.toList(), next)
     }
 
-    /** A short before its details load: just its id and its first frame (9:16). */
     private fun shortItem(id: String, frame: String?) = VideoItem(
         id = id, title = "", channel = "", channelUrl = null,
         thumbnail = frame ?: "https://i.ytimg.com/vi/$id/oar2.jpg",
         avatar = null, durationSec = 0, views = 0, uploaded = null,
     )
-
-    // ── Writes ─────────────────────────────────────────────────────────────────
 
     suspend fun setLike(videoId: String, status: LikeStatus) = withContext(Dispatchers.IO) {
         val endpoint = when (status) {
@@ -1386,7 +1170,6 @@ object InnerTube {
         Unit
     }
 
-    /** The channel's bell: [all] = "All" (every upload), else "Personalized", YouTube's default. */
     suspend fun setBell(channelId: String, all: Boolean) = withContext(Dispatchers.IO) {
         post("notification/modify_channel_preference", JSONObject().put("params", bellParams(channelId, if (all) BELL_ALL else BELL_PERSONALIZED)))
         Unit
@@ -1395,15 +1178,6 @@ object InnerTube {
     private const val BELL_PERSONALIZED = 1
     private const val BELL_ALL = 2
 
-    /**
-     * What the bell menu's items carry (modifyChannelNotificationPreferenceEndpoint.params, a
-     * protobuf): 1 = channel id, 2 = { 1 = preference }, 3 = 0, 4 = 4, URL-encoded base64 as in the
-     * answer. Preferences per YouTube.js: 1 Personalized, 2 All, 3 None. youtube.com's own items
-     * add 10 = the watch page's video; the request works without (YouTube.js leaves it out).
-     * Built here rather than taken from the menu: the menu isn't at hand everywhere (the
-     * subscriptions list, Shorts), and not every menu lists "All" (next.json's, for a channel not
-     * subscribed, has only Personalized / None). Written by hand; no protobuf library.
-     */
     internal fun bellParams(channelId: String, preference: Int): String {
         val id = channelId.toByteArray()
         val bytes = byteArrayOf(0x0A, id.size.toByte()) + id +
@@ -1420,11 +1194,6 @@ object InnerTube {
         Unit
     }
 
-    /**
-     * The account's playlists for [videoId], Watch later first, each saying whether the video is
-     * in it: what youtube.com's "Save to…" dialog lists (GitHub issue #12). If that answer can't
-     * be read, the Library's playlists stand in, without knowing which hold the video.
-     */
     suspend fun saveChoices(videoId: String): List<PlaylistChoice> = withContext(Dispatchers.IO) {
         val answer = post(
             "playlist/get_add_to_playlist",
@@ -1436,7 +1205,6 @@ object InnerTube {
         }
     }
 
-    /** A new playlist holding [videoId]; returns its id. [privacy]: PRIVATE, UNLISTED or PUBLIC. */
     suspend fun createPlaylist(title: String, privacy: String, videoId: String): String = withContext(Dispatchers.IO) {
         val answer = post(
             "playlist/create",
@@ -1445,14 +1213,8 @@ object InnerTube {
         answer.optString("playlistId").ifBlank { throw IOException("YouTube didn't create the playlist") }
     }
 
-    /** One video being watched: the tracking URL for its watch-time pings. */
     class WatchSession(val videoId: String, val watchtimeUrl: String, val cpn: String)
 
-    /**
-     * Starts watching [videoId] on the account, as the web player does: fetch the signed-in
-     * player response and ping its playback URL, which puts the video in watch history.
-     * Returns the session for [pingWatchtime], or null if YouTube gave no tracking URLs.
-     */
     fun startWatch(videoId: String): WatchSession? {
         if (GuestMode.active) return null
         val cpn = (1..16).map { CPN_ALPHABET[Random.nextInt(CPN_ALPHABET.length)] }.joinToString("")
@@ -1473,12 +1235,6 @@ object InnerTube {
         return WatchSession(videoId, watchtime, cpn)
     }
 
-    /**
-     * Reports what was played since the last ping: the stretches of the video ([starts] →
-     * [ends], seconds), where playback is now ([positionSec]) and how long the session has
-     * run ([elapsedSec]). The same parameters the web player sends; YouTube's
-     * recommendations are built on this watch time.
-     */
     fun pingWatchtime(session: WatchSession, positionSec: Double, starts: List<Double>, ends: List<Double>, playing: Boolean, elapsedSec: Double, final: Boolean) {
         if (GuestMode.active) return
         fun f(x: Double) = String.format(java.util.Locale.US, "%.3f", x)
@@ -1519,12 +1275,6 @@ object InnerTube {
 
     private const val CPN_ALPHABET = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
 
-    // ── Parsing ────────────────────────────────────────────────────────────────
-
-    /**
-     * Pulls every video out of a browse response, whichever renderer YouTube used:
-     * the classic videoRenderer family or the newer lockupViewModel. Shorts are skipped.
-     */
     internal fun parseHistoryPage(root: JSONObject): Pair<List<HistoryPlay>, String?> {
         val out = ArrayList<HistoryPlay>()
         var next: String? = null
@@ -1554,7 +1304,6 @@ object InnerTube {
         return found
     }
 
-    /** The account's notification history: every notification, including comment replies and Shorts. */
     internal fun parseNotifications(root: JSONObject): FeedPage {
         val videos = LinkedHashMap<String, VideoItem>()
         var next: String? = null
@@ -1613,7 +1362,6 @@ object InnerTube {
 
     private val VideoIdOk = Regex("[A-Za-z0-9_-]{11}")
 
-    /** The channel behind the notification's logo: a browseEndpoint's UC id or canonical channel URL. */
     private fun notificationChannelUrl(o: JSONObject): String? {
         var url: String? = null
         o.forEachObject { obj ->
@@ -1647,16 +1395,13 @@ object InnerTube {
         var next: String? = null
         root.walk { key, obj ->
             when (key) {
-                // Members-only videos can't be played (anonymous extraction) and full movies/TV aren't
-                // wanted (the author), so neither is ever shown; live and scheduled streams only while
-                // Settings › Playback › Live streams is on (Live.kt).
+
                 "videoRenderer", "gridVideoRenderer", "compactVideoRenderer", "playlistVideoRenderer" ->
                     if (!isMembersOnly(obj) && keepLive(obj) && !isMovie(obj)) parseVideoRenderer(obj)?.let { videos.putIfAbsent(it.id, it) }
                 "lockupViewModel" -> if (obj.optString("contentType") == "LOCKUP_CONTENT_TYPE_VIDEO" && !isMembersOnly(obj) && keepLive(obj) && !isMovie(obj)) {
                     parseLockup(obj)?.let { videos.putIfAbsent(it.id, it) }
                 }
-                // Only the feed's own "load more" item (old and new names); chip filters
-                // carry tokens too and must not be mistaken for the next page.
+
                 "continuationItemRenderer", "continuationItemViewModel" ->
                     obj.collectStrings("token").firstOrNull()?.let { next = it }
             }
@@ -1664,21 +1409,15 @@ object InnerTube {
         return FeedPage(videos.values.toList(), next)
     }
 
-    /**
-     * Subscriptions in upload order, newest first (the author; GitHub #50). YouTube's web feed opens with a
-     * "Most relevant" shelf of its own picks (out of date order) before the uploads; that shelf is left
-     * out. Each page is then kept newest first by its ages ("3 hours ago"; stable, so videos of the same
-     * age keep YouTube's order, and one without an age keeps its place after the one before it).
-     */
     internal fun parseSubscriptionsFeed(root: JSONObject): FeedPage {
         root.walk { key, shelf ->
             if (key != "richShelfRenderer" && key != "shelfRenderer") return@walk
             val title = shelf.text("title") ?: shelf.optJSONObject("header")?.collectStrings("content")?.firstOrNull()
-            // Emptied in place: walk() goes into it next and finds nothing.
+
             if (title?.trim().equals(MOST_RELEVANT, ignoreCase = true)) shelf.keys().asSequence().toList().forEach(shelf::remove)
         }
         val page = parseFeed(root)
-        // The page's Shorts shelf (#96): shown only with "Shorts from subscriptions" on (FeedFilters).
+
         val shorts = LinkedHashMap<String, VideoItem>()
         root.walk { key, obj -> if (key == "shortsLockupViewModel" || key == "reelItemRenderer") parseShortLockup(obj)?.let { shorts.putIfAbsent(it.id, it) } }
         var last = 0L
@@ -1688,15 +1427,6 @@ object InnerTube {
 
     private const val MOST_RELEVANT = "Most relevant"
 
-    /**
-     * Home's category chips: `feedFilterChipBarRenderer` (the grid's header) → `chipCloudChipRenderer`
-     * {text, isSelected, navigationEndpoint.continuationCommand.token}, as captured 2026-11-02;
-     * the view-model form (`chipBarViewModel` → `chipViewModel` {text, selected,
-     * tapCommand.innertubeCommand.continuationCommand.token}) is read too in case Home moves to it.
-     * The selected chip is the feed already shown ("All"), so its token is null. Chips that load
-     * nothing by continuation (a drop-down, a link elsewhere) are left out, and so are
-     * [SKIPPED_CHIPS]. YouTube is always asked in English, so the titles are stable keys.
-     */
     internal fun parseHomeChips(root: JSONObject): List<FeedChip> {
         val out = mutableListOf<FeedChip>()
         fun add(title: String?, selected: Boolean, token: String?) {
@@ -1724,19 +1454,8 @@ object InnerTube {
         return out
     }
 
-    /**
-     * Home chips nbtube can't fill: "Your custom feed" is a prompt box with no videos (the author,
-     * 6632.png), and "Live" (all live streams) only while live streams are turned off (6633.png; Live.kt).
-     */
     private val SKIPPED_CHIPS get() = if (LiveSetting.show) listOf("Your custom feed") else listOf("Your custom feed", "Live")
 
-    /**
-     * A channel page (its Home tab selected): `twoColumnBrowseResultsRenderer.tabs[].tabRenderer`
-     * {title, endpoint.browseEndpoint.params} for each tab, and the Home tab's sections:
-     * `channelVideoPlayerRenderer` (the featured video), `shelfRenderer` (title, items in
-     * `content`, "See all" in `endpoint`) and `reelShelfRenderer` (Shorts). Captured anonymously
-     * 2026-11-04. Shelves with nothing playable (Posts) are left out.
-     */
     internal fun parseChannelHome(root: JSONObject, channelId: String): ChannelHome {
         val tabs = LinkedHashMap<ChannelTab, String>()
         var homeContent: JSONObject? = null
@@ -1805,10 +1524,6 @@ object InnerTube {
         return ChannelShelf(title, videos.values.toList(), shorts.values.toList(), playlists.values.toList(), channels.values.toList(), link)
     }
 
-    /**
-     * Which tab a channel browse's params open: they're a protobuf whose field 2 is the tab's
-     * name ("videos", "shorts", "playlists"…), base64 (sometimes URL-safe, sometimes %-escaped).
-     */
     internal fun tabOfParams(params: String?): ChannelTab? {
         val raw = params?.let { java.net.URLDecoder.decode(it, "UTF-8") }?.ifBlank { null } ?: return null
         val bytes = runCatching { java.util.Base64.getDecoder().decode(raw.replace('-', '+').replace('_', '/').trimEnd('=').let { it + "=".repeat((4 - it.length % 4) % 4) }) }
@@ -1823,18 +1538,12 @@ object InnerTube {
         }
     }
 
-    /** A channel's Shorts tab page: its `shortsLockupViewModel`s and the next page's token. */
     internal fun parseChannelShorts(root: JSONObject): FeedPage {
         val shorts = LinkedHashMap<String, VideoItem>()
         root.walk { key, obj -> if (key == "shortsLockupViewModel" || key == "reelItemRenderer") parseShortLockup(obj)?.let { shorts.putIfAbsent(it.id, it) } }
         return FeedPage(shorts.values.toList(), parseFeed(root).next)
     }
 
-    /**
-     * A short's tile: `shortsLockupViewModel` {onTap…reelWatchEndpoint.videoId, overlayMetadata
-     * {primaryText = title, secondaryText = "739K views"}, thumbnailViewModel (9:16)}; or the older
-     * `reelItemRenderer` {videoId, headline, viewCountText, thumbnail}.
-     */
     private fun parseShortLockup(o: JSONObject): VideoItem? {
         val reel = o.optJSONObject("onTap")?.optJSONObject("innertubeCommand")?.optJSONObject("reelWatchEndpoint")
         val id = (reel?.optString("videoId") ?: o.optString("videoId")).takeIf { it.length == 11 } ?: return null
@@ -1849,19 +1558,8 @@ object InnerTube {
         )
     }
 
-    /**
-     * A live or upcoming stream (nbtube plays neither, as search already drops them). Lockups: a
-     * LIVE badge on the THUMBNAIL ("LIVE" / "Now playing"); an avatar's `liveData` only means the
-     * channel is live now and its other videos play fine. Older renderers: BADGE_STYLE_TYPE_LIVE_NOW,
-     * the time overlay styled LIVE / UPCOMING, or `upcomingEventData` (the markers NewPipe reads).
-     */
-    /** Shown at all: not a live / scheduled stream, or live streams are turned on (Settings › Playback). */
     internal fun keepLive(o: JSONObject): Boolean = LiveSetting.show || !isLive(o)
 
-    /**
-     * A scheduled stream or premiere (still to come): `upcomingEventData` {startTime} (captured 2026-11-27 on YouTube's
-     * Live channel, live_upcoming.json), the time overlay styled UPCOMING, or a lockup's UPCOMING badge.
-     */
     internal fun isUpcoming(o: JSONObject): Boolean =
         o.has("upcomingEventData") || o.collectStrings("style").any { it == "UPCOMING" } ||
             o.optJSONObject("contentImage")?.collectStrings("text")?.any { it.equals("UPCOMING", ignoreCase = true) } == true
@@ -1874,18 +1572,10 @@ object InnerTube {
             image.collectStrings("text").any { it.equals("UPCOMING", ignoreCase = true) }
     }
 
-    /** YouTube's "Members only" badge: BADGE_MEMBERS_ONLY (lockups) / BADGE_STYLE_TYPE_MEMBERS_ONLY (older renderers). */
     internal fun isMembersOnly(o: JSONObject): Boolean =
         o.collectStrings("badgeStyle").any { it.contains("MEMBERS_ONLY") } ||
             o.collectStrings("style").any { it == "BADGE_STYLE_TYPE_MEMBERS_ONLY" }
 
-    /**
-     * Full movies and TV (Primetime Channels like HBO Max / Shudder, YouTube Movies): a paid-offer
-     * badge ("Try now", "Buy or rent") or a content rating (R, PG-13, TV-MA), which ordinary
-     * uploads never carry. Older renderers: BADGE_STYLE_TYPE_YPC / BADGE_STYLE_TYPE_MEDIA;
-     * lockups: a BADGE_DEFAULT whose text is the rating (not every movie has one) or a
-     * BADGE_COMMERCE offer — ordinary uploads use that style only for "Fundraiser".
-     */
     internal fun isMovie(o: JSONObject): Boolean {
         if (o.collectStrings("style").any { it == "BADGE_STYLE_TYPE_YPC" || it == "BADGE_STYLE_TYPE_MEDIA" }) return true
         var movie = false
@@ -1916,7 +1606,7 @@ object InnerTube {
             ?: o.optJSONArray("thumbnailOverlays")?.let { arr ->
                 (0 until arr.length()).firstNotNullOfOrNull { arr.optJSONObject(it)?.optJSONObject("thumbnailOverlayTimeStatusRenderer")?.let { r -> r.text("text") } }
             }
-        // playlistVideoRenderer packs "views • age" into videoInfo runs.
+
         val infoRuns = o.optJSONObject("videoInfo")?.optJSONArray("runs")?.let { runs ->
             (0 until runs.length()).map { runs.optJSONObject(it).optString("text") }.filter { it.isNotBlank() && it.trim() != "•" }
         }.orEmpty()
@@ -1945,8 +1635,7 @@ object InnerTube {
         val id = o.optString("contentId").ifBlank { return null }
         val meta = o.optJSONObject("metadata")?.optJSONObject("lockupMetadataViewModel") ?: return null
         val title = meta.optJSONObject("title")?.optString("content")?.ifBlank { null } ?: return null
-        // metadataRows: [ [channel], [views, age] ] as text parts (occasionally packed into one string with bullets,
-        // or shown as a bare compact count like "3.9M" with accessibilityLabel "3.9 million views").
+
         val parts = mutableListOf<String>()
         var a11yCount: String? = null
         meta.optJSONObject("metadata")?.optJSONObject("contentMetadataViewModel")?.optJSONArray("metadataRows")?.let { rows ->
@@ -1968,8 +1657,7 @@ object InnerTube {
         val duration = o.optJSONObject("contentImage")?.collectStrings("text")?.firstOrNull { DURATION.matches(it) }
         val live = isLive(o)
         val upcoming = live && isUpcoming(o)
-        // A live card says "8.5K watching" (or "… watching now"), a scheduled one "11 waiting" (and maybe "Scheduled for …").
-        // A count is a number then the word, so a channel called "The View" or "Birdwatching" stays the channel (Neon).
+
         fun isCount(p: String) = COUNT_PART.containsMatchIn(p.trim()) || BARE_COUNT.matches(p.trim())
         fun isAge(p: String) = p.contains("ago", ignoreCase = true) || p.equals("just now", ignoreCase = true)
         val countText = parts.firstOrNull { isCount(it) } ?: a11yCount
@@ -1990,10 +1678,6 @@ object InnerTube {
         )
     }
 
-    /**
-     * Whether YouTube labels the card as made with AI. Only the card's badges are read (never its title or
-     * description, where "AI" is just a word people type), matched by YouTube's English labels and keys.
-     */
     internal fun isAiLabeled(o: JSONObject): Boolean {
         var found = false
         o.walk { key, item ->
@@ -2011,18 +1695,11 @@ object InnerTube {
         "thumbnailBadgeViewModel", "badgeViewModel", "metadataBadgeViewModel", "standaloneBadgeViewModel",
     )
 
-    /** YouTube's own words for the label (the app always asks in English), plus a bare "AI" badge. */
     private val AI_MARKERS = listOf(
         "altered or synthetic", "ai-generated", "ai generated", "made with ai", "synthetic media", "generative ai",
         "\"label\":\"ai\"", "\"text\":\"ai\"", "\"content\":\"ai\"",
     )
 
-    /**
-     * A card's "Not interested" and "Don't recommend channel" (#16): items of its ⋮ menu that carry a
-     * feedbackEndpoint — a lockup's sheet (listItemViewModel) or an older renderer's menuServiceItemRenderer.
-     * Known by YouTube's icon (NOT_INTERESTED / REMOVE), else by the English label (hl=en). Signed out, the
-     * menu holds only Add to queue and Share, so cards have none.
-     */
     internal fun feedbackOf(o: JSONObject): CardFeedback? {
         var notInterested: String? = null
         var dontRecommend: String? = null
@@ -2054,7 +1731,6 @@ object InnerTube {
         return if (notInterested == null && dontRecommend == null) null else CardFeedback(notInterested, dontRecommend)
     }
 
-    /** Sends a card's feedback token (Not interested / Don't recommend channel) to the account. */
     suspend fun sendFeedback(token: String) = withContext(Dispatchers.IO) {
         val answer = post(
             "feedback",
@@ -2075,7 +1751,6 @@ object InnerTube {
         return t.split(':').fold(0L) { acc, part -> acc * 60 + (part.toLongOrNull() ?: 0) }
     }
 
-    /** "1,234,567 views", "1.2M views", "No views" → count, or -1 when unknown. */
     internal fun parseViews(text: String?): Long {
         val t = text?.lowercase()?.replace(",", "")?.trim() ?: return -1
         if (t.startsWith("no ")) return 0
@@ -2093,9 +1768,6 @@ object InnerTube {
     private fun absoluteUrl(url: String) = if (url.startsWith("//")) "https:$url" else url
 }
 
-// ── JSON helpers ───────────────────────────────────────────────────────────────
-
-/** Depth-first visit of every object-valued key in the tree. */
 internal fun JSONObject.walk(visit: (key: String, obj: JSONObject) -> Unit) {
     val keys = keys()
     while (keys.hasNext()) {
@@ -2116,7 +1788,6 @@ private fun JSONArray.walkArray(visit: (key: String, obj: JSONObject) -> Unit) {
     }
 }
 
-/** Every JSONObject in the tree, including objects that sit directly in arrays (which [walk] skips). */
 internal fun JSONObject.forEachObject(visit: (JSONObject) -> Unit) {
     visit(this)
     val keys = keys()
@@ -2137,14 +1808,12 @@ private fun JSONArray.forEachObjectInArray(visit: (JSONObject) -> Unit) {
     }
 }
 
-/** The first object stored under [key] anywhere below this one (depth first, as [walk] visits). */
 internal fun JSONObject.findObject(key: String): JSONObject? {
     var found: JSONObject? = null
     walk { k, o -> if (found == null && k == key) found = o }
     return found
 }
 
-/** YouTube text: {"simpleText": "..."} or {"runs": [{"text": "..."}]}. */
 internal fun JSONObject.text(key: String): String? {
     val o = optJSONObject(key) ?: return optString(key).ifBlank { null }
     o.optString("simpleText").ifBlank { null }?.let { return it }
@@ -2153,7 +1822,6 @@ internal fun JSONObject.text(key: String): String? {
     return (0 until runs.length()).joinToString("") { runs.optJSONObject(it)?.optString("text").orEmpty() }.ifBlank { null }
 }
 
-/** URLs from {"thumbnail": {"thumbnails": [...]}} or {"thumbnails": [...]}, smallest first. */
 internal fun JSONObject.thumbnails(): List<String>? {
     val arr = optJSONObject("thumbnail")?.optJSONArray("thumbnails") ?: optJSONArray("thumbnails") ?: return null
     return (0 until arr.length()).mapNotNull { arr.optJSONObject(it)?.optString("url")?.ifBlank { null } }
@@ -2161,7 +1829,6 @@ internal fun JSONObject.thumbnails(): List<String>? {
 
 private fun JSONObject.firstImageSource(): String? = collectStrings("url").firstOrNull { it.contains("ytimg") || it.contains("ggpht") }
 
-/** Every string value stored under [field] anywhere below this object. */
 internal fun JSONObject.collectStrings(field: String): List<String> {
     val out = mutableListOf<String>()
     fun visitObj(o: JSONObject) {
@@ -2179,7 +1846,6 @@ internal fun JSONObject.collectStrings(field: String): List<String> {
     return out
 }
 
-/** The Save dialog's playlists (`playlistAddToOptionRenderer`s, Watch later among them). */
 internal fun parseSaveChoices(answer: JSONObject): List<PlaylistChoice> {
     val out = LinkedHashMap<String, PlaylistChoice>()
     answer.walk { key, obj ->

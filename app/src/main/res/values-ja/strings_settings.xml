@@ -83,14 +83,14 @@
     <string name="settings_chapters_open_line">チャプターを選んでもリストが開いたままなので、次々に移動できます</string>
     <string name="settings_auto_pip_title">アプリを離れたらピクチャー イン ピクチャー</string>
     <string name="settings_auto_pip_line">動画の再生中にホームへ戻ると、小さなウィンドウで再生が続きます</string>
-    <!-- Settings › Playback: playback controls as a live activity (Android's Live Updates) while the app is off screen. -->
+
     <string name="settings_live_title">ライブアクティビティ</string>
     <string name="settings_live_line">動画の再生中に YooTube を離れると、操作ボタンがステータスバーとロック画面に表示されます</string>
     <string name="settings_live_needs">Android 16 QPR1 以降が必要です</string>
     <string name="settings_live_refused">このスマホでは通常の通知としてしか表示されないため、メディア操作だけが残ります</string>
     <string name="settings_live_allow_title">ライブアップデートを許可</string>
     <string name="settings_live_allow_line">Android の設定で YooTube のライブアップデートがオフになっています</string>
-    <!-- Only for Settings' search: other words people use for it. -->
+
     <string name="settings_live_words">ライブアップデート、Now Bar、ステータスバー、ロック画面</string>
     <string name="settings_swipe_brightness_title">スワイプで明るさを調整</string>
     <string name="settings_swipe_brightness_line">全画面で動画の左側を上下にスワイプします。</string>
@@ -98,7 +98,7 @@
     <string name="settings_swipe_volume_line">全画面で動画の右側を上下にスワイプします。</string>
     <string name="settings_pinch_zoom_title">全画面でピンチしてズーム</string>
     <string name="settings_pinch_zoom_line">ピンチアウトで画面いっぱいに、ピンチインで動画全体を表示します。オフのときは上のアスペクト比のままです。</string>
-    <!-- Only for Settings' search: other words people use for them. -->
+
     <string name="settings_swipe_words">ジェスチャー、スワイプ、明るさ、輝度、音量、サウンド</string>
     <string name="settings_background_play_title">バックグラウンド再生</string>
     <string name="settings_background_play_on">YooTube を離れても画面が消えても再生を続けます</string>
@@ -111,7 +111,7 @@
     <string name="settings_open_links_step1_line">デフォルトで開く › ブラウザ、または対応リンクを開くをオフ</string>
     <string name="settings_open_links_step2_title">2. YooTube で開けるようにする</string>
     <string name="settings_open_links_step2_line">デフォルトで開く › リンクを追加 › すべてにチェック</string>
-    <!-- The problem report (GitHub #102): the player's button and the note under a video that won't start. -->
+
     <string name="report_send">レポートを送信</string>
     <string name="report_email_prompt">何が起きましたか？（任意・どの言語でも）</string>
     <string name="report_stuck">この動画は再生が始まるまで時間がかかっています。</string>

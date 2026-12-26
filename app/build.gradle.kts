@@ -7,9 +7,6 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// Release signing comes only from a dedicated owner-held keystore, injected as environment
-// variables or Gradle properties (CI uses encrypted GitHub Actions secrets). Never commit a
-// keystore/password and never fall back to the debug key for release builds.
 val localProperties = Properties()
 val localPropertiesFile = rootProject.file("local.properties")
 if (localPropertiesFile.exists()) {
@@ -43,7 +40,6 @@ android {
     namespace = "com.hiaashuu.yootube"
     compileSdk = 36
 
-    // Unit tests run code that logs through AppLog (android.util.Log): stubbed, it answers 0 instead of throwing.
     testOptions { unitTests.isReturnDefaultValues = true }
 
     defaultConfig {
@@ -55,12 +51,12 @@ android {
     }
 
     androidResources {
-        // Keep only locales shipped by YooTube (drops unused library translations from resources.arsc).
+
         localeFilters += listOf("en", "ar", "de", "es", "fr", "hi", "in", "it", "ja", "pl", "pt", "ru", "tr", "vi")
     }
 
     signingConfigs {
-        // Created only when a dedicated release keystore is supplied; otherwise release is unsigned.
+
         if (releaseSigningReady) {
             create("release") {
                 storeFile = file(releaseStoreFile)
@@ -80,7 +76,7 @@ android {
             isShrinkResources = true
             isDebuggable = false
             ndk {
-                // Keep real Android device ABIs; removes ~16.9 MB of emulator-only x86 / x86_64 native libs.
+
                 abiFilters += listOf("arm64-v8a", "armeabi-v7a")
             }
             proguardFiles(
@@ -99,14 +95,14 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-        // NewPipeExtractor uses java.nio / java.time APIs that need desugaring below API 33.
+
         isCoreLibraryDesugaringEnabled = true
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true; buildConfig = true }
 
     packaging {
-        // Compressed in the APK (unpacked on install): the translator's library shrinks from 16 MB to under 7.
+
         jniLibs { useLegacyPackaging = true }
         resources {
             excludes += listOf(
@@ -153,16 +149,15 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("com.google.guava:guava:33.3.1-android")
-    // Captions translated on the phone (YouTube refuses its own auto-translate): a model per language, downloaded on first use.
+
     implementation("com.google.mlkit:translate:17.0.3")
-    // What language a comment is written in, so "Translate" only shows when it is another one.
+
     implementation("com.google.mlkit:language-id:17.0.6")
-    // The bell's new-video check runs every 15 minutes with no window open (NewVideos).
+
     implementation("androidx.work:work-runtime-ktx:2.10.0")
-    // Foldables: where the fold runs and whether the phone is half open (Adaptive.kt).
+
     implementation("androidx.window:window:1.3.0")
 
-    // Parser tests run on the JVM against real InnerTube responses (src/test/resources).
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }

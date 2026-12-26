@@ -20,7 +20,6 @@ import org.junit.Before
 import org.junit.Test
 import java.util.Locale
 
-/** Country Experience (Issue #3): preference, request context, feed refresh/token/cache behaviour. */
 class CountryExperienceTest {
     private class FakeCountryStorage(initial: String? = null) : CountryStorage {
         var value: String? = initial
@@ -82,8 +81,6 @@ class CountryExperienceTest {
         InnerTube.resetTestSession()
         ShortsBank.clear("test cleanup")
     }
-
-    // ── Preference ───────────────────────────────────────────────────────────
 
     @Test
     fun acceptsOnlyIsoAlpha2CodesAndNormalizesCase() {
@@ -181,8 +178,6 @@ class CountryExperienceTest {
         assertTrue(CountryPreference.search("zzzzzz", Locale.ENGLISH).isEmpty())
     }
 
-    // ── Request context ──────────────────────────────────────────────────────
-
     private fun client(body: JSONObject) = body.getJSONObject("context").getJSONObject("client")
 
     private fun checkRegional(req: InnerTubeRequest, expectedEndpoint: String, gl: String = "SA") {
@@ -248,7 +243,6 @@ class CountryExperienceTest {
         assertEquals("US", client(invalidRegional).getString("gl"))
         assertEquals("en", client(invalidRegional).getString("hl"))
 
-        // Changing country never changes the client language.
         CountryPreference.set("FR")
         val moved = InnerTube.applyRequestContext(homeRequest().body, regional = true)
         assertEquals("FR", client(moved).getString("gl"))
@@ -261,8 +255,6 @@ class CountryExperienceTest {
         assertFalse(tokenMatchesContext("hl=en;gl=US", "hl=en;gl=SA"))
         assertFalse(tokenMatchesContext(null, "hl=en;gl=US"))
     }
-
-    // ── Home / library feed ──────────────────────────────────────────────────
 
     @Test
     fun homePaginationUsesItsTokenAndRefusesTokensAfterCountryChange() = runBlocking {
@@ -288,7 +280,6 @@ class CountryExperienceTest {
         assertEquals(listOf(null, "tok-us"), calls)
         assertTrue(feed.hasMore)
 
-        // A country change without a reset (the UI path resets too): the old token must not be sent.
         ctx = "hl=en;gl=SA"
         feed.loadMore()
         yield()
@@ -423,7 +414,7 @@ class CountryExperienceTest {
             homeAllowed = { true },
         )
         yield()
-        assertEquals(1, calls) // init refresh over the kept first page
+        assertEquals(1, calls)
 
         lib.onCountryChanged()
         yield()
@@ -485,8 +476,6 @@ class CountryExperienceTest {
             SettingsGroup.entries,
         )
     }
-
-    // ── Search ───────────────────────────────────────────────────────────────
 
     @Test
     fun searchPaginationAndCountryChangeRefresh() = runBlocking {

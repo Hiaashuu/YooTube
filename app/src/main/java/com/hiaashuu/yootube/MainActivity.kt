@@ -128,23 +128,19 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
-    /** Below Android 13 the picked language is applied per window (AppLanguage). */
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppLanguage.wrap(newBase))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Android 13+ rebuilds the window after a change in Settings › Apps › nbtube › Language too.
+
         AppLanguage.refresh()
-        // One window at a time (one player, one video texture): a newer one closes the one before.
-        // That's a bubble opened while the app is open, or the app opened from Home while it sits
-        // in a bubble (the bubble then goes away). Its task goes too, so Recents keeps no stale card;
-        // PlaybackService.onTaskRemoved sees this window still open and plays on.
+
         current?.get()?.takeIf { it !== this && !it.isFinishing }?.finishAndRemoveTask()
         current = WeakReference(this)
         enableEdgeToEdge()
-        // The media notification (and its lock-screen controls) needs this on Android 13+.
+
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
@@ -155,12 +151,11 @@ class MainActivity : ComponentActivity() {
         WidgetUpdater.takePlay(intent)
         takeDownloadsIntent(intent)
         takeShortcut(intent)
-        // Not when the window is rebuilt (the link was already handled; take() clears it anyway).
+
         if (savedInstanceState == null) IncomingLinks.take(intent)
         setContent { MyTubeTheme { MyTubeApp() } }
     }
 
-    /** A new-video notification tapped while this window is open (singleTop). */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         NewVideos.takeVideo(intent)?.let { NewVideos.opening = it }
@@ -171,14 +166,12 @@ class MainActivity : ComponentActivity() {
         IncomingLinks.take(intent)
     }
 
-    /** The launcher's long-press shortcut (res/xml/shortcuts.xml). */
     private fun takeShortcut(intent: Intent?) {
         val which = intent?.getStringExtra(ShortcutExtra) ?: return
         intent.removeExtra(ShortcutExtra)
         AppShortcuts.pending = which
     }
 
-    /** The download notification's tap opens the Downloads page. */
     private fun takeDownloadsIntent(intent: Intent?) {
         if (intent?.getBooleanExtra(DownloadWorker.EXTRA_OPEN_DOWNLOADS, false) == true) {
             intent.removeExtra(DownloadWorker.EXTRA_OPEN_DOWNLOADS)
@@ -202,7 +195,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        // Leaving: an update that's ready installs itself (unless something's playing; Updater.installIfDue).
+
         if (!isChangingConfigurations) AppUpdate.installIfDue(this)
     }
 
@@ -214,14 +207,13 @@ class MainActivity : ComponentActivity() {
     companion object {
         private var current: WeakReference<MainActivity>? = null
 
-        /** The task of the app's open window; null when there's none (closed, or on its way out). */
         fun openTaskId(): Int? = current?.get()?.takeUnless { it.isFinishing || it.isDestroyed }?.taskId
     }
 }
 
 enum class Tab(
     @StringRes val labelRes: Int, val icon: ImageVector, val selectedIcon: ImageVector,
-    /** Shown in the tab bar's selected pill when the full label doesn't fit (NavPill). */
+
     @StringRes val shortLabelRes: Int? = null,
 ) {
     Home(R.string.app_tab_home, Icons.Outlined.Home, Icons.Rounded.Home),
@@ -230,11 +222,9 @@ enum class Tab(
     Search(R.string.app_tab_search, Icons.Rounded.Search, Icons.Rounded.Search),
     Library(R.string.app_tab_library, Icons.Outlined.VideoLibrary, Icons.Rounded.VideoLibrary);
 
-    /** The label in the app's current language (resolved on each read, never kept). */
     val label: String get() = str(labelRes)
 }
 
-// The mini-player floats 8 dp above the nav pill (NavBar.kt), capped at 368 dp, centered.
 private val MiniWidth = 368.dp
 private val MiniGap = 8.dp
 
@@ -246,8 +236,7 @@ fun MyTubeApp() {
     val appContext = LocalContext.current.applicationContext
     val lib = remember { LibraryData(scope, appContext) }
     val search = remember { SearchState(scope) { lib.channels } }
-    // Country Experience: a new pick cancels/starts over affected discovery feeds and drops only
-    // their regional caches. ShortsState listens to the same change itself.
+
     DisposableEffect(lib, search) {
         val onCountryChange: (String?) -> Unit = { _ ->
             lib.onCountryChanged()
@@ -258,7 +247,7 @@ fun MyTubeApp() {
         onDispose { CountryPreference.removeListener(onCountryChange) }
     }
     LaunchedEffect(Account.ready, Account.signedIn) { if (Account.ready && Account.signedIn) lib.warmUp() }
-    // Another account picked (or signed in / out): its feeds, library and bells take over immediately.
+
     LaunchedEffect(Account.revision) {
         if (Account.revision > 0) {
             player.refreshAccountState()
@@ -269,53 +258,50 @@ fun MyTubeApp() {
             }
         }
     }
-    // Saving to Watch later / a playlist, or creating one, changes the account's library lists.
+
     LaunchedEffect(Account.contentRevision) {
         if (Account.ready && Account.signedIn && Account.contentRevision > 0) lib.loadPlaylists(force = true)
     }
     var signingIn by remember { mutableStateOf(false) }
-    // Settings (Settings.kt): a page over the app, from the header avatar. Saveable: picking a language rebuilds the window.
+
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var openPlaylist by remember { mutableStateOf<PlaylistRef?>(null) }
     var openHistory by rememberSaveable { mutableStateOf(false) }
     var openNotifications by rememberSaveable { mutableStateOf(false) }
-    // Library › Downloads (0.6.0): a page over the tabs, like History.
+
     var openDownloads by rememberSaveable { mutableStateOf(false) }
-    // Settings opened on a category (Downloads' gear); null = its front page.
+
     var settingsStart by remember { mutableStateOf<SettingsPage?>(null) }
     var openChannel by rememberSaveable { mutableStateOf<String?>(null) }
-    // Kept after closing so the page can slide out with its content.
+
     var channelState by remember { mutableStateOf(openChannel?.let { ChannelState(it, scope) }) }
     val playlistFeed = remember(openPlaylist?.id, Account.contentRevision) { openPlaylist?.let { lib.playlistFeed(it.id) } }
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
     LaunchedEffect(GuestMode.active) { if (GuestMode.active && tab == Tab.Subscriptions) tab = Tab.Home }
-    // Shorts: its own feed and players; ‹ (and Back) return to the tab it was opened from.
-    // One per process (MyTubeApplication), so its bank keeps filling with no window open.
+
     val shorts = (LocalContext.current.applicationContext as MyTubeApplication).shorts
-    // A window rebuilt for a new screen (a fold the manifest's configChanges don't cover) carries on
-    // with the same short: leave() would move past it.
+
     val host = LocalContext.current as Activity
-    // Big screens (Adaptive.kt): the rail, grids and the two-pane player once the window is wide.
+
     val windowLayout = rememberWindowLayout(host)
     val wide = windowLayout.wide
-    // A TV (Tv.kt): the remote drives everything, and the open player is always TvPlayer, across the screen.
+
     val tv = windowLayout.tv
     DisposableEffect(shorts) { onDispose { if (!host.isChangingConfigurations) shorts.leave() } }
     var shortsFrom by rememberSaveable { mutableStateOf(Tab.Home) }
-    // A short tapped on a channel page plays in Shorts among that channel's shorts; ‹ / Back return to
-    // that page. [shortsListOnTab]: it was opened from Shorts itself (the channel page over a short).
+
     var shortsBackTo by rememberSaveable { mutableStateOf<String?>(null) }
     var shortsListOnTab by rememberSaveable { mutableStateOf(false) }
-    // Focus mode's schedule follows the clock while the app is open (FocusMode.kt).
+
     LaunchedEffect(Unit) {
         while (true) {
             FocusMode.tick()
             kotlinx.coroutines.delay(30_000)
         }
     }
-    // A playlist opened from a channel page goes over it (else the channel goes over the playlist).
+
     var playlistOverChannel by remember { mutableStateOf(false) }
-    /** A channel's short tapped (or a Short notification): Shorts plays the list from it; the page waits for ‹ / Back. */
+
     fun openShorts(list: ShortsList) {
         shortsBackTo = openChannel
         shortsListOnTab = tab == Tab.Shorts
@@ -323,7 +309,7 @@ fun MyTubeApp() {
         shorts.openList(list)
         if (tab != Tab.Shorts) { shortsFrom = tab; tab = Tab.Shorts }
     }
-    // A new-video notification's tap: a Short opens in Shorts, any other video in the player.
+
     LaunchedEffect(NewVideos.opening) {
         val video = NewVideos.opening ?: return@LaunchedEffect
         NewVideos.opening = null
@@ -334,7 +320,7 @@ fun MyTubeApp() {
             player.open(video)
         }
     }
-    // The live activity's tap (LiveActivity.kt): the player opens on what's playing, once the controller has it back.
+
     LaunchedEffect(LiveControls.openPlayer, player.current) {
         if (!LiveControls.openPlayer) return@LaunchedEffect
         val video = player.current ?: return@LaunchedEffect
@@ -342,7 +328,7 @@ fun MyTubeApp() {
         settingsOpen = false
         if (tab == Tab.Shorts) tab = shortsFrom
         player.open(video)
-        // The widget's play button with nothing running: the restored video plays too (open() leaves it paused).
+
         if (WidgetUpdater.playOnOpen) { WidgetUpdater.playOnOpen = false; if (!player.isPlaying) player.togglePlay() }
     }
     LaunchedEffect(OpenDownloads.search) {
@@ -354,8 +340,7 @@ fun MyTubeApp() {
         tab = Tab.Search
         search.focusField++
     }
-    // Downloads on top, from anywhere: whatever page sat over the tabs closes (Downloads is drawn under the
-    // playlist / channel / history pages, so it would open hidden behind them).
+
     fun showDownloads() {
         settingsOpen = false
         settingsStart = null
@@ -369,7 +354,7 @@ fun MyTubeApp() {
         OpenDownloads.requested = false
         showDownloads()
     }
-    // The launcher's long-press shortcuts.
+
     LaunchedEffect(AppShortcuts.pending) {
         val which = AppShortcuts.pending ?: return@LaunchedEffect
         AppShortcuts.pending = null
@@ -383,16 +368,14 @@ fun MyTubeApp() {
             }
         }
     }
-    // Bumped when the already-selected tab is tapped; that tab's list scrolls to the top.
+
     val scrollToTop = remember { mutableStateMapOf<Tab, Int>() }
-    // The feeds' places, kept here so switching tabs (which swaps the page) comes back to them.
+
     val homeList = rememberLazyListState()
     val subsList = rememberLazyListState()
     val reduced = rememberReducedMotion()
     val morph = remember { PlayerMorph(scope) { expanded -> player.expanded = expanded } }
-    // Folding or unfolding never sends the open video back to the mini-player: if the window is
-    // rebuilt (the service plays on), the player opens again at once, without the morph, as soon
-    // as the controller has the video back.
+
     var savedExpanded by rememberSaveable { mutableStateOf(false) }
     var reopening by remember { mutableStateOf(savedExpanded) }
     LaunchedEffect(player.controller) {
@@ -402,34 +385,28 @@ fun MyTubeApp() {
     }
     LaunchedEffect(player.expanded) { if (!reopening) savedExpanded = player.expanded }
 
-    // The screen stays on while a video plays (full player, mini-player or fullscreen);
-    // paused, the normal timeout applies again. Only affects the visible window.
     val rootView = LocalView.current
     DisposableEffect(player.isPlaying, shorts.playing) {
         rootView.keepScreenOn = player.isPlaying || shorts.playing
         onDispose { rootView.keepScreenOn = false }
     }
 
-    // Opening the player drops any text focus (the search box behind it), so the keyboard
-    // can't come back over the video.
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     LaunchedEffect(player.expanded) {
         if (player.expanded) { focusManager.clearFocus(force = true); keyboard?.hide() }
     }
 
-    // Off screen (app in background, screen locked): audio only.
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             when (event) {
-                // Not for a window being rebuilt (fold / unfold): the video track would go off and back on.
+
                 androidx.lifecycle.Lifecycle.Event.ON_STOP -> if (!host.isChangingConfigurations) {
-                    // Background play off (#68): leaving pauses, unless audio only asks for sound off screen.
-                    // (Picture-in-picture is still on screen and never stops the window.)
+
                     if (!BackgroundPlay.on && !AudioOnly.enabled && !host.isInPictureInPictureMode) player.pause()
                     player.setBackground(true); shorts.setForeground(false); LiveControls.setOnScreen(false)
-                    // The widgets take over from the app: fresh at once, then their 15 s refresh.
+
                     WidgetUpdater.appOnScreen = false; WidgetUpdater.update(host)
                 }
                 androidx.lifecycle.Lifecycle.Event.ON_START -> { player.setBackground(false); shorts.setForeground(true); LiveControls.setOnScreen(true); WidgetUpdater.appOnScreen = true }
@@ -441,51 +418,46 @@ fun MyTubeApp() {
     }
 
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    // As in Castii: at least 8 dp off the bottom, and extra clearance above a three-button bar.
+
     val stackBottom = navBottom.coerceAtLeast(8.dp) +
         if (WindowInsets.tappableElement.asPaddingValues().calculateBottomPadding() > 0.dp) 10.dp else 0.dp
     var optionsFor by remember { mutableStateOf<VideoItem?>(null) }
-    // Long-pressed in a playlist of the account's: the sheet also offers "Remove from …" (#65).
+
     var optionsPlaylist by remember { mutableStateOf<PlaylistRef?>(null) }
-    // Long-press › Add to Focus Trail: picker sheet for the chosen video.
+
     var trailPickerFor by remember { mutableStateOf<VideoItem?>(null) }
-    // On Shorts the app's video waits, paused, out of sight (no mini-player).
+
     val hasMini = player.current != null && tab != Tab.Shorts
-    // Lists scroll fully clear of the floating nav (and mini-player when present). A wide window
-    // has the rail instead of the nav; only the mini-player card (bottom right) needs clearing.
+
     val contentPadding = if (wide) PaddingValues(bottom = stackBottom + (if (hasMini) MiniHeight + MiniGap else 0.dp) + 16.dp)
     else PaddingValues(
         bottom = stackBottom + NavHeight + (if (hasMini) MiniHeight + MiniGap else 0.dp) + 16.dp,
     )
-    // On a wide window the pages start right of the rail (none on Shorts: a short takes the whole height).
+
     val railStart = WindowInsets.safeDrawing.only(WindowInsetsSides.Start).asPaddingValues().calculateStartPadding(LayoutDirection.Ltr)
     val showRail = wide && tab != Tab.Shorts
     val pagesStart = if (showRail) RailWidth + railStart else 0.dp
 
-    // Fullscreen is whenever the open player is shown in landscape (rotation or button).
     val activity = LocalContext.current as Activity
     val orientation = rememberOrientationController(activity as ComponentActivity)
     val playerOpen = player.current != null && player.expanded
-    // In split screen this is the pane's shape, not the phone's. On a near-square screen it's how the
-    // screen is turned: its window's shape says nothing there. A Z Flip's cover screen (720 × 748) never
-    // turns, but its window came out wider than tall, so the open player was always fullscreen and the
-    // exit button (asking for portrait) couldn't undo it (Z Flip 6 user, 2026-11-04).
+
     val config = LocalConfiguration.current
     val windowLandscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE
     val landscape = remember(windowLandscape, config.screenWidthDp, config.screenHeightDp, config.densityDpi, orientation.multiWindow) {
         if (!orientation.multiWindow && activity.onSquareScreen()) activity.turnedSideways() else windowLandscape
     }
     val pip = remember(activity) { PipController(activity) }
-    // Audio only has no picture to go fullscreen with: the open player stays portrait. Frozen while in PiP.
+
     orientation.Bind(playerOpen && !AudioOnly.enabled && !player.audioOnlyDownload && !pip.isInPictureInPictureMode, landscape)
-    // Closing the picture-in-picture window pauses (expanding it just comes back).
+
     pip.Bind(onClosed = { player.pause() })
     pip.BindActions(
         onRewind = { player.seekBy(-10_000L) },
         onTogglePlay = { player.togglePlay() },
         onForward = { player.seekBy(10_000L) },
     )
-    // Leaving the app mid-video floats it (Settings › Playback, off unless turned on; #42).
+
     pip.Sync(
         wanted = AutoPip.on && player.isPlaying && player.current != null && player.expanded &&
             !AudioOnly.enabled && !player.audioOnlyDownload && !pip.isInPictureInPictureMode,
@@ -493,27 +465,25 @@ fun MyTubeApp() {
         playing = player.isPlaying,
         actionsEnabled = player.current != null,
     )
-    // The PiP window can be any shape: hold whatever was showing when it opened.
+
     val fullscreenBeforePip = remember { mutableStateOf(false) }
-    // Tabletop (an open foldable stood half open, Tabletop.kt): the open player is the video on the top
-    // half and the black deck on the bottom half, in place of the page and of fullscreen.
+
     val tabletop = windowLayout.tabletopY != null && playerOpen && !pip.isInPictureInPictureMode
     val showFullscreen = !tabletop && !tv && if (pip.isInPictureInPictureMode) fullscreenBeforePip.value else orientation.showsFullscreen(playerOpen && !player.audioOnlyDownload, landscape)
     SideEffect { if (!pip.isInPictureInPictureMode) fullscreenBeforePip.value = showFullscreen }
     LaunchedEffect(showFullscreen) { player.fullscreen = showFullscreen }
     SystemBarsHidden(showFullscreen || tabletop || (tv && playerOpen) || pip.isInPictureInPictureMode)
-    // A vertical video's fullscreen stays upright, and every video's on a near-square phone (Fullscreen.kt).
+
     fun toggleFullscreen() = if (showFullscreen) orientation.exitFullscreen() else orientation.enterFullscreen(vertical = player.videoAspect < 1f)
 
     fun showChannel(url: String) {
-        // From the player: minimize it so the channel page is visible.
+
         player.expanded = false
         if (channelState?.url != url) channelState = ChannelState(url, scope)
         playlistOverChannel = false
         openChannel = url
     }
 
-    // A YouTube link from another app (IncomingLinks, GitHub #59): routed like a description link.
     LaunchedEffect(IncomingLinks.pending) {
         val url = IncomingLinks.pending ?: return@LaunchedEffect
         IncomingLinks.pending = null
@@ -547,31 +517,29 @@ fun MyTubeApp() {
                 search.submit(target.query)
                 openHistory = false; openDownloads = false; openPlaylist = null; openChannel = null; tab = Tab.Search
             }
-            // Never handed back to ACTION_VIEW: with nbtube as YouTube's default it would come straight back here.
+
             is LinkTarget.Web -> player.actionMessage = str(R.string.app_link_unsupported)
         }
     }
 
-    /** ‹ / Back on Shorts: to the tab it was opened from, or back to the channel page a short came from. */
     fun leaveShorts() {
         val back = shortsBackTo
         shortsBackTo = null
         when {
             back == null -> tab = shortsFrom
-            // From another tab: leave() puts the feed back; the channel page shows over that tab again.
+
             !shortsListOnTab -> { tab = shortsFrom; showChannel(back) }
-            // From the channel page over a short: the page covers the feed's short again (paused first).
+
             else -> { showChannel(back); shorts.cover(true); shorts.closeList() }
         }
     }
 
-    // Shorts on a TV: the short and its glass bar's Like, so the remote can go between them.
     val shortFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     val shortsBarFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     var tvPlayerWasOpen by remember { mutableStateOf(false) }
     LaunchedEffect(tv && playerOpen) {
         if (tv && playerOpen) tvPlayerWasOpen = true
-        // Closing it puts the remote back on the card that opened the video (if it's still there).
+
         else if (tvPlayerWasOpen) { tvPlayerWasOpen = false; TvFocusMemory.opener?.focusWhenReady() }
     }
     BackHandler(enabled = player.expanded) { player.expanded = false }
@@ -583,11 +551,9 @@ fun MyTubeApp() {
     BackHandler(enabled = signingIn) { signingIn = false }
     BackHandler(enabled = !player.expanded && openChannel != null && !(playlistOverChannel && openPlaylist != null)) { openChannel = null }
     BackHandler(enabled = tab == Tab.Shorts && shorts.commentsOpen) { shorts.commentsOpen = false }
-    // Registered last so it wins: in fullscreen, Back returns to the portrait player first.
+
     BackHandler(enabled = showFullscreen) { orientation.exitFullscreen() }
 
-    // The open player's bar (PlayerBar.kt): its tools card / quality list close on Back, on a
-    // tap anywhere else, and whenever the player stops being the open portrait page.
     val playerBar = remember { PlayerBarState(scope) }
     BackHandler(enabled = playerBar.isOpen && playerOpen && !showFullscreen) { playerBar.closeAll() }
     LaunchedEffect(playerOpen, showFullscreen, player.sheet) {
@@ -596,9 +562,9 @@ fun MyTubeApp() {
 
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val density = LocalDensity.current
-    // 1 while Settings is open: the tab bar and mini-player sink out of sight, as Moodii's bar does under a page.
+
     val settingsAway by animateFloatAsState(if (settingsOpen) 1f else 0f, if (reduced) snap() else MoodiiSpatial(), label = "settingsAway")
-    // Scrolling down a list hides the floating tab bar; scrolling back up brings it back.
+
     var navHidden by remember { mutableStateOf(false) }
     val navAutoHide = remember(density) {
         NavAutoHide(with(density) { 24.dp.toPx() }, with(density) { 12.dp.toPx() })
@@ -627,9 +593,6 @@ fun MyTubeApp() {
         revealNav()
     }
 
-    // Shorts (Shorts.kt) play on their own players: the app's video pauses on the way in and
-    // carries on, from the same spot in the mini-player, on the way out (the author, 2026-10-28).
-    // One progress turns the tab bar into the glass bar: 620 ms in, 460 ms out, both moving at once.
     val shortsMorph = remember { androidx.compose.animation.core.Animatable(if (tab == Tab.Shorts) 1f else 0f) }
     var resumeMain by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(tab) {
@@ -646,7 +609,7 @@ fun MyTubeApp() {
             resumeMain = false
         }
     }
-    // Shorts turned off (account sheet) while it was the tab: back to where it was opened from.
+
     LaunchedEffect(ShortsSetting.enabled) { if (!ShortsSetting.enabled && tab == Tab.Shorts) tab = shortsFrom }
     LaunchedEffect(tab == Tab.Shorts) {
         if (tab == Tab.Shorts) shortsMorph.animateTo(1f, if (reduced) snap() else tween(ShortsEnterMs, easing = androidx.compose.animation.core.LinearEasing))
@@ -660,22 +623,19 @@ fun MyTubeApp() {
         shorts.mainBusy = { player.isBuffering }
     }
 
-    // Taps, back and opening a video set `expanded`; this turns that into the morph.
-    // Gesture releases settle themselves and are left alone (see PlayerMorph.animateTo).
     LaunchedEffect(player.expanded, player.current?.id) {
         when {
             player.current == null -> morph.progress.snapTo(0f)
-            // No morph on a TV: the player opens across the screen and closes to the corner card at once.
+
             tv -> morph.progress.snapTo(if (player.expanded) 1f else 0f)
             else -> morph.animateTo(player.expanded, reduced)
         }
     }
     val showPlayer by remember {
-        // Held until the morph has completely finished, so the video changes hands once.
+
         derivedStateOf { player.current != null && (player.expanded || morph.dragging || morph.progress.isRunning || morph.progress.value > 0f) }
     }
 
-    // A tab tapped (the pill or the rail): a re-tap backs out of a playlist / channel, else scrolls to the top.
     fun selectTab(selected: Tab) {
         when {
             selected == tab && playlistOverChannel && openPlaylist != null -> openPlaylist = null
@@ -693,38 +653,35 @@ fun MyTubeApp() {
         }
     }
 
-    // A channel opened from Shorts sits over the short, which waits paused.
     SideEffect { shorts.cover(tab == Tab.Shorts && openChannel != null) }
     BackHandler(enabled = tab == Tab.Shorts && shorts.channelMenu) { shorts.channelMenu = false }
 
     BoxWithConstraints(Modifier.fillMaxSize().themedPageBackground(c, c.surface, isDarkTheme())) {
-        // The open player's shape on this window (PlayerUi.kt): the phone page, or on a wide window
-        // Rail 3 — beside the rail on a tablet; across the whole screen, split at the fold, on an
-        // open foldable (option B: More videos on the left page, the rest on the right).
+
         val endInset = WindowInsets.safeDrawing.only(WindowInsetsSides.End).asPaddingValues().calculateEndPadding(LayoutDirection.Ltr)
         val playerLayout = when {
             !wide -> PlayerLayout.Phone
             windowLayout.foldX != null -> PlayerLayout.Book(with(density) { windowLayout.foldX.toDp() })
             else -> PlayerLayout.Tablet(moreWidth = ((maxWidth - RailWidth - railStart) * 0.38f).coerceIn(300.dp, 460.dp))
         }
-        // The player sits right of the rail on a tablet (the rail stays to leave by); elsewhere it takes the screen.
+
         val playerStart = if (playerLayout is PlayerLayout.Tablet) RailWidth + railStart else 0.dp
-        // How wide the video is: the left pane on a tablet, the whole screen otherwise.
+
         val stageWidth = when (playerLayout) {
             is PlayerLayout.Tablet -> maxWidth - playerStart - playerLayout.moreWidth
             else -> maxWidth
         }
         val stageFloor = maxOf(StageMinAspect, stageWidth / (maxHeight * StageMaxHeightShare))
         SideEffect { player.stageFloor = stageFloor }
-        // Both ends of the morph, from the same constants the mini-player and player use.
+
         val stageAspect = player.stageAspect
         val geometry = remember(constraints.maxWidth, constraints.maxHeight, stackBottom, statusTop, density, stageAspect, wide, playerStart, stageWidth, endInset) {
             with(density) {
-                // In the player's own space (it starts [playerStart] in on a tablet).
+
                 val left = playerStart.toPx()
                 val w = constraints.maxWidth.toFloat() - left
                 val h = constraints.maxHeight.toFloat()
-                // Wide: the mini-player is a card in the bottom-right corner (no tab pill under it).
+
                 val miniBottom = if (wide) h - stackBottom.toPx() else h - (stackBottom + NavHeight + MiniGap).toPx()
                 val miniW = minOf(w - 32.dp.toPx(), MiniWidth.toPx())
                 val miniLeft = if (wide) w - (16.dp + endInset).toPx() - miniW else (w - miniW) / 2f
@@ -750,8 +707,6 @@ fun MyTubeApp() {
         }
         SideEffect { morph.geometry = geometry }
 
-        // One video surface that moves between player, fullscreen and mini-player (never two
-        // at once), so the picture is never rebuilt and never blinks back to the thumbnail.
         val sharedSurface = remember(player) {
             androidx.compose.runtime.movableContentOf { m: Modifier -> VideoSurface(player.controller, m) }
         }
@@ -760,14 +715,14 @@ fun MyTubeApp() {
             buildMap { player.queue.forEachIndexed { i, v -> putIfAbsent(v.id, i + 1) } }
         }
         CompositionLocalProvider(
-            // In picture-in-picture only the PiP view below shows the video.
+
             LocalVideoSurface provides if (pip.isInPictureInPictureMode) NoVideoSurface else sharedSurface,
             LocalPictureInPicture provides pip,
             LocalVideoMenu provides { optionsPlaylist = null; optionsFor = it },
             LocalSignInOpener provides { player.expanded = false; signingIn = true },
-            // Messages from a card (a reminder set or removed, Live.kt).
+
             LocalMessage provides { player.actionMessage = it },
-            // Swiping a card right queues it (Swipe.kt); a TV remote can't swipe.
+
             LocalQueueAdd provides if (tv) null else queueAdd,
             LocalQueueIndex provides queueIndex,
             LocalCurrentVideo provides player.current?.id,
@@ -781,16 +736,15 @@ fun MyTubeApp() {
             },
             LocalWindowLayout provides windowLayout,
         ) {
-        // Links in the player's comments (and description): read inside, so it sees the channel / search openers above.
+
         CompositionLocalProvider(LocalLinkOpener provides rememberLinkOpener(player)) {
         Box(
             Modifier
                 .padding(start = pagesStart)
-                // The floating tab bar steps out on scroll; a slide-up bar (the rail on wide windows) stays.
+
                 .then(if (!wide && tab != Tab.Shorts) Modifier.nestedScroll(navAutoHideScroll) else Modifier),
         ) {
-        // Direct tab content: no cross-fade recomposing the outgoing and incoming pages together.
-        // Switching tabs is a single composition swap; kept scroll states restore the place at once.
+
         val openSettings = { settingsStart = null; settingsOpen = true }
         val openAccount = {
             if (Account.signedIn && !GuestMode.active) {
@@ -848,7 +802,6 @@ fun MyTubeApp() {
                 )
         }
 
-        // Full watch history page (opened from Library's "History ›" header link).
         AnimatedVisibility(
             visible = openHistory,
             enter = if (reduced) fadeIn(snap()) else slideInHorizontally(tween(340, easing = Motion.Emphasized)) { it } + fadeIn(tween(120)),
@@ -859,7 +812,6 @@ fun MyTubeApp() {
             }
         }
 
-        // YouTube's notification history, opened from Home's bell.
         AnimatedVisibility(
             visible = openNotifications,
             enter = if (reduced) fadeIn(snap()) else slideInHorizontally(tween(340, easing = Motion.Emphasized)) { it } + fadeIn(tween(120)),
@@ -884,7 +836,6 @@ fun MyTubeApp() {
             }
         }
 
-        // Library › Downloads, sliding in like History.
         AnimatedVisibility(
             visible = openDownloads,
             enter = if (reduced) fadeIn(snap()) else slideInHorizontally(tween(340, easing = Motion.Emphasized)) { it } + fadeIn(tween(120)),
@@ -898,28 +849,26 @@ fun MyTubeApp() {
             }
         }
 
-        // A playlist opens as a page over the tabs (slides in from the right).
         AnimatedVisibility(
             visible = openPlaylist != null,
             modifier = Modifier.zIndex(if (playlistOverChannel) 1f else 0f),
             enter = if (reduced) fadeIn(snap()) else slideInHorizontally(tween(340, easing = Motion.Emphasized)) { it } + fadeIn(tween(120)),
             exit = if (reduced) fadeOut(snap()) else slideOutHorizontally(tween(300, easing = Motion.Emphasized)) { it } + fadeOut(tween(220)),
         ) {
-            // Back sets openPlaylist to null at once, but the page is still sliding away: it keeps showing the
-            // playlist it had until the slide is over (it went blank on the first frame, so leaving had no animation).
+
             val shown = remember { LastPlaylist() }
             if (openPlaylist != null && playlistFeed != null) { shown.playlist = openPlaylist; shown.feed = playlistFeed }
             val pl = shown.playlist
             val feed = shown.feed
             if (pl != null && feed != null) Box(Modifier.tvPage(toRail = true)) {
-                // Watch later and the account's own playlists can lose videos (#65 / #85); the account refuses any other.
+
                 val editable = LocalPlaylists.isLocal(pl.id) ||
                     (Account.signedIn && (pl.id == "WL" || lib.playlists.any { it.id == pl.id }))
                 PlaylistScreen(
                     pl, feed, contentPadding, onBack = { openPlaylist = null }, onOpen = player::open,
                     onPlayAll = { shuffle, f ->
                         val token = player.playAll(f.videos.filterNot(Dismissed::hides), shuffle)
-                        // Play starts at once; remaining pages join the queue as they land.
+
                         f.loadAll { added -> player.appendPlayAll(token, added.filterNot(Dismissed::hides), shuffle) }
                     },
                     onDownloadAll = { videos, height ->
@@ -934,7 +883,6 @@ fun MyTubeApp() {
             }
         }
 
-        // A channel opens the same way, over everything below the mini-player.
         AnimatedVisibility(
             visible = openChannel != null,
             enter = if (reduced) fadeIn(snap()) else slideInHorizontally(tween(340, easing = Motion.Emphasized)) { it } + fadeIn(tween(120)),
@@ -943,7 +891,7 @@ fun MyTubeApp() {
             channelState?.let { ch -> Box(Modifier.tvPage(toRail = true)) {
                 ChannelScreen(
                     ch, contentPadding, onBack = { openChannel = null },
-                    // A video from a channel opened in Shorts plays in the app's player: Shorts closes.
+
                     onOpen = { v -> if (tab == Tab.Shorts) tab = shortsFrom; player.open(v) },
                     onOpenShorts = ::openShorts,
                     onOpenPlaylist = { playlistOverChannel = true; openPlaylist = it },
@@ -953,8 +901,7 @@ fun MyTubeApp() {
         }
 
         }
-        // Wide windows: the tabs in a rail down the left (Rail.kt). Under the player, which covers it
-        // on an open foldable and stands beside it on a tablet.
+
         if (showRail) {
             NavRail(
                 selected = tab,
@@ -964,9 +911,6 @@ fun MyTubeApp() {
             )
         }
 
-        // Ledgii's bottom vignette: the page color fades in over the last 130 dp (plus the
-        // system bar), so content dissolves behind the mini-player and tab bar instead of
-        // running hard into them. Drawn only — it never intercepts touches.
         val pageColor = c.surface
         val vignette = remember(pageColor) { vignetteBrush(pageColor, opaqueAtTop = false) }
         Box(
@@ -974,16 +918,15 @@ fun MyTubeApp() {
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .height(navBottom + 24.dp)
-                // Not over a short: the video runs to the screen's edge.
+
                 .graphicsLayer { alpha = 1f - shortsMorph.value }
                 .drawBehind { drawRect(vignette) },
         )
-        // Swiping home from here never scrolls the page (the tab bar above still wins its taps).
+
         BottomGestureGuard(Modifier.align(Alignment.BottomCenter))
 
         if (hasMini) {
-            // Swipe up expands (the morph); swipe down follows the finger and, past a
-            // threshold or with a flick, slides the mini-player away and stops playback.
+
             val dismiss = remember { androidx.compose.animation.core.Animatable(0f) }
             LaunchedEffect(player.current?.id) { dismiss.snapTo(0f) }
             val dismissDistance = with(density) { 56.dp.toPx() }
@@ -992,24 +935,20 @@ fun MyTubeApp() {
                 onExpand = { player.expanded = true },
                 showVideo = !showPlayer && !showFullscreen,
                 modifier = Modifier
-                    // Wide: a card in the bottom-right corner (no tab pill under it; the rail has the tabs).
+
                     .align(if (wide) Alignment.BottomEnd else Alignment.BottomCenter)
                     .padding(start = 16.dp, end = 16.dp + if (wide) endInset else 0.dp, bottom = if (wide) stackBottom else stackBottom + NavHeight + MiniGap)
                     .widthIn(max = MiniWidth)
-                    // Fades as the video grows out of it; slides and fades as it's dismissed or the tab bar hides.
+
                     .graphicsLayer {
                         val away = maxOf(settingsAway, navHiddenAmount)
                         translationY = dismiss.value + away * (MiniHeight + MiniGap + NavHeight + stackBottom + 24.dp).toPx()
-                        // Hidden for the whole morph: the shrinking page draws the mini-player
-                        // itself (it stays touchable underneath, so taps still work mid-collapse).
+
                         alpha = (if (showPlayer) 0f else 1f) * (1f - (dismiss.value / (dismissDistance * 1.6f)).coerceIn(0f, 1f)) * (1f - away)
                     }
                     .draggable(
                         state = rememberDraggableState { delta ->
-                            // Once a gesture drives the morph it stays on the morph: switching to
-                            // the dismiss slide mid-gesture (up a little, then back down) never
-                            // settled the morph, which then stayed "dragging" at its mini end —
-                            // a dead mini-player and live player-bar buttons under the tabs.
+
                             if (!morph.dragging && morph.progress.value <= 0f && (delta > 0f || dismiss.value > 0f)) {
                                 scope.launch { dismiss.snapTo((dismiss.value + delta).coerceAtLeast(0f)) }
                             } else {
@@ -1035,7 +974,6 @@ fun MyTubeApp() {
             )
         }
 
-        // The player morphs out of (and back into) the mini-player; see PlayerMorph.
         if (showPlayer && !showFullscreen && !tabletop && !tv) {
             Box(Modifier.padding(start = playerStart)) {
                 PlayerScreen(
@@ -1043,7 +981,7 @@ fun MyTubeApp() {
                     onOpen = player::open,
                     onCollapse = { player.expanded = false },
                     onFullscreen = { toggleFullscreen() },
-                    // With the controls on the video there's no bar over the player (it steps down below).
+
                     bottomClearance = if (PlayerControls.inBar) stackBottom + NavHeight + PlayerBarRaise + 16.dp else stackBottom + 16.dp,
                     layout = playerLayout,
                     statusBleed = playerStart,
@@ -1052,16 +990,13 @@ fun MyTubeApp() {
             }
         }
 
-        // Over the player: while it's open the nav pill is the player's own bar (NavBar.kt).
-        // It steps down out of the way of the comments panel (its composer sits there).
         val barAside by animateFloatAsState(
             if (player.sheet.isPanel && playerOpen) 1f else 0f,
             if (reduced) snap() else tween(280, easing = Motion.Emphasized), label = "barAside",
         )
-        // With the controls on the video (PlayerControls) the open player has no bar:
-        // the tabs step down as it opens and come back up as it collapses.
+
         val navAway = { maxOf(settingsAway, navHiddenAmount, if (PlayerControls.inBar) barAside else maxOf(barAside, ramp(morph.progress.value, 0f, 0.5f))) }
-        // A tap anywhere outside the open card / list closes it (and goes no further).
+
         if (playerBar.isOpen && playerOpen) {
             Box(
                 Modifier.fillMaxSize().pointerInput(playerBar) {
@@ -1076,11 +1011,9 @@ fun MyTubeApp() {
                 },
             )
         }
-        // A wide window has the rail for its tabs, so there the pill is only ever the open player's bar,
-        // centred on the screen as everywhere (the author, 2026-11-02). It fades in as the player opens.
+
         if (!tabletop && !tv && (!wide || (PlayerControls.inBar && showPlayer && !showFullscreen))) Box(Modifier.fillMaxSize()) {
-            // Full-width docked YouTube bottom navigation bar backdrop at rest; fades away as the
-            // bar morphs into the floating player controls or switches to Shorts.
+
             if (!wide) {
                 Box(
                     Modifier
@@ -1108,22 +1041,18 @@ fun MyTubeApp() {
                 onFullscreen = { toggleFullscreen() },
                 shorts = { shortsMorph.value },
                 tabsEnabled = !shortsShown && !wide,
-                // The fade is the bar's own (NavPill puts it on the bar's layer): alpha on this slot-sized
-                // layer would crop the player's bar, which stands taller than the slot.
+
                 fade = { (1f - navAway()) * if (wide) ramp(morph.progress.value, 0.55f, 0.95f) else 1f },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(start = 16.dp, end = 16.dp, bottom = stackBottom)
                     .graphicsLayer {
-                        // Moved fully off screen, so it can't catch touches meant for the composer.
+
                         translationY = navAway() * (NavHeight + PlayerBarRaise + stackBottom + 24.dp).toPx()
                     },
             )
         }
 
-        // The tab bar's Shorts form: ‹ and the glass pill, out of the tab bar's own spot. It steps
-        // down out of the way of the comments panel (its composer sits there), as the player's bar does.
-        // Wide windows: the glass bar (and its channel card) stand in the margin beside the short (Shorts.kt).
         val shortsSide = shortsMargin(windowLayout, maxWidth, maxHeight)
         Box(Modifier.align(Alignment.BottomStart).padding(start = shortsSide?.first ?: 0.dp).width(shortsSide?.second ?: maxWidth).fillMaxHeight()) {
             if (shortsShown) {
@@ -1159,8 +1088,6 @@ fun MyTubeApp() {
             with(density) { TabletopPlayer(player, foldTop = fold.start.toDp(), foldBottom = fold.endInclusive.toDp()) }
         }
 
-        // Settings comes forward as Moodii's pages do (the author, 2026-11-02): a little scale and rise on Moodii's
-        // spatial spring while it fades in, so the app behind seems to recede (its tab bar and mini-player sink away).
         AnimatedVisibility(
             visible = settingsOpen,
             enter = if (reduced) fadeIn(snap()) else
@@ -1177,7 +1104,7 @@ fun MyTubeApp() {
                 onOpenDownloads = { showDownloads() },
                 onSignedOut = { lib.reset(); player.refreshAccountState() },
                 channels = lib.channels,
-                // Wide: the categories on the left, the open one on the right (list-detail).
+
                 wide = wide,
             ) }
         }
@@ -1191,7 +1118,7 @@ fun MyTubeApp() {
                 onCancel = { signingIn = false },
             )
         }
-        // The account switcher (the header avatar's double tap, or Settings › Account).
+
         if (AccountSwitcher.open) AccountSwitcherSheet(
             onDismiss = { AccountSwitcher.open = false },
             onAdd = { AccountSwitcher.open = false; signingIn = true },
@@ -1201,7 +1128,7 @@ fun MyTubeApp() {
             PlayerSheet.Quality -> QualitySheet(player, onDismiss = { player.sheet = null })
             PlayerSheet.Speed -> SpeedSheet(player, onDismiss = { player.sheet = null })
             PlayerSheet.Audio -> AudioSheet(player, onDismiss = { player.sheet = null })
-            PlayerSheet.Comments, PlayerSheet.Transcript, PlayerSheet.Chat -> Unit // a panel inside the player (PlayerScreen)
+            PlayerSheet.Comments, PlayerSheet.Transcript, PlayerSheet.Chat -> Unit
             PlayerSheet.Captions -> CaptionsSheet(player, onDismiss = { player.sheet = null }, onTranscript = { player.sheet = PlayerSheet.Transcript })
             PlayerSheet.Queue -> QueueSheet(player, onDismiss = { player.sheet = null })
             null -> Unit
@@ -1231,16 +1158,14 @@ fun MyTubeApp() {
                 onDismiss = { trailPickerFor = null },
             )
         }
-        // No taller than the comments panel opens (the author): its top rests just under the video.
+
         player.playlistTarget?.let { video -> SaveToPlaylistSheet(player, video, maxHeight = maxHeight - panelRestTop(player)) }
         player.downloadTarget?.let { video -> DownloadSheet(video, player, onDismiss = { player.downloadTarget = null }) }
-        // Confirmations ("Added to queue") when the full player isn't showing its own.
+
         if (!showPlayer) {
             QueueMessage(player, Modifier.align(Alignment.BottomCenter).padding(bottom = stackBottom + NavHeight + (if (hasMini) MiniHeight + MiniGap else 0.dp) + 12.dp))
         }
-        // Picture-in-picture: the window is just the video, over everything (kept composed
-        // underneath, so expanding returns to exactly where things were). No app controls or
-        // captions here: the system draws the PiP controls (rewind, play/pause, forward).
+
         if (pip.isInPictureInPictureMode) {
             Box(
                 Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) {
@@ -1254,7 +1179,7 @@ fun MyTubeApp() {
                 },
             ) {
                 Box(Modifier.fillMaxSize().aspectFit(player.videoAspect)) {
-                    // A sound-only download: its thumbnail, never the last video's frozen frame.
+
                     if (player.audioOnlyDownload) Thumbnail(player.current?.let(Downloads::withLocalThumb)?.thumbnail, Modifier.fillMaxSize(), radius = 0)
                     else sharedSurface(Modifier.fillMaxSize())
                 }
@@ -1295,16 +1220,13 @@ private fun QueueMessage(player: PlayerState, modifier: Modifier) {
     }
 }
 
-/** Moodii's spatial spring (Motion.spatial there): the default for anything that moves in space. */
 private fun <T> MoodiiSpatial() = spring<T>(dampingRatio = 0.86f, stiffness = 650f)
 
-/** The playlist page's last contents, kept while it slides away after Back (see the playlist overlay). */
 private class LastPlaylist {
     var playlist: PlaylistRef? = null
     var feed: FeedState? = null
 }
 
-/** Which launcher shortcut was tapped, once the page is up. */
 private object AppShortcuts {
     var pending by mutableStateOf<String?>(null)
 }

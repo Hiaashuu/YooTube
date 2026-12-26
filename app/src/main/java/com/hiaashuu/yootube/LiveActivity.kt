@@ -269,7 +269,7 @@ class LiveActivity(
             .putExtra(LiveControls.EXTRA_OPEN, true)
         return Notification.Builder(service, LiveControls.CHANNEL)
             // The chip shows the small icon: nbtube's glyph while playing, the pause glyph while paused.
-            .setSmallIcon(if (playing) R.drawable.ic_stat_nbtube else androidx.media3.session.R.drawable.media3_icon_pause)
+            .setSmallIcon(if (playing) R.drawable.ic_stat_yootube else androidx.media3.session.R.drawable.media3_icon_pause)
             .setColor(service.getColor(R.color.brand))
             .setContentTitle(title.ifEmpty { str(R.string.app_name) })
             .apply { if (!channel.isNullOrEmpty()) setContentText(channel) }

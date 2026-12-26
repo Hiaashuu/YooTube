@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- YooTube Knowledge Vault (P2): local-only search, export and deletion across notes, trails, playlists and history. -->
+
     <string name="vault_title">Knowledge Vault</string>
     <string name="vault_tile_subtitle">Notes, moments and trails on this phone</string>
     <string name="vault_subtitle">Private on this phone · nothing is uploaded</string>

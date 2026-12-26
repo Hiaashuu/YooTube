@@ -84,14 +84,14 @@
     <string name="settings_chapters_open_line">अध्याय चुनने पर सूची खुली रहती है, ताकि एक से दूसरे पर जा सकें</string>
     <string name="settings_auto_pip_title">बाहर जाने पर पिक्चर-इन-पिक्चर</string>
     <string name="settings_auto_pip_line">वीडियो चलते हुए होम पर जाने से वह एक छोटी विंडो में चलता रहता है</string>
-    <!-- Settings › Playback: playback controls as a live activity (Android's Live Updates) while the app is off screen. -->
+
     <string name="settings_live_title">लाइव गतिविधि</string>
     <string name="settings_live_line">वीडियो चलते समय YooTube से बाहर जाने पर उसके कंट्रोल स्टेटस बार और लॉक स्क्रीन पर रहते हैं</string>
     <string name="settings_live_needs">Android 16 QPR1 या नया ज़रूरी है</string>
     <string name="settings_live_refused">यह फ़ोन इसे सिर्फ़ सामान्य सूचना की तरह दिखाता है, इसलिए सिर्फ़ मीडिया कंट्रोल रहते हैं</string>
     <string name="settings_live_allow_title">लाइव अपडेट की अनुमति दें</string>
     <string name="settings_live_allow_line">Android की सेटिंग में YooTube के लिए लाइव अपडेट बंद हैं</string>
-    <!-- Only for Settings' search: other words people use for it. -->
+
     <string name="settings_live_words">लाइव अपडेट, Now Bar, स्टेटस बार, लॉक स्क्रीन</string>
     <string name="settings_swipe_brightness_title">स्वाइप करके ब्राइटनेस बदलें</string>
     <string name="settings_swipe_brightness_line">फ़ुलस्क्रीन में वीडियो के बाईं ओर ऊपर या नीचे स्वाइप करें।</string>
@@ -99,7 +99,7 @@
     <string name="settings_swipe_volume_line">फ़ुलस्क्रीन में वीडियो के दाईं ओर ऊपर या नीचे स्वाइप करें।</string>
     <string name="settings_pinch_zoom_title">फ़ुलस्क्रीन में ज़ूम करने के लिए चुटकी लगाएँ</string>
     <string name="settings_pinch_zoom_line">स्क्रीन भरने के लिए बाहर की ओर चुटकी लगाएँ, पूरा वीडियो देखने के लिए अंदर की ओर। बंद होने पर ऊपर का आस्पेक्ट अनुपात बना रहता है।</string>
-    <!-- Only for Settings' search: other words people use for them. -->
+
     <string name="settings_swipe_words">जेस्चर, स्वाइप, ब्राइटनेस, चमक, वॉल्यूम, आवाज़</string>
     <string name="settings_background_play_title">बैकग्राउंड में चलाएं</string>
     <string name="settings_background_play_on">YooTube छोड़ने या स्क्रीन बंद होने पर भी चलता रहता है</string>
@@ -112,7 +112,7 @@
     <string name="settings_open_links_step1_line">डिफ़ॉल्ट रूप से खोलें › आपके ब्राउज़र में, या समर्थित लिंक खोलें बंद करें</string>
     <string name="settings_open_links_step2_title">2. YooTube में खुलने दें</string>
     <string name="settings_open_links_step2_line">डिफ़ॉल्ट रूप से खोलें › लिंक जोड़ें › सभी चुनें</string>
-    <!-- The problem report (GitHub #102): the player's button and the note under a video that won't start. -->
+
     <string name="report_send">रिपोर्ट भेजें</string>
     <string name="report_email_prompt">क्या हुआ? (वैकल्पिक, किसी भी भाषा में)</string>
     <string name="report_stuck">यह वीडियो शुरू होने में बहुत समय ले रहा है।</string>

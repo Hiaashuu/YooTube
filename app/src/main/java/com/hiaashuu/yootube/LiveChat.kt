@@ -88,21 +88,9 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-/*
- * Live chat (0.6.8, docs/design/live-streams.html screens 2, 4 and the fullscreen column), read from YouTube's web
- * endpoints like the comments (CommentFeed): the watch page's `conversationBar.liveChatRenderer` gives the first
- * token ([LiveChatFeed.entryFrom]); `live_chat/get_live_chat` answers a page of messages and the next token with how
- * long to wait (10 s signed out); a past stream's chat replays through `live_chat/get_live_chat_replay` with the
- * player's position (`playerOffsetMs`), each message carrying its `videoOffsetTimeMsec`. All of it works signed out
- * (probed 2026-11-26); writing needs the account (`live_chat/send_message` with the params YouTube puts in the chat's
- * input box). Captures: live_chat_next.json, live_chat.json, live_chat_replay.json (test resources).
- */
-
-/** The watch page's word on a video's chat: its first [token], a [replay] of a past stream, or [off]. */
 @Immutable
 data class LiveChatEntry(val token: String?, val replay: Boolean, val off: Boolean)
 
-/** A piece of a chat message: words, or one of YouTube's emoji (custom ones are pictures). */
 @Immutable
 sealed interface ChatRun {
     data class Words(val text: String) : ChatRun
@@ -119,22 +107,21 @@ data class ChatMessage(
     val runs: List<ChatRun>,
     val role: ChatRole = ChatRole.None,
     val verified: Boolean = false,
-    /** A member's badge picture. */
+
     val badge: String? = null,
-    /** A Super Chat / Sticker's amount ("$5.00"). */
+
     val amount: String? = null,
-    /** A Super Chat's colours (ARGB), header then body. */
+
     val paidColors: Pair<Int, Int>? = null,
-    /** A membership event's headline ("New member", "Member for 6 months"). */
+
     val headline: String? = null,
     val sticker: String? = null,
-    /** Replays: where in the video it was sent. */
+
     val offsetMs: Long = -1,
-    /** The author's channel, for a moderator's "remove everything by this person". */
+
     val authorChannelId: String? = null,
 )
 
-/** One answer from YouTube's chat endpoints. */
 data class ChatPage(
     val added: List<ChatMessage>,
     val removed: Set<String>,
@@ -148,7 +135,7 @@ data class ChatPage(
 )
 
 object LiveChatFeed {
-    /** From the watch (`next`) page: the chat's first token, or why there's none. Null = no chat at all (a plain video). */
+
     internal fun entryFrom(watch: JSONObject): LiveChatEntry? {
         val bar = watch.optJSONObject("contents")?.optJSONObject("twoColumnWatchNextResults")?.optJSONObject("conversationBar") ?: return null
         bar.optJSONObject("liveChatRenderer")?.let { chat ->
@@ -157,12 +144,11 @@ object LiveChatFeed {
             }
             return LiveChatEntry(token, replay = chat.optBoolean("isReplay"), off = token == null)
         }
-        // "Chat is disabled for this live stream." / "Live chat replay was turned off for this video."
+
         if (bar.optJSONObject("conversationBarRenderer") != null) return LiveChatEntry(null, replay = false, off = true)
         return null
     }
 
-    /** "1,022" from the watch page's live view count (`videoViewCountRenderer` with isLive), or -1. */
     internal fun watchingFrom(root: JSONObject): Long {
         var found = -1L
         root.walk { key, obj ->
@@ -184,12 +170,10 @@ object LiveChatFeed {
         )
     }
 
-    /** The current watching count (`updated_metadata`), or -1. */
     suspend fun watching(videoId: String): Long = withContext(Dispatchers.IO) {
         watchingFrom(InnerTube.postAny("updated_metadata", JSONObject().put("videoId", videoId)))
     }
 
-    /** Sends [text] as the account; YouTube answers with the message as it shows it. */
     suspend fun send(params: String, text: String): ChatMessage? = withContext(Dispatchers.IO) {
         val body = JSONObject()
             .put("params", params)
@@ -238,7 +222,7 @@ object LiveChatFeed {
                 } else action(a, -1L)
             }
         }
-        // Top chat / Live chat: the first answer's header has the full tokens (the watch page's are only stubs).
+
         var top: String? = null
         var all: String? = null
         cont.optJSONObject("header")?.findObject("sortFilterSubMenuRenderer")?.optJSONArray("subMenuItems")?.let { items ->
@@ -279,7 +263,7 @@ object LiveChatFeed {
         val photo = (o.optJSONObject("authorPhoto") ?: o.optJSONObject("header")?.findObject("authorPhoto"))?.thumbnails()?.lastOrNull()
         val runs = runsOf(o.optJSONObject("message"))
         val channelId = o.optString("authorExternalChannelId").ifBlank { null }
-        // A Super Chat without its colours (missing fields read as 0, see-through): YouTube's blue tier.
+
         fun color(name: String) = o.optLong(name).toInt().takeIf { it != 0 } ?: 0xFF1E88E5.toInt()
         return when (key) {
             "liveChatTextMessageRenderer" -> if (runs.isEmpty()) null else ChatMessage(id, author, photo, runs, role, verified, badge, offsetMs = offset)
@@ -335,33 +319,27 @@ object LiveChatFeed {
     }
 }
 
-/**
- * The open video's chat: polled only while something shows it ([attach]: the card, the panel, the fullscreen
- * column), so a stream left in the background costs no chat requests. Live: each page's messages are let out
- * evenly over the wait YouTube asks for, so they tick in rather than land ten at a time. Replay: the messages up
- * to the player's position, fetched ahead as it plays; a seek outside what's fetched starts over there.
- */
 class LiveChatState(private val scope: CoroutineScope, private val position: () -> Long) {
     var videoId: String? = null
         private set
     var entry by mutableStateOf<LiveChatEntry?>(null)
         private set
-    /** Oldest first, at most [MAX]. */
+
     val messages = mutableStateListOf<ChatMessage>()
-    /** Top chat (YouTube's default; potential spam held back) rather than All. */
+
     var top by mutableStateOf(true)
         private set
-    /** Both tokens known: the Top / All switch shows. */
+
     var canSwitch by mutableStateOf(false)
         private set
     var loading by mutableStateOf(false)
         private set
     var error by mutableStateOf<String?>(null)
         private set
-    /** Signed in and YouTube offered the input box. */
+
     var canSend by mutableStateOf(false)
         private set
-    /** Why there's no input box (members only, subscribers only…), YouTube's words. */
+
     var inputNote by mutableStateOf<String?>(null)
         private set
     var draft by mutableStateOf("")
@@ -369,7 +347,7 @@ class LiveChatState(private val scope: CoroutineScope, private val position: () 
         private set
     var sendError by mutableStateOf<String?>(null)
         private set
-    /** The current watching count (refreshed while shown), -1 = not known. */
+
     var watching by mutableLongStateOf(-1L)
         private set
 
@@ -395,7 +373,6 @@ class LiveChatState(private val scope: CoroutineScope, private val position: () 
         sendParams = null; topToken = null; allToken = null; next = null
     }
 
-    /** The watch page said what [id]'s chat is (CommentFeed). */
     fun use(id: String, entry: LiveChatEntry?, watching: Long) {
         if (id != videoId) return
         this.entry = entry
@@ -403,7 +380,6 @@ class LiveChatState(private val scope: CoroutineScope, private val position: () 
         restart()
     }
 
-    /** Something shows the chat: polling runs while anything does. Returns the detach. */
     fun attach(): () -> Unit {
         users++
         if (users == 1) restart()
@@ -468,7 +444,7 @@ class LiveChatState(private val scope: CoroutineScope, private val position: () 
                 AppLog.w("MyTube", "live chat for $id: ${e.javaClass.simpleName} (${failures})")
                 if (messages.isEmpty()) error = str(R.string.live_chat_failed)
                 loading = false
-                // A kept token can expire (the chat was off screen for a while): start over from the chat's own.
+
                 if (failures == 2) { next = null; token = (if (top) topToken else allToken) ?: first; firstPage = messages.isEmpty() }
                 delay((5_000L * failures).coerceAtMost(30_000L))
                 continue
@@ -479,9 +455,9 @@ class LiveChatState(private val scope: CoroutineScope, private val position: () 
             take(page)
             val wait = page.timeoutMs.coerceIn(1_500L, 12_000L)
             if (firstPage) {
-                // The watch page's stub token is Top chat; All was asked for: the first answer's own All token.
+
                 if (!top && allToken != null && token != allToken) { token = allToken!!; continue }
-                // The chat so far, all at once.
+
                 page.added.forEach(::add)
                 firstPage = false
             }
@@ -492,8 +468,7 @@ class LiveChatState(private val scope: CoroutineScope, private val position: () 
             }
             token = next!!
             var waited = 0L
-            // Only what isn't shown yet (the first page's, or a message just sent, is), let out over the wait so they
-            // tick in (each page holds ~10 s of chat).
+
             val fresh = page.added.filter { m -> messages.none { it.id == m.id } }
             if (fresh.isNotEmpty()) {
                 val step = (wait / fresh.size).coerceAtMost(1_000L)
@@ -513,10 +488,10 @@ class LiveChatState(private val scope: CoroutineScope, private val position: () 
         var fetchedAt = 0L
         while (scope.isActiveFor(id)) {
             val at = position()
-            // Starting over: nothing asked yet, or a seek outside what's fetched.
+
             val restart = token == null || at < from - 2_000L || (!done && at > until + 30_000L)
             if (restart) { fetched.clear(); seen.clear(); token = (if (top) topToken else allToken) ?: first; until = -1L; from = at; done = false }
-            // Ahead as it plays, at most every 3 s (a quiet stretch answers with nothing, and would be asked again at once).
+
             val now = android.os.SystemClock.elapsedRealtime()
             if (!done && (restart || at > until - 15_000L) && (restart || now - fetchedAt >= 3_000L)) {
                 fetchedAt = now
@@ -538,15 +513,14 @@ class LiveChatState(private val scope: CoroutineScope, private val position: () 
                     fetched += fresh
                     fetched.sortBy { it.offsetMs }
                 }
-                // A long replay: what's well behind the player goes (a seek back there fetches it again).
+
                 if (fetched.size > REPLAY_KEPT) {
                     val drop = fetched.size - REPLAY_KEPT
                     fetched.subList(0, drop).onEach { seen.remove(it.id) }.clear()
                     from = fetched.first().offsetMs
                 }
                 from = minOf(from, fetched.firstOrNull()?.offsetMs ?: at)
-                // A page reaches at least this far: what it held, or (a quiet stretch) the next few seconds.
-                // (A quiet stretch moves it past the 15 s look-ahead, so a paused player doesn't ask again every 3 s: Neon.)
+
                 until = maxOf(until, fetched.lastOrNull()?.offsetMs ?: at, if (page.added.isEmpty()) maxOf(until, at) + 20_000L else at)
                 if (page.next == null) done = true else token = page.next
             }
@@ -568,7 +542,7 @@ class LiveChatState(private val scope: CoroutineScope, private val position: () 
         if (text.isEmpty() || sending) return
         sending = true
         sendError = null
-        // Cancelled by the next video (clearFor); its answer only ever lands in this video's chat (Neon).
+
         sendJob = scope.launch {
             try {
                 val sent = LiveChatFeed.send(params, text)
@@ -593,9 +567,6 @@ class LiveChatState(private val scope: CoroutineScope, private val position: () 
     }
 }
 
-// ── UI ──────────────────────────────────────────────────────────────────────
-
-/** Keeps [state] polling while this is on screen. */
 @Composable
 fun AttachChat(state: LiveChatState) {
     DisposableEffect(state, state.videoId) {
@@ -604,7 +575,6 @@ fun AttachChat(state: LiveChatState) {
     }
 }
 
-/** The card under the video (screen 2): Live chat · Top chat, the newest messages ticking in; tap = the panel. */
 @Composable
 fun LiveChatCard(state: LiveChatState, onOpen: () -> Unit) {
     val entry = state.entry ?: return
@@ -642,7 +612,6 @@ fun LiveChatCard(state: LiveChatState, onOpen: () -> Unit) {
     }
 }
 
-/** The chat as a panel under the video (screen 4), the comments' shell: newest at the bottom, Jump to newest, the box to write in. */
 @Composable
 fun LiveChatPanel(state: LiveChatState, partialTop: Dp, onClose: () -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -667,7 +636,7 @@ fun LiveChatPanel(state: LiveChatState, partialTop: Dp, onClose: () -> Unit) {
         val list = rememberLazyListState()
         val scope = rememberCoroutineScope()
         val reversed = state.messages.asReversed()
-        // Index 0 is the newest, at the bottom: new messages keep the list there unless it was scrolled up.
+
         val away by remember { derivedStateOf { list.firstVisibleItemIndex > 2 } }
         Box(listModifier) {
             LazyColumn(state = list, reverseLayout = true, contentPadding = PaddingValues(top = 8.dp, bottom = 10.dp), modifier = Modifier.fillMaxWidth()) {
@@ -711,7 +680,6 @@ fun LiveChatPanel(state: LiveChatState, partialTop: Dp, onClose: () -> Unit) {
     }
 }
 
-/** Top chat · All, as a small segmented pill (the mockup's). */
 @Composable
 private fun ChatSwitch(state: LiveChatState) {
     val c = MaterialTheme.colorScheme
@@ -773,10 +741,6 @@ private fun ChatComposer(state: LiveChatState) {
     }
 }
 
-/**
- * The chat over the right edge of the fullscreen video (the author: yes to chat in fullscreen): the newest messages on a
- * dark fade, white words; touches pass through to the video.
- */
 @Composable
 fun LiveChatColumn(state: LiveChatState, modifier: Modifier = Modifier) {
     AttachChat(state)
@@ -790,7 +754,7 @@ fun LiveChatColumn(state: LiveChatState, modifier: Modifier = Modifier) {
             }
             .background(androidx.compose.ui.graphics.Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0f), 0.18f to Color.Black.copy(alpha = 0.72f), 1f to Color.Black.copy(alpha = 0.72f))),
     ) {
-        // The newest at the bottom; older ones run off the top (cut there, under a fade).
+
         Column(
             Modifier
                 .align(Alignment.BottomStart)
@@ -808,10 +772,8 @@ fun LiveChatColumn(state: LiveChatState, modifier: Modifier = Modifier) {
     }
 }
 
-/** YouTube's live red, kept in every theme (the badge means the same thing everywhere). */
 val LiveRed = Color(0xFFE6002E)
 
-/** One message: picture, name (coloured by role), words with emoji inline; Super Chats on their own colours. */
 @Composable
 fun ChatLine(m: ChatMessage, modifier: Modifier = Modifier, onDark: Boolean = false, compact: Boolean = false) {
     val c = MaterialTheme.colorScheme

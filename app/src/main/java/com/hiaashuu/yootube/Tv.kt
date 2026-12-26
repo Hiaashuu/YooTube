@@ -106,17 +106,6 @@ import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/**
- * Android TV (2026-11-07, the author: "let's build it"; mockup in docs/design/android-tv.html). On a TV the open
- * player is always this: the picture across the screen, driven by the remote. Nothing is touched, so none of the
- * phone's gestures exist here (morph, the playback pill, double tap, slides, PiP).
- *
- * Hidden controls: ◀ ▶ scrub the track (it comes up with the controls), OK plays / pauses — or skips a SponsorBlock
- * segment set to Ask while its pill shows — ▲ ▼ just bring the controls. Shown: the D-pad walks the controls; the
- * focused track scrubs by the seek step (×3 once a key is held), shows the storyboard frame it would land on and
- * seeks once the keys rest ([ScrubSettleMs]) or on OK. ▼ from the keys reaches More videos, which slides up.
- * Back steps out: a panel, a pending scrub, the controls, then the player (the mini-player card carries on).
- */
 @Composable
 fun TvPlayer(state: PlayerState, onClose: () -> Unit, onOpen: (VideoItem) -> Unit, onChannel: (String) -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -133,7 +122,7 @@ fun TvPlayer(state: PlayerState, onClose: () -> Unit, onOpen: (VideoItem) -> Uni
     val trackFocus = remember { FocusRequester() }
     val playFocus = remember { FocusRequester() }
     val panelKeys = remember { TvPanel.entries.associateWith { FocusRequester() } }
-    // Where focus goes once the controls are composed (they aren't while hidden, so nothing hidden can hold it).
+
     var focusNext by remember { mutableStateOf<FocusRequester?>(rootFocus) }
     LaunchedEffect(focusNext, shown) {
         val target = focusNext ?: return@LaunchedEffect
@@ -143,7 +132,6 @@ fun TvPlayer(state: PlayerState, onClose: () -> Unit, onOpen: (VideoItem) -> Uni
     fun reveal(target: FocusRequester) { shown = true; touched(); focusNext = target }
     fun hide() { shown = false; panel = null; inMore = false; focusNext = rootFocus }
 
-    // Each video starts with the controls up for a moment, play focused.
     LaunchedEffect(state.current?.id) { panel = null; scrubMs = null; reveal(playFocus) }
     LaunchedEffect(shown, state.isPlaying, touchedAt, panel, scrubMs, inMore) {
         if (shown && state.isPlaying && panel == null && scrubMs == null && !inMore) {
@@ -186,11 +174,11 @@ fun TvPlayer(state: PlayerState, onClose: () -> Unit, onOpen: (VideoItem) -> Uni
             .fillMaxSize()
             .background(Color.Black)
             .onPreviewKeyEvent { touched(); false }
-            // The remote stays in the player: the page under it is still composed, and focus walked off the last key into it.
+
             .trapFocus()
             .focusRequester(rootFocus)
             .focusable()
-            // Only reached with the controls hidden (or nothing else taking the key): the root holds focus then.
+
             .onKeyEvent { event -> if (shown) false else hiddenKey(event, state, onScrub = { side, held -> reveal(trackFocus); scrubStep(side, held) }, onShow = { reveal(playFocus) }) },
     ) {
         Box(Modifier.fillMaxSize().aspectFit(state.videoAspect)) {
@@ -210,7 +198,7 @@ fun TvPlayer(state: PlayerState, onClose: () -> Unit, onOpen: (VideoItem) -> Uni
             CircularProgressIndicator(color = Color.White, strokeWidth = 4.dp, modifier = Modifier.align(Alignment.Center).size(48.dp))
         }
         SkippedNote(state, Modifier.align(Alignment.TopCenter).padding(top = 24.dp))
-        // A segment set to Ask, controls hidden: OK skips it (as a TV app's Skip ad does).
+
         if (!shown) state.askSegment?.let { segment -> TvAskPill(segment, Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = 40.dp)) }
 
         if (shown || overlay > 0.01f) {
@@ -232,7 +220,7 @@ fun TvPlayer(state: PlayerState, onClose: () -> Unit, onOpen: (VideoItem) -> Uni
             enter = if (reduced) fadeIn(snap()) else slideInHorizontally(tween(320, easing = Motion.Emphasized)) { it / 3 } + fadeIn(tween(180)),
             exit = if (reduced) fadeOut(snap()) else slideOutHorizontally(tween(220, easing = Motion.Exit)) { it / 3 } + fadeOut(tween(160)),
         ) {
-            // Kept through the slide-out: the last panel stays drawn while it leaves.
+
             val shownPanel = remember { mutableStateOf(TvPanel.More) }
             panel?.let { shownPanel.value = it }
             TvSidePanel(state, shownPanel.value, onDone = ::closePanel, onSwitch = { panel = it }, onChannel = { url -> panel = null; onChannel(url) })
@@ -240,21 +228,18 @@ fun TvPlayer(state: PlayerState, onClose: () -> Unit, onOpen: (VideoItem) -> Uni
     }
 }
 
-/** On a TV, the feed card that opened the playing video: closing [TvPlayer] puts the remote back on it. */
 object TvFocusMemory {
     var opener: FocusRequester? = null
 }
 
-/** The controls stay up this long after the last key while playing (longer than the phone's: across the room). */
 private const val TvControlsHideMs = 5_000L
-/** A scrub seeks once ◀ ▶ have rested this long. */
+
 private const val ScrubSettleMs = 800L
 
 private enum class TvPanel { Speed, Quality, Audio, Captions, Chapters, More, Sleep }
 
 private fun KeyEvent.isOk() = key == Key.DirectionCenter || key == Key.Enter || key == Key.NumPadEnter
 
-/** A key with the controls hidden; true if it was used. */
 private fun hiddenKey(event: KeyEvent, state: PlayerState, onScrub: (side: Int, held: Boolean) -> Unit, onShow: () -> Unit): Boolean {
     val down = event.type == KeyEventType.KeyDown
     when {
@@ -295,7 +280,7 @@ private fun BoxScope.TvControls(
 ) {
     val c = MaterialTheme.colorScheme
     val reduced = rememberReducedMotion()
-    // The loaded details' copy when there is one: an item restored from the last session has no channel link or avatar.
+
     val details = state.details
     val item = details?.item?.takeIf { it.id == state.current?.id } ?: state.current ?: return
     Box(
@@ -309,7 +294,7 @@ private fun BoxScope.TvControls(
             ),
         ),
     )
-    // Title, channel and what's playing.
+
     Row(Modifier.align(Alignment.TopStart).padding(start = TvSide, end = TvSide, top = 30.dp), verticalAlignment = Alignment.CenterVertically) {
         ChannelAvatar(item.avatar, item.channel, size = 42)
         Spacer(Modifier.width(14.dp))
@@ -323,12 +308,11 @@ private fun BoxScope.TvControls(
         }
     }
 
-    // The bottom block: times, track, keys, and More videos peeking under them (all of it slides up when focused).
     val related = remember(state.related) { state.related.filterNot { Dismissed.hides(it) || FeedFilters.blocksChannel(it) }.take(24) }
     val density = LocalDensity.current
     var moreHeight by remember { mutableIntStateOf(0) }
     val rise by animateFloatAsState(if (inMore) 1f else 0f, if (reduced) snap() else spring(dampingRatio = 0.86f, stiffness = 420f), label = "tvMoreRise")
-    // The controls rise past the gradient with More videos: the picture dims behind them so they still read.
+
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = rise }.background(Color.Black.copy(alpha = 0.55f)))
     Column(
         Modifier
@@ -342,7 +326,7 @@ private fun BoxScope.TvControls(
         val shownMs = scrubMs ?: state.positionMs
         Row(Modifier.padding(horizontal = TvSide), verticalAlignment = Alignment.CenterVertically) {
             if (state.isLive) {
-                // Live: LIVE (red at the edge) and how far behind it the remote has gone.
+
                 LiveChip(state)
                 val behind = if (scrubMs != null) (state.liveEdgeMs - shownMs).coerceAtLeast(0L) else state.liveBehindMs
                 if (behind >= LiveBehindMs) Text("  " + behindText(behind), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
@@ -364,7 +348,7 @@ private fun BoxScope.TvControls(
         Spacer(Modifier.height(6.dp))
         TvTrack(state, shown, scrubMs, trackFocus, onScrub, onCommitScrub)
         Spacer(Modifier.height(14.dp))
-        // −10 · play · +10 in the middle; captions and speed to the left, chapters, next and ⋯ to the right.
+
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
@@ -426,19 +410,13 @@ private fun BoxScope.TvControls(
     }
 }
 
-/** Captions while the controls show: above their whole block (times, track, keys, hints). */
 private val CaptionsOverControls = 236.dp
 
-/** Room either side of the controls. */
 private val TvSide = 48.dp
 private val MoreLabelHeight = 24.dp
-/** How much of More videos shows under the keys before it's focused: its hints and the top of the cards. */
+
 private val MorePeek = 64.dp
 
-/**
- * The scrub track, focusable: thicker with a bigger knob while focused (its focus cue), ◀ ▶ move a pending
- * spot (the stretch it would jump over in primary at 45%, the storyboard frame over it), OK seeks at once.
- */
 @Composable
 private fun TvTrack(state: PlayerState, enabled: Boolean, scrubMs: Long?, focus: FocusRequester, onScrub: (Int, Boolean) -> Unit, onCommit: () -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -470,7 +448,7 @@ private fun TvTrack(state: PlayerState, enabled: Boolean, scrubMs: Long?, focus:
                             if (event.type == KeyEventType.KeyUp) { if (scrubMs != null) onCommit() else state.togglePlay() }
                             true
                         }
-                        // Leaving the track for the keys lands the scrub first.
+
                         event.key == Key.DirectionDown && event.type == KeyEventType.KeyDown -> { onCommit(); false }
                         else -> false
                     }
@@ -503,8 +481,7 @@ private fun TvTrack(state: PlayerState, enabled: Boolean, scrubMs: Long?, focus:
             }
             drawCircle(c.primary, radius = knob.toPx(), center = Offset(size.width * (landing ?: played), size.height / 2f))
         }
-        // Where the scrub would land: the storyboard frame and the time, floating over the knob (it takes no room,
-        // so the controls under it never move).
+
         if (scrubMs != null) {
             val frameW = 224.dp
             Column(
@@ -534,11 +511,6 @@ private fun TvTrack(state: PlayerState, enabled: Boolean, scrubMs: Long?, focus:
     }
 }
 
-/**
- * A round key on the overlay: the white glass tone, full primary while [filled] (a mode that's on). Focused it turns
- * solid white with a dark glyph (a filled one keeps its primary and grows): from across the room the remote's spot
- * has to be the first thing seen.
- */
 @Composable
 private fun TvKey(
     description: String,
@@ -569,11 +541,10 @@ private fun TvKey(
     ) { content(if (filled) c.onPrimary else if (focused) Color(0xFF111111) else Color.White) }
 }
 
-/** Play / pause: the full-primary circle a size up, a spinner while loading. */
 @Composable
 private fun TvPlayKey(state: PlayerState, enabled: Boolean, modifier: Modifier) {
     val c = MaterialTheme.colorScheme
-    // Already the brightest thing on screen: focused, it grows and glows in its own colour.
+
     var focused by remember { mutableStateOf(false) }
     val glow by animateFloatAsState(if (focused) 1f else 0f, tween(160), label = "tvPlayGlow")
     Box(
@@ -600,7 +571,6 @@ private fun TvPlayKey(state: PlayerState, enabled: Boolean, modifier: Modifier) 
     }
 }
 
-/** "◀ ▶ Seek": a keycap and what it does, under the keys. */
 @Composable
 private fun TvHint(cap: String, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -612,7 +582,6 @@ private fun TvHint(cap: String, label: String) {
     }
 }
 
-/** Related-video failure or empty notice with the same retry action as the phone player. */
 @Composable
 private fun TvRelatedNotice(text: String, onRetry: () -> Unit) {
     Row(
@@ -636,7 +605,6 @@ private fun TvRelatedNotice(text: String, onRetry: () -> Unit) {
     }
 }
 
-/** A More videos card under the controls. */
 @Composable
 private fun TvMoreCard(video: VideoItem, enabled: Boolean, onClick: () -> Unit) {
     Column(Modifier.width(212.dp).pressable(enabled = enabled, focusedScale = 1.07f, focusCorner = 16.dp, onClick = onClick)) {
@@ -651,7 +619,6 @@ private fun TvMoreCard(video: VideoItem, enabled: Boolean, onClick: () -> Unit) 
     }
 }
 
-/** Controls hidden over a segment set to Ask: the segment's pill with the key that skips it. */
 @Composable
 private fun TvAskPill(segment: SponsorBlock.Segment, modifier: Modifier) {
     Row(
@@ -668,10 +635,6 @@ private fun TvAskPill(segment: SponsorBlock.Segment, modifier: Modifier) {
     }
 }
 
-/**
- * The right-hand panel a key opens (speed, quality, captions, chapters, ⋯): a column of rows on the theme's
- * container, the chosen one filled and focused as it opens. A pick lands its check, then the panel closes.
- */
 @Composable
 private fun TvSidePanel(state: PlayerState, panel: TvPanel, onDone: () -> Unit, onSwitch: (TvPanel) -> Unit, onChannel: (String) -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -813,14 +776,13 @@ private class TvRowSpec(
     val title: String,
     val tag: String?,
     val selected: Boolean,
-    /** A switch-like row (stays open, shows on/off) rather than a pick. */
+
     val toggle: Boolean = false,
     val icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
-    /** True when the panel should close after it. */
+
     val onPick: () -> Boolean,
 )
 
-/** A panel row: the chosen one in primaryContainer with its check; the focused one in the inverse tone. */
 @Composable
 private fun TvRow(row: TvRowSpec, modifier: Modifier, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -856,20 +818,13 @@ private fun TvRow(row: TvRowSpec, modifier: Modifier, onClick: () -> Unit) {
     }
 }
 
-/** Focus can move around inside this, never out of it (D-pad off its edge does nothing). */
 @OptIn(ExperimentalComposeUiApi::class)
 private fun Modifier.trapFocus(): Modifier = focusProperties { exit = { FocusRequester.Cancel } }.focusGroup()
 
-/** Focus leaving this group [ways] goes to [target] (anything else leaves as usual). */
 @OptIn(ExperimentalComposeUiApi::class)
 internal fun Modifier.leaveTo(target: FocusRequester, ways: List<FocusDirection>): Modifier =
     focusProperties { exit = { if (it in ways) target else FocusRequester.Default } }.focusGroup()
 
-/**
- * On a TV, a page laid over the others (Settings, a channel, a playlist) takes the remote as it opens and keeps it:
- * the pages under it stay composed, and the D-pad wandered into them. [toRail]: ◀ off its left edge still reaches
- * the rail. Nothing on a phone.
- */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun Modifier.tvPage(toRail: Boolean = false): Modifier {

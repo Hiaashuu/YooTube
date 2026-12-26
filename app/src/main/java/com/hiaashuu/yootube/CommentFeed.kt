@@ -13,18 +13,8 @@ import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
-/**
- * Reading comments straight from YouTube's web `next` pages (signed in when there's a session,
- * so liked state comes along). NewPipeExtractor 0.26.5 dropped every commenter's picture; the
- * raw page has it (`author.avatarThumbnailUrl`, YouTube's own 88 px size, a few KB).
- *
- * Page shape (2026-10): the thread list is in `continuationItems` of
- * `reloadContinuationItemsCommand` / `appendContinuationItemsAction`; each `commentViewModel`
- * names its text, author and counts by `commentKey` → `commentEntityPayload`, and its like /
- * heart state by `toolbarStateKey`. Both live in `frameworkUpdates` entity mutations.
- */
 object CommentFeed {
-    /** First pages started ahead ([prefetch]), newest last; kept 10 minutes. */
+
     private class Ahead(val at: Long, val page: kotlinx.coroutines.Deferred<CommentsPage>)
     private val ahead = object : LinkedHashMap<String, Ahead>() {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Ahead>?) = size > 8
@@ -32,10 +22,6 @@ object CommentFeed {
     private val aheadScope = CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
     private const val AheadMs = 10 * 60_000L
 
-    /**
-     * Starts loading [videoId]'s first page now (two requests, ~1–2 s), so the panel opens on
-     * comments instead of a spinner (Shorts: as each short comes on screen; 2026-10-29).
-     */
     fun prefetch(videoId: String) = synchronized(ahead) {
         val known = ahead[videoId]
         if (known != null && System.currentTimeMillis() - known.at < AheadMs && !known.page.isCancelled) return@synchronized
@@ -65,22 +51,16 @@ object CommentFeed {
             }
         }
         val chapters = parseChapters(watch)
-        // A live stream's (or past stream's) chat comes on the same page (LiveChat.kt).
+
         val chat = LiveChatFeed.entryFrom(watch)
         val watching = if (chat != null) LiveChatFeed.watchingFrom(watch) else -1L
-        // No comments section at all: they're turned off for this video.
+
         val start = token ?: return@withContext CommentsPage(emptyList(), total = -1, disabled = true, next = null, chapters = chapters, liveChat = chat, watching = watching)
         val body = InnerTube.postAny("next", JSONObject().put("continuation", start))
         CommentPosting.absorbPage(videoId, body)
         parsePage(body).copy(chapters = chapters, liveChat = chat, watching = watching)
     }
 
-    /**
-     * The video's chapters from the watch page's player bar markers. Unlike NewPipeExtractor
-     * (description chapters only), this also reads YouTube's auto-generated chapters
-     * (`engagement-panel-macro-markers-auto-chapters`): each marker set is a `chapters` array of
-     * `chapterRenderer` {title, timeRangeStartMillis}; the first non-empty set wins.
-     */
     internal fun parseChapters(page: JSONObject): List<Chapter> {
         var found: List<Chapter>? = null
         page.forEachObject { obj ->
@@ -96,7 +76,6 @@ object CommentFeed {
         return found.orEmpty()
     }
 
-    /** The next page of comments, or one thread's replies (same call, different token). */
     suspend fun more(token: String, videoId: String? = null): CommentsPage = withContext(Dispatchers.IO) {
         val body = InnerTube.postAny("next", JSONObject().put("continuation", token))
         if (videoId != null) CommentPosting.absorbPage(videoId, body)
@@ -104,7 +83,7 @@ object CommentFeed {
     }
 
     internal fun parsePage(page: JSONObject): CommentsPage {
-        // Mutations are array elements, so this needs forEachObject (walk skips those).
+
         val entities = HashMap<String, JSONObject>()
         page.forEachObject { obj ->
             val key = obj.optString("entityKey")
@@ -131,23 +110,18 @@ object CommentFeed {
                         val repliesToken = thread.optJSONObject("replies")?.collectStrings("token")?.firstOrNull()
                         thread.viewModel()?.let { vm -> parseComment(vm, entities, repliesToken)?.let(comments::add) }
                     }
-                    // Reply pages list the comments themselves.
+
                     item.has("commentViewModel") -> item.viewModel()?.let { vm -> parseComment(vm, entities, null)?.let(comments::add) }
-                    // The trailing loader ("more comments", or "Show more replies" in a thread).
+
                     item.has("continuationItemRenderer") -> item.collectStrings("token").firstOrNull()?.let { next = it }
                 }
             }
         }
-        // Pages can overlap at the boundary; ids stay unique for the list keys.
+
         val unique = comments.distinctBy { it.id }
         return CommentsPage(unique, total, disabled = false, next = next, sorts = sorts)
     }
 
-    /**
-     * The header's sort menu (`sortFilterSubMenuRenderer.subMenuItems`: {title "Top" / "Newest", selected,
-     * serviceEndpoint.continuationCommand.token}), as captured in comments.json. Titles are English (hl=en); the
-     * first item is YouTube's "Top". Both are needed to offer a choice.
-     */
     internal fun parseSorts(header: JSONObject): List<CommentSort> {
         val items = header.findObject("sortFilterSubMenuRenderer")?.optJSONArray("subMenuItems") ?: return emptyList()
         val out = (0 until items.length()).mapNotNull { i ->
@@ -158,7 +132,6 @@ object CommentFeed {
         return if (out.size >= 2 && out.any { it.newest } && out.any { !it.newest }) out else emptyList()
     }
 
-    /** The innermost commentViewModel (threads nest it twice: commentViewModel.commentViewModel). */
     private fun JSONObject.viewModel(): JSONObject? {
         var found: JSONObject? = null
         walk { key, obj -> if (found == null && key == "commentViewModel" && obj.has("commentKey")) found = obj }
@@ -189,28 +162,21 @@ object CommentFeed {
     }
 }
 
-/**
- * Commenters' display names. YouTube's comment data only carries @handles, so each name is
- * read from the top of the channel's public feed: the `<title>` is in the first few hundred
- * bytes and the rest is never downloaded (~1 KB per person). Cached for the session; at most
- * four lookups at a time.
- */
 object ChannelNames {
-    /** channelId → display name, for the UI. */
+
     val known = mutableStateMapOf<String, String>()
-    /** Every id already asked for (also the ones with no name), so each is fetched once. */
+
     private val asked = ConcurrentHashMap.newKeySet<String>()
     private val gate = Semaphore(4)
     private val TITLE = Regex("<title>([^<]*)</title>")
     private const val HEAD_BYTES = 4096L
 
-    /** Looks up the names not known yet; [known] fills in as they arrive. Call on the main thread. */
     fun resolve(scope: CoroutineScope, channelIds: Collection<String>) {
         channelIds.filter { asked.add(it) }.forEach { id ->
             scope.launch {
                 val name = gate.withPermit { withContext(Dispatchers.IO) { runCatching { fetch(id) } } }
                 name.onSuccess { if (it != null) known[id] = it }
-                    // A network failure may pass; let a later page ask again.
+
                     .onFailure { asked.remove(id) }
             }
         }
@@ -222,11 +188,11 @@ object ChannelNames {
             .header("User-Agent", Net.USER_AGENT)
             .build()
         Net.client.newCall(request).execute().use { r ->
-            // Removed or hidden channels have no feed: no name, and no point asking again.
+
             if (r.code == 404) return null
             if (!r.isSuccessful) throw IOException("feed ${r.code}")
             val source = r.body?.source() ?: return null
-            // The title is in the first few hundred bytes; closing drops the rest unread.
+
             source.request(HEAD_BYTES)
             return parseTitle(source.buffer.readByteString(minOf(source.buffer.size, HEAD_BYTES)).utf8())
         }
@@ -238,5 +204,4 @@ object ChannelNames {
         .replace("&#39;", "'").replace("&apos;", "'").replace("&amp;", "&")
 }
 
-/** What the comments show as the author: the real name once known, else the @handle. */
 fun Comment.displayName(): String = name ?: channelId?.let { ChannelNames.known[it] } ?: author

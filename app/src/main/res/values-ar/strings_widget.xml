@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- ── Home-screen widgets (0.6.0) ───────────────────────────────────── -->
+
     <string name="widget_player_name">مشغّل YooTube</string>
     <string name="widget_player_desc">ما يتم تشغيله مع عناصر التحكم، وما يمكنك متابعته</string>
     <string name="widget_upnext_name">التالي</string>

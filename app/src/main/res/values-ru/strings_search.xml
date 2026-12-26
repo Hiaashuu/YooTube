@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- ── Search (0.6.0) ─────────────────────────────────────────────────── -->
+
     <string name="search_type_all">Все</string>
     <string name="search_type_videos">Видео</string>
     <string name="search_type_channels">Каналы</string>
@@ -25,7 +25,7 @@
     <string name="search_videos_only_note">Дата загрузки, длительность и сортировка действуют только для видео.</string>
     <string name="search_channel">Канал</string>
     <string name="search_playlist">Плейлист</string>
-    <!-- The arrow on a suggestion that copies it into the field (for screen readers). -->
+
     <string name="search_fill">Подставить “%1$s”</string>
     <string name="search_more_failed">Не удалось загрузить ещё результаты</string>
     <string name="search_clear_filters">Сбросить фильтры</string>

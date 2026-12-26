@@ -32,18 +32,6 @@ import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.concurrent.TimeUnit
 
-/*
- * Live streams (0.6.8; the author approved all four steps of docs/design/live-streams.html, 2026-11-27).
- *
- * Watching: a live stream plays from YouTube's own HLS playlist (`StreamInfo.hlsUrl`; the DASH manifest's links are
- * refused ~45 s in without a PO token, probed 2026-11-27) with a live offset of three segments
- * (YouTubeMediaSourceFactory.liveSource). Its rules (no resume spot, no SponsorBlock, 1×, start ping only)
- * live with each part of the service. Scheduled streams and premieres can't be extracted
- * (LIVE_STREAM_OFFLINE); [LiveSchedule] asks YouTube's `player` for their start time and [LiveReminders]
- * notifies when one starts. Chat is LiveChat.kt.
- */
-
-/** Settings › Playback › Live streams (prefs "playback" `live_streams`, on by default). Off = left out of every feed, as before 0.6.8. */
 object LiveSetting {
     private const val KEY = "live_streams"
     private var prefs: SharedPreferences? = null
@@ -62,35 +50,26 @@ object LiveSetting {
     }
 }
 
-/** Further behind the live edge than this, the player says how far and offers Go live; nearer, it's "at live" (+step dimmed). */
 internal const val LiveBehindMs = 12_000L
 
-/** What YouTube's player says about a stream that may not have begun. */
 sealed interface LiveStatus {
-    /** Still to come, at [startsAt] (epoch seconds, 0 = YouTube gave no time). */
+
     data class Scheduled(val startsAt: Long, val title: String, val channel: String, val channelId: String?) : LiveStatus
-    /** It began (on air, or already over and playable as a video): open it as usual. */
+
     data object Started : LiveStatus
-    /** Gone or broken (deleted, private, cancelled: YouTube's ERROR / UNPLAYABLE): nothing will start. */
+
     data object Gone : LiveStatus
 }
 
 object LiveSchedule {
-    /** The extractor's answer for a stream that hasn't begun ("This live event will begin in 14 hours."). */
+
     fun isOffline(t: Throwable): Boolean =
         generateSequence(t) { it.cause.takeIf { c -> c !== it } }.any { it.message.orEmpty().contains("LIVE_STREAM_OFFLINE") }
 
-    /** One anonymous `player` request (WEB): no streams are asked for, only the stream's state. */
     suspend fun status(id: String): LiveStatus = withContext(Dispatchers.IO) {
         parseStatus(InnerTube.post("player", JSONObject().put("videoId", id), anonymous = true))
     }
 
-    /**
-     * `playabilityStatus` LIVE_STREAM_OFFLINE with `liveStreamability…offlineSlate.liveStreamOfflineSlateRenderer.scheduledStartTime`
-     * (and `videoDetails.isUpcoming`) = still to come. ERROR / UNPLAYABLE (deleted, private, cancelled) = [LiveStatus.Gone].
-     * Anything else that names the video (OK, or the bot check's LOGIN_REQUIRED once it's no longer upcoming) has begun.
-     * An answer with neither = no answer (an exception: try again later). Captured 2026-11-27 (live_player_upcoming.json).
-     */
     internal fun parseStatus(root: JSONObject): LiveStatus {
         val details = root.optJSONObject("videoDetails")
         val playability = root.optJSONObject("playabilityStatus")
@@ -98,8 +77,7 @@ object LiveSchedule {
         val upcoming = details?.optBoolean("isUpcoming") == true || state == "LIVE_STREAM_OFFLINE"
         if (!upcoming) return when {
             state == "ERROR" || state == "UNPLAYABLE" -> LiveStatus.Gone
-            // A begun stream names itself; a LOGIN_REQUIRED without the video's details (the bot check, or a stream made
-            // private) says nothing about it: no answer, ask again later (Neon).
+
             details != null && details.optString("videoId").isNotBlank() -> LiveStatus.Started
             state == "OK" -> LiveStatus.Started
             else -> throw java.io.IOException("no stream state in YouTube's answer ($state)")
@@ -117,13 +95,9 @@ object LiveSchedule {
     }
 }
 
-// ── Wording ─────────────────────────────────────────────────────────────────
-
-/** "1.4K watching" / "11 waiting" in the app's language. */
 fun watchingLine(count: Long): String = plural(R.plurals.live_watching, compactQuantity(count), formatCount(count))
 fun waitingLine(count: Long): String = plural(R.plurals.live_waiting, compactQuantity(count), formatCount(count))
 
-/** When a scheduled stream starts, short: "9:00 PM" today, "Tomorrow 9:00 AM", else "Nov 28, 9:00 AM". */
 fun startsAtLabel(epochSec: Long, now: Long = System.currentTimeMillis()): String {
     val locale = AppLanguage.locale
     val zone = ZoneId.systemDefault()
@@ -142,13 +116,11 @@ fun startsAtLabel(epochSec: Long, now: Long = System.currentTimeMillis()): Strin
     }
 }
 
-/** "Started 11 hours ago". */
 fun liveSinceLine(epochMs: Long, now: Long = System.currentTimeMillis()): String? {
     if (epochMs <= 0L) return null
     return str(R.string.live_started, displayAge(YouTube.relativeTime(Instant.ofEpochMilli(epochMs), Instant.ofEpochMilli(now))) ?: return null)
 }
 
-/** "14:02:11" until a scheduled start (days shown as "2d 03:14:00"), or null once it's due. */
 fun countdownText(startsAt: Long, now: Long = System.currentTimeMillis()): String? {
     val left = startsAt * 1000 - now
     if (startsAt <= 0 || left <= 0) return null
@@ -158,10 +130,8 @@ fun countdownText(startsAt: Long, now: Long = System.currentTimeMillis()): Strin
     return if (days > 0) str(R.string.live_countdown_days, wholeCount(days.toInt()), clock) else clock
 }
 
-/** "−2:14" — how far behind the live edge. */
 fun behindText(ms: Long): String = "−" + formatDuration(ms.coerceAtLeast(0L))
 
-/** "4 hr. ago" for the rewind window's far end, in the app's language. */
 fun windowStartText(windowMs: Long): String {
     val minutes = (windowMs / 60_000L).coerceAtLeast(1L)
     val (amount, unit) = if (minutes >= 60) minutes / 60.0 to android.icu.text.RelativeDateTimeFormatter.RelativeUnit.HOURS
@@ -172,39 +142,28 @@ fun windowStartText(windowMs: Long): String {
     ).format(kotlin.math.floor(amount), android.icu.text.RelativeDateTimeFormatter.Direction.LAST, unit)
 }
 
-/** The wall-clock time a spot in the rewind window went out ("9:29 PM"). */
 fun airedAtText(epochMs: Long): String =
     android.icu.text.DateFormat.getPatternInstance(android.icu.text.DateFormat.HOUR_MINUTE, latinDigitsLocale(AppLanguage.locale)).format(java.util.Date(epochMs))
 
 private fun latinDigitsLocale(locale: java.util.Locale): android.icu.util.ULocale =
     android.icu.util.ULocale.forLocale(locale).setKeywordValue("numbers", "latn")
 
-// ── Reminders ───────────────────────────────────────────────────────────────
-
-/**
- * "Notify me" on a scheduled stream (the author: nbtube's own reminder, signed in or not). Kept in prefs "live_reminders"
- * (id → JSON) and fired by WorkManager at the start time ([LiveReminderWorker], unique work "live-reminder-<id>",
- * network required). At the time it asks YouTube ([LiveSchedule]): begun = a notification ("… is live"); moved later =
- * wait for the new time; not begun yet = look again every 90 s for up to 30 min, then say it's starting anyway.
- * The tap opens the stream like a new-video notification ([NewVideos.takeVideo]).
- */
 object LiveReminders {
     private const val CHANNEL = "live_reminders"
     private const val TAG = "MyTube"
     private const val RECHECK_MS = 90_000L
     private const val LATE_GIVE_UP_MS = 30 * 60_000L
     @Volatile private var prefs: SharedPreferences? = null
-    /** Ids changed on main before the background load landed, so stale stored values never overwrite them. */
+
     private val touched = HashSet<String>()
-    /** Writes made before the prefs handle arrived on main: id → JSON (null = removed). */
+
     private val pending = LinkedHashMap<String, String?>()
     @Volatile private var loaded = false
 
-    /** id → start (epoch seconds) of every reminder set. */
     val set = mutableStateMapOf<String, Long>()
 
     fun init(context: Context) {
-        // Opening the prefs file and parsing every reminder are disk/JSON work: read off main, publish on main.
+
         StartupIo.loadPrefs("live reminders", context, "live_reminders", { p ->
             buildList {
                 p.all.forEach { (id, v) ->
@@ -226,7 +185,6 @@ object LiveReminders {
         }
     }
 
-    /** Worker entry: wait briefly for the async prefs read so a reminder isn't mistaken for removed. */
     private suspend fun awaitLoaded() {
         if (loaded) return
         kotlinx.coroutines.withTimeoutOrNull(3_000L) {
@@ -247,7 +205,6 @@ object LiveReminders {
 
     fun isSet(id: String) = id in set
 
-    /** Sets (or removes) the reminder for [item]; [startsAt] 0 = unknown yet (looked up right away). */
     fun toggle(context: Context, item: VideoItem, startsAt: Long): Boolean {
         if (isSet(item.id)) { remove(context, item.id); return false }
         val json = JSONObject()
@@ -269,10 +226,6 @@ object LiveReminders {
         WorkManager.getInstance(context).cancelUniqueWork("live-reminder-$id")
     }
 
-    /**
-     * [fromWorker]: the reminder's own worker scheduling its next look. Appended after the running one: REPLACE from
-     * inside it would cancel the very worker doing the scheduling.
-     */
     private fun schedule(context: Context, id: String, delayMs: Long, fromWorker: Boolean = false) {
         val request = OneTimeWorkRequestBuilder<LiveReminderWorker>()
             .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
@@ -282,13 +235,12 @@ object LiveReminders {
         WorkManager.getInstance(context).enqueueUniqueWork("live-reminder-$id", if (fromWorker) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.REPLACE, request)
     }
 
-    /** The worker's turn for [id]: notify, or wait some more. False = try again later (no answer from YouTube). */
     internal suspend fun fire(context: Context, id: String): Boolean {
         awaitLoaded()
         prefs?.getString(id, null) ?: return true
         val status = runCatching { LiveSchedule.status(id) }.onFailure { AppLog.w(TAG, "live reminder $id: no answer (${it.message})") }.getOrNull()
             ?: return false
-        // Read again after the request: removed meanwhile (Notify me tapped off) = nothing more to do.
+
         val saved = prefs?.getString(id, null)?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return true
         val now = System.currentTimeMillis()
         when (status) {
@@ -300,7 +252,7 @@ object LiveReminders {
             is LiveStatus.Scheduled -> {
                 val due = status.startsAt * 1000
                 if (status.startsAt > 0 && due > now + 2 * 60_000L) {
-                    // Moved later (or a time learnt for one set without): wait for it.
+
                     saved.put("startsAt", status.startsAt).remove("dueSince")
                     persist(id, saved.toString())
                     withContext(Dispatchers.Main) { touched += id; set[id] = status.startsAt }
@@ -308,7 +260,7 @@ object LiveReminders {
                     AppLog.i(TAG, "live reminder $id: waiting for ${status.startsAt}")
                     return true
                 }
-                // Due but not begun: since when it's been due (its time, or the first look that found it due).
+
                 val dueSince = saved.optLong("startsAt").takeIf { it > 0 }?.times(1000) ?: saved.optLong("dueSince").takeIf { it > 0 } ?: now
                 if (!saved.has("dueSince")) { saved.put("dueSince", dueSince); persist(id, saved.toString()) }
                 if (now - dueSince < LATE_GIVE_UP_MS) {
@@ -359,7 +311,6 @@ object LiveReminders {
             .onFailure { AppLog.w(TAG, "live reminder $id: couldn't post (${it.message})") }
     }
 
-    /** Notifications allowed for the app and not blocked for "Live reminders". */
     fun canNotify(context: Context): Boolean {
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
         val manager = context.getSystemService(NotificationManager::class.java) ?: return true
@@ -384,7 +335,7 @@ class LiveReminderWorker(context: Context, params: WorkerParameters) : Coroutine
     override suspend fun doWork(): Result {
         val id = inputData.getString("id") ?: return Result.success()
         if (LiveReminders.fire(applicationContext, id)) return Result.success()
-        // No answer from YouTube (offline, the bot check): WorkManager tries again with its back-off, but not for ever.
+
         if (runAttemptCount < 12) return Result.retry()
         AppLog.w("MyTube", "live reminder $id: no answer after ${runAttemptCount + 1} tries; dropped")
         LiveReminders.forget(id)
@@ -392,23 +343,14 @@ class LiveReminderWorker(context: Context, params: WorkerParameters) : Coroutine
     }
 }
 
-/** Ages a stream's start for "Scheduled for …" on the open page. */
 internal fun scheduledLine(startsAt: Long): String? = if (startsAt > 0) str(R.string.live_scheduled_for, startsAtLabel(startsAt)) else null
 
-
-/**
- * How far behind the live edge the player is (0 when not live): the window's default position (the edge, at the
- * offset liveSource aims for) less the position. Through a MediaController too (the session sends the window).
- */
 fun androidx.media3.common.Player.liveBehindMs(): Long {
     if (!isCurrentMediaItemLive) return 0L
     val timeline = currentTimeline
     if (timeline.isEmpty) return 0L
     val window = timeline.getWindow(currentMediaItemIndex, androidx.media3.common.Timeline.Window())
-    // The window's default position IS the live edge as the player aims for it (target offset included), and it moves
-    // with every playlist refresh, paused too: no phone clock in it (Neon: a clock a few seconds off, or a stream whose
-    // segments lag, kept "behind" up for good with the wall-clock offset). Paused until the window slid past the spot
-    // (the position pinned at 0), only the wall-clock offset still says how far behind.
+
     val target = window.liveConfiguration?.targetOffsetMs?.takeIf { it != androidx.media3.common.C.TIME_UNSET } ?: 0L
     val offset = currentLiveOffset.takeIf { it != androidx.media3.common.C.TIME_UNSET }?.let { (it - target).coerceAtLeast(0L) }
     val edge = window.defaultPositionMs.takeIf { it != androidx.media3.common.C.TIME_UNSET && it > 0 }
@@ -420,27 +362,18 @@ fun androidx.media3.common.Player.liveBehindMs(): Long {
     }
 }
 
-/** Where the live edge is in the window (its default position), 0 when not live / unknown. */
 fun androidx.media3.common.Player.liveEdgeMs(): Long {
     if (!isCurrentMediaItemLive || currentTimeline.isEmpty) return 0L
     val window = currentTimeline.getWindow(currentMediaItemIndex, androidx.media3.common.Timeline.Window())
     return window.defaultPositionMs.takeIf { it != androidx.media3.common.C.TIME_UNSET && it > 0 } ?: 0L
 }
 
-/** When the spot the player is at went out, epoch ms (0 if the window doesn't say). */
 fun androidx.media3.common.Player.liveAiredAtMs(positionMs: Long = currentPosition): Long {
     if (!isCurrentMediaItemLive || currentTimeline.isEmpty) return 0L
     val window = currentTimeline.getWindow(currentMediaItemIndex, androidx.media3.common.Timeline.Window())
     return if (window.windowStartTimeMs != androidx.media3.common.C.TIME_UNSET) window.windowStartTimeMs + positionMs else 0L
 }
 
-/**
- * Puts a rebuilt live item (fresh links, another quality, a decoder step-down) back where it was: at the edge when
- * [airedAtMs] is 0, else at the same moment of the stream once the NEW window is known (positions are the window's,
- * and a new playlist's window starts elsewhere). Neon's guards: only the window of [mediaId] that isn't [staleUid]
- * (the item it replaced, still in a broadcast between the controller's commands) counts; moving to another item or
- * 15 s without a window drops it; a moment the window has slid past lands at the window's start, not at the edge.
- */
 fun androidx.media3.common.Player.reopenLiveAt(index: Int, airedAtMs: Long, mediaId: String?, staleUid: Any?) {
     seekToDefaultPosition(index)
     if (airedAtMs <= 0L) return
@@ -469,18 +402,13 @@ fun androidx.media3.common.Player.reopenLiveAt(index: Int, airedAtMs: Long, medi
     }
     giveUp = Runnable { player.removeListener(listener) }
     addListener(listener)
-    // A window that never says when it starts: stay at the edge.
+
     main.postDelayed(giveUp, 15_000L)
 }
 
-/** The uid of the window at [index] now (before it's replaced), for [reopenLiveAt]. */
 fun androidx.media3.common.Player.windowUidAt(index: Int): Any? =
     currentTimeline.takeIf { !it.isEmpty && index < it.windowCount }?.getWindow(index, androidx.media3.common.Timeline.Window())?.uid
 
-/**
- * How far behind the edge a live stream was while it last played (LiveGuard notes it every second), so a failure's
- * recovery knows whether it was at live: by the time the error lands, Media3's retries have let the edge run on.
- */
 object LiveEdgeWatch {
     @Volatile private var behind = 0L
     @Volatile private var at = 0L
@@ -488,9 +416,7 @@ object LiveEdgeWatch {
 
     fun note(mediaId: String?, behindMs: Long) { id = mediaId; behind = behindMs; at = android.os.SystemClock.elapsedRealtime() }
 
-    /** Paused, or moved to another item: what it noted no longer says where the player is (Neon). */
     fun clear() { id = null; at = 0L }
 
-    /** The last note for [mediaId] if it's under 30 s old, else null. */
     fun recent(mediaId: String): Long? = behind.takeIf { id == mediaId && android.os.SystemClock.elapsedRealtime() - at < 30_000L }
 }

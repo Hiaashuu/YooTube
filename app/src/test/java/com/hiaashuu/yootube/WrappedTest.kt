@@ -27,21 +27,21 @@ class WrappedTest {
             Played("old", "Old", "One", 3_600, lastYear, 12),
         )
         val history = listOf(
-            Played("b", "B", "One", 999, -1, -1), // already watched on this phone: not counted twice
+            Played("b", "B", "One", 999, -1, -1),
             Played("h1", "H1", "Three", 1_800, -1, -1),
             Played("h2", "H2", "Three", 60, -1, -1),
-            Played("h1", "H1", "Three", 1_800, -1, -1), // repeated history entry
+            Played("h1", "H1", "Three", 1_800, -1, -1),
         )
         val year = Wrapped.recap(local, 2026, history)
         assertEquals(6, year.plays)
         assertEquals(4, year.localPlays)
         assertEquals(2, year.youtubePlays)
-        // "b" is in history, so YouTube's 999 s is used instead of the phone's 900 s.
+
         assertEquals((600 + 999 + 300 + 1200 + 1800 + 60) / 60, year.minutes)
         assertEquals(listOf("Three", "One", "Two"), year.top.map { it.name })
         assertEquals(listOf(1_860L, 1_599L, 1_500L), year.top.map { it.seconds })
         assertEquals("https://a/one.jpg", year.top[1].avatar)
-        // Phone-only play uses the provided watch time (e.g. ResumeStore) rather than the video's full length.
+
         val watched = Wrapped.recap(local, 2026, history) { p -> if (p.id == "d") 240 else p.seconds }
         assertEquals((600 + 999 + 300 + 240 + 1800 + 60) / 60, watched.minutes)
         assertEquals(0, Wrapped.recap(local, 2024).plays)
@@ -76,15 +76,15 @@ class WrappedTest {
         )
         val year = Wrapped.recap(local, 2026)
         assertEquals(3, year.plays)
-        assertEquals(40L, year.minutes) // 10 + 10 + 20
-        assertEquals(2_400L, year.top.first().seconds) // channel total sums all plays
+        assertEquals(40L, year.minutes)
+        assertEquals(2_400L, year.top.first().seconds)
     }
 
     @Test
     fun recapMinutesTimelineEndsExactlyAtSixSeconds() {
         assertEquals(0f, recapProgress(0f), 0.0001f)
         assertEquals(0.2f, recapProgress(1f), 0.001f)
-        assertEquals(0.2f, recapProgress(1.25f), 0.001f) // first mini-stop
+        assertEquals(0.2f, recapProgress(1.25f), 0.001f)
         assertEquals(0.4f, recapProgress(2.25f), 0.001f)
         assertEquals(0.8f, recapProgress(5f), 0.001f)
         assertEquals(0.9f, recapProgress(5.5f), 0.001f)

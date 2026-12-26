@@ -17,15 +17,6 @@ import java.util.Date
 import java.util.Locale
 import kotlin.system.exitProcess
 
-/**
- * Crash reports (0.5.109, GitHub #55: an OPPO K13 Turbo Pro that "keeps closing"). nbtube has no crash
- * service, so a crash only ever reached us as words. [install] (first thing in MyTubeApplication) keeps
- * the stack trace of every uncaught exception in filesDir/crashes (the newest [Kept]), then hands the
- * crash on to Android as before. [report] adds the phone, the build and Android's own record of how the
- * app's last processes ended (getHistoricalProcessExitReasons, Android 11+): low memory, native crashes,
- * ANRs and ROM kills leave no stack trace of ours, only that. Since 0.6.2 these are the end of the
- * problem report ([ProblemReport], Diagnostics.kt). Nothing about the account goes in.
- */
 object CrashLog {
     private const val Kept = 3
     private const val Exits = 6
@@ -33,18 +24,16 @@ object CrashLog {
     private lateinit var dir: File
     private var prefs: android.content.SharedPreferences? = null
 
-    /** When the newest saved crash happened (0 = none). */
     var newest by mutableLongStateOf(0L)
         private set
     private var sharedAt by mutableLongStateOf(0L)
-    /** The newest crash was saved after the report was last shared: Settings' About tile says so. */
+
     val unshared get() = newest > sharedAt
 
     fun install(context: Context) {
         val app = context.applicationContext
         dir = File(app.filesDir, "crashes")
-        // Listing the crash files and opening the prefs file are disk work: read them off main, after
-        // the handler is in place, so even an early crash is caught and the first frame isn't held.
+
         StartupIo.load("crash log", {
             val p = app.getSharedPreferences("crashes", Context.MODE_PRIVATE)
             Triple(p, files().firstOrNull()?.lastModified() ?: 0L, p.getLong(KEY_SHARED, 0L))
@@ -55,7 +44,7 @@ object CrashLog {
         }
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-            // Never in the way of the crash itself: whatever happens here, Android still gets it.
+
             try { write(thread, error) } catch (_: Throwable) {}
             if (previous != null) previous.uncaughtException(thread, error)
             else { Process.killProcess(Process.myPid()); exitProcess(10) }
@@ -77,7 +66,7 @@ object CrashLog {
         val rt = Runtime.getRuntime()
         val up = (SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()) / 1000
         File(dir, "crash-$now.txt").writeText(buildString {
-            // The version: a crash kept from an older build read as one in the build that sent the report.
+
             appendLine("### Crash ${stamp(now)} · YooTube ${BuildConfig.VERSION_NAME}")
             appendLine("Thread \"${thread.name}\" · up ${up} s · heap ${mb(rt.totalMemory() - rt.freeMemory())} of ${mb(rt.maxMemory())} MB")
             appendLine("```")
@@ -87,7 +76,6 @@ object CrashLog {
         files().drop(Kept).forEach { it.delete() }
     }
 
-    /** The build, the phone and a few settings (the top of [ProblemReport]). */
     fun header(context: Context): String = buildString {
         val am = context.getSystemService(ActivityManager::class.java)
         val ram = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
@@ -98,7 +86,6 @@ object CrashLog {
         append("Settings: Shorts ${onOff(ShortsSetting.enabled)}, audio only ${onOff(AudioOnly.enabled)}, controls ${if (PlayerControls.inBar) "in the bar" else "on the video"}, signed in ${onOff(Account.signedIn)}")
     }
 
-    /** Saved crashes and Android's exit records. Reads files: call it off the main thread. */
     fun sections(context: Context): String = buildString {
         val am = context.getSystemService(ActivityManager::class.java)
         appendLine("## Crashes")
@@ -120,7 +107,7 @@ object CrashLog {
             append(" · status ${e.status} · pss ${e.pss / 1024} MB · rss ${e.rss / 1024} MB")
             e.description?.takeIf { it.isNotBlank() }?.let { append(" · \"$it\"") }
             appendLine()
-            // An ANR's trace says where the main thread was stuck (a native crash's is a binary tombstone).
+
             if (e.reason == ApplicationExitInfo.REASON_ANR) e.traceInputStream?.use { s ->
                 appendLine("  ```")
                 appendLine(s.bufferedReader().readText().take(MaxTrace).trimEnd().prependIndent("  "))

@@ -93,11 +93,9 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-// NBTUBE Dock: a quiet charcoal slab capped at 360 dp (the mini-player floats 8 dp above it).
-// 64 dp leaves 52 dp-tall destinations with comfortable 48 dp+ touch targets in every direction.
 internal val NavHeight = 64.dp
 internal val NavWidth = 360.dp
-/** The dock's own outline: a rounded slab, not a capsule. It morphs toward the player bar's radius. */
+
 private val DockGap = 4.dp
 private val DockTileInsetX = 2.dp
 private val DockTileInsetY = 2.dp
@@ -107,38 +105,24 @@ private val DockRailMarkHeight = 18.dp
 private val DockRestElevation = 0.dp
 private val DockLabelSize = 10.sp
 private val DockLabelLeading = 12.sp
-// The open player's bar is compact (the author, 2026-10-19: play pill ~60% of its first 161 dp,
-// the ±10 buttons tight beside it): it narrows from the tab bar's width as the player opens.
-// 0.5.32 (the author, 2026-10-25: mockup A "Lift" in docs/design/player-bar-reach.html): a size up
-// and lifted off the tab bar's spot, so one thumb reaches it — 264×72, play 120×60, ±10 60,
-// its bottom 36 dp above the tab bar's.
-// 0.5.34: audio only on the left and the ⋮ key on the right (PlayerBar.kt), play dead centre.
-// 0.5.36 (the author): 15% smaller at rest so opening it reads as a bigger change — 316×61, play
-// 102×51, ±10 51, side buttons 41 (the card, panels and scrub track keep their sizes).
+
 internal val PlaySlotWidth = 102.dp
 internal val SeekSlotWidth = 51.dp
 internal val BarPadding = 6.dp
-/** The open player's own inset (the tabs keep [BarPadding]). */
+
 internal val PlayerBarPadding = 5.dp
 internal val PlayerBarGap = 5.dp
 internal val CompactBarWidth = PlayerBarPadding * 2 + SideSlotWidth * 2 + SeekSlotWidth * 2 + PlaySlotWidth + PlayerBarGap * 4
-// 0.5.37 (the author): 10% taller (row 67) and, under it, the progress hairline's 8 dp (mockup A "Inside" in
-// docs/design/player-bar-progress.html): 316×75 at rest.
-// 0.5.38 (the author): as much room above the buttons as below them (their inset + the hairline's
-// room): 8 dp on top, 316×83.
+
 internal val PlayerRowHeight = 67.dp
 internal val PlayerProgressRoom = 8.dp
 internal val PlayerTopRoom = PlayerProgressRoom
 internal val PlayerBarHeight = PlayerTopRoom + PlayerRowHeight + PlayerProgressRoom
 internal val PlayerBarLift = 36.dp
-/** How far the open player's bar reaches above the tab bar's top edge. */
+
 internal val PlayerBarRaise = PlayerBarLift + PlayerBarHeight - NavHeight
 private val PlayerIconSize = 26.dp
 
-// Where each part of the bar's morph happens along PlayerMorph.progress (tuning dials).
-// The whole tab row settles out as one group (rather than five separate exits), the single
-// sky-blue selection tile glides into the Play slot, then the controls arrive in three
-// staggered groups: play, ±10, then the side keys.
 private const val TabsExitStart = 0.02f
 private const val TabsExitEnd = 0.28f
 private const val PillTravelStart = 0.06f
@@ -151,46 +135,19 @@ private const val NarrowStart = 0.1f
 private const val NarrowEnd = 0.75f
 private const val GrowStart = 0.2f
 private const val GrowEnd = 0.85f
-// The lift lags the narrowing a little and lands with a small overshoot (the bar steps up).
+
 private const val LiftStart = 0.22f
 private const val LiftEnd = 0.92f
 private const val LiftOvershoot = 1.1f
-/** A burst of ±10 taps stays open this long after its last tap; further taps add to it. */
+
 private const val BarBurstWindowMs = 700L
 
-/**
- * The active destination's label: full when it fits the equal-width slot, otherwise the
- * localized short form (e.g. "Subs"). Keeps every dock label legible across font scales.
- */
 internal fun dockLabel(full: String, short: String?, fullWidthPx: Float, maxWidthPx: Float): String =
     if (short.isNullOrBlank() || maxWidthPx <= 0f || fullWidthPx <= maxWidthPx) full else short
 
-/** Rest outline radius shared with PlayerBar's morph: dock slab (p=0) to player bar (p=1). */
 internal fun dockRestRadius(dockPx: Float, playerPx: Float, morph: Float): Float =
     lerpF(dockPx, playerPx, morph.coerceIn(0f, 1f))
 
-/**
- * The NBTUBE Dock, which is also the open player's own bar.
- *
- * At rest: a quiet charcoal slab (surfaceContainerHigh, soft 4 dp shadow, 24 dp corners) holding
- * five equal-width destinations. Each destination shows its icon and a legible label; one
- * sky-blue tonal tile with a slim rail mark glides to the selected destination instead of
- * each tab animating on its own. No ripple, no outline, no tube-light gradient.
- *
- * Player: as the player opens, the whole dock settles out as one group, its shape morphs
- * toward the player bar, the selected tile travels into the Play slot (turning into the play
- * fill), and the controls arrive in three staggered groups: play, ±10, then the side keys.
- * Everything follows [PlayerMorph.progress] (read only in layout/draw/layer lambdas), so a
- * swipe down scrubs it back into the dock under the finger. [controlsActive] hands the
- * touches from the destinations to the player buttons.
- *
- * The bar holds every playback control (PlayerBar.kt): audio only, ±10, play, the ⋮ key, the
- * tools card, the quality list and the scrub track. Its size and outline follow [bar]'s
- * values per frame on top of the morph.
- *
- * On Shorts the destinations drop out and the dock base fades along [shorts] (0..1) while the
- * glass bar (Shorts.kt) splits out of the same spot; [tabsEnabled] is off meanwhile.
- */
 @Composable
 internal fun NavPill(
     selected: Tab,
@@ -212,12 +169,11 @@ internal fun NavPill(
     val density = LocalDensity.current
     var tabsWidth by remember { mutableIntStateOf(0) }
     val labelMeasurer = androidx.compose.ui.text.rememberTextMeasurer()
-    // The card may use the whole width between the screen's 16 dp margins.
+
     val maxBarWidth = with(density) { (LocalConfiguration.current.screenWidthDp.dp - 32.dp).toPx() }
     val pip = LocalPictureInPicture.current
     val scope = rememberCoroutineScope()
-    // With the controls on the video (PlayerControls) the tab bar never becomes the player's bar: it
-    // stays tabs at progress 0 (MainActivity steps it down out of the open player's way).
+
     val progress = { if (PlayerControls.inBar) morph.progress.value else 0f }
     val gate = { barGate(progress()) }
     val onPick: (BarTool) -> Unit = { tool -> pickTool(tool, bar, player, pip, onFullscreen) }
@@ -226,7 +182,7 @@ internal fun NavPill(
     val chapterRows = rememberChapterRowHeights(player)
     SideEffect { bar.tools = tools; bar.hasChapters = hasChapters; bar.chapterRows = chapterRows }
     val sheets = rememberStoryboardSheets(player)
-    // The player's row is wider than the tab bar; on a narrower window it shrinks to fit.
+
     val rowScale = with(density) { (maxBarWidth / CompactBarWidth.toPx()).coerceAtMost(1f) }
     val anchors = remember { BarAnchors() }
     val burst = remember { BarBurst() }
@@ -235,7 +191,6 @@ internal fun NavPill(
     val playPressed by playInteraction.collectIsPressedAsState()
     val playScale = animateFloatAsState(if (playPressed && !reduced) 0.94f else 1f, spring(dampingRatio = 0.6f, stiffness = 1400f), label = "playPress")
 
-    // Living chapter ticker: breathe the bar top open briefly whenever playback crosses a chapter boundary.
     LaunchedEffect(player.current?.id) {
         var initialized = false
         var previous: String? = null
@@ -257,8 +212,6 @@ internal fun NavPill(
         }
     }
 
-    // The tabs on screen (Shorts can be off) and where the tubelight's pill sits among them: a tab
-    // switch springs the light across instead of cutting it.
     val shown = remember(ShortsSetting.enabled, GuestMode.active) {
         Tab.entries.filter { (it != Tab.Shorts || ShortsSetting.enabled) && (it != Tab.Subscriptions || !GuestMode.active) }
     }
@@ -272,10 +225,7 @@ internal fun NavPill(
     Box(modifier.widthIn(max = NavWidth).height(NavHeight).fillMaxWidth().onPlaced { anchors.outer = it }) {
         Box(
             modifier = Modifier
-                // Narrows to the compact player bar around its centre and grows upward to the
-                // player bar's height (layout only); the slot itself keeps the dock's size, so
-                // nothing around it moves. Open, it grows on into the tools card, quality list or
-                // scrub track (PlayerBar.kt), still bottom-centred.
+
                 .layout { measurable, constraints ->
                     val full = constraints.maxWidth
                     val compact = CompactBarWidth.toPx().coerceAtMost(maxBarWidth)
@@ -289,24 +239,21 @@ internal fun NavPill(
                     val h = size.height.roundToInt()
                     anchors.fullWidth = full
                     val placeable = measurable.measure(Constraints.fixed(w, h))
-                    // The open card also reaches a little below the resting bar (its time row).
+
                     val below = playerBarBelow(bar, barGate(p)).roundToInt()
                     layout(full, constraints.maxHeight) { placeable.place((full - w) / 2, constraints.maxHeight - h + below) }
                 }
-                // Lifts off the dock's spot toward the thumb (a layer move, so touches follow
-                // it); the outline is redrawn every frame, so the shadow and clip follow the shape.
+
                 .graphicsLayer {
                     val p = progress()
-                    // Scrubbing lifts it further, clear of the thumb, on a deeper shadow (PlayerBar.kt).
+
                     translationY = -PlayerBarLift.toPx() * backOut(ramp(p, LiftStart, LiftEnd), LiftOvershoot) -
                         playerBarScrubLift(bar, barGate(p))
                     shape = playerBarShape(bar, size, barGate(p), progress = p)
                     clip = true
-                    // The caller's fade goes here, on the layer that holds the outline and shadow: alpha on
-                    // an outer layer draws offscreen cropped to the dock's slot, which cut off the part of
-                    // the player's bar above it while it stepped back up after the comments (6641.mp4).
+
                     alpha = fade()
-                    // A quiet dock shadow at rest; the player bar's own shadow arrives with the lift.
+
                     shadowElevation = lerpF(DockRestElevation.toPx(), playerBarElevation(bar, barGate(p)), ramp(p, LiftStart, LiftEnd)) *
                         (1f - shortsBarFade(shorts()))
                     ambientShadowColor = Color.Black
@@ -322,8 +269,7 @@ internal fun NavPill(
           CompositionLocalProvider(LocalContentColor provides c.onSurfaceVariant) {
             Box(
                 Modifier
-                    // Everything inside keeps to the resting bar's bottom; only the card's time row
-                    // (BarCard) sits in the strip it grows below that.
+
                     .layout { measurable, constraints ->
                         val below = playerBarBelow(bar, gate()).roundToInt()
                         val h = (constraints.maxHeight - below).coerceAtLeast(0)
@@ -331,22 +277,20 @@ internal fun NavPill(
                         layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, 0) }
                     }
                     .onPlaced { anchors.bar = it }
-                    // Dock at rest: clean YouTube-style bar without selection pill/rail mark.
-                    // Player open (p > 0): the active slot morphs into the Play button pill.
+
                     .drawBehind {
                         val p = progress()
                         if (p > 0f) {
                             val rect = anchors.pillRect(selected, p, playScale.value) ?: return@drawBehind
-                            // Scrubbing: the chapter track grows out of play (PlayerBar.kt), so play fades
-                            // under it rather than showing around its thinner edges.
+
                             val playShown = 1f - ramp(bar.scrub.value, 0f, 0.3f)
                             if (playShown <= 0f) return@drawBehind
-                            // A plain filled button: the progress hairline under the row shows how far in.
+
                             drawRoundRect(c.primary, rect.topLeft, rect.size, CornerRadius(rect.height / 2f), alpha = playShown)
                         }
                     },
             ) {
-                // ── Destinations ── (kept at the full width, centred, while the bar narrows under them)
+
                 Row(
                     Modifier
                         .fillMaxSize()
@@ -355,7 +299,7 @@ internal fun NavPill(
                             val tabs = measurable.measure(Constraints.fixed(full, constraints.maxHeight))
                             layout(constraints.maxWidth, constraints.maxHeight) { tabs.place((constraints.maxWidth - full) / 2, 0) }
                         }
-                        // The whole dock settles out as one group when the player opens.
+
                         .graphicsLayer {
                             val exit = ramp(progress(), TabsExitStart, TabsExitEnd)
                             alpha = 1f - exit
@@ -366,8 +310,7 @@ internal fun NavPill(
                     horizontalArrangement = Arrangement.spacedBy(DockGap),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // Every destination keeps an icon and a label; the full label is used when it
-                    // fits the equal-width slot, else its localized short form (e.g. "Subs").
+
                     val labelStyle = LocalTextStyle.current.merge(
                         TextStyle(fontWeight = FontWeight.Medium, fontSize = DockLabelSize, lineHeight = DockLabelLeading),
                     )
@@ -377,7 +320,7 @@ internal fun NavPill(
                     shown.forEachIndexed { i, t ->
                         val active = t == selected
                         val ink = if (active) c.onSurface else c.onSurfaceVariant
-                        // Measure the full label at the heavier active weight so the decision is stable.
+
                         val fullPx = if (tabsWidth <= 0) 0f else
                             labelMeasurer.measure(t.label, labelStyle.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, softWrap = false).size.width.toFloat()
                         val label = dockLabel(t.label, t.shortLabelRes?.let { str(it) }, fullPx, labelRoom)
@@ -387,7 +330,7 @@ internal fun NavPill(
                                     .weight(1f)
                                     .fillMaxHeight()
                                     .onPlaced { anchors.tabs[t.ordinal] = it }
-                                    // Into Shorts: Home fades where ‹ appears, the rest drop out in order.
+
                                     .graphicsLayer {
                                         val sp = shorts()
                                         val d = shortsTabDrop(sp, i)
@@ -396,9 +339,7 @@ internal fun NavPill(
                                         scaleX = 1f - 0.15f * d
                                         scaleY = scaleX
                                     }
-                                    // While the player owns the bar there's no click handler at all,
-                                    // so touches reach the player buttons above. Press feedback is
-                                    // scale + spring, with a focus tone for D-pad/keyboard users.
+
                                     .then(
                                         if (controlsActive || !tabsEnabled) Modifier
                                         else Modifier
@@ -442,12 +383,11 @@ internal fun NavPill(
                     }
                 }
 
-                // ── The player's controls ── (bottom-centred: the bar grows upward from them)
                 val scrubFade = Modifier.graphicsLayer { alpha = 1f - ramp(bar.scrub.value, 0f, 0.45f) }
                 Row(
                     Modifier
                         .align(Alignment.BottomCenter)
-                        // The progress hairline runs underneath (BarProgress).
+
                         .padding(bottom = PlayerProgressRoom)
                         .requiredWidth(CompactBarWidth)
                         .heightIn(max = PlayerRowHeight)
@@ -472,7 +412,7 @@ internal fun NavPill(
           }
         }
         BurstBubble(burst, anchors, bar)
-        // Behind a live stream's edge: "2:14 behind · Go live" floats over the bar (live-streams.html screen 3).
+
         if (player.isLive) {
             val shown = !player.atLiveEdge && controlsActive && !bar.isOpen && !bar.scrubShown && !burst.active && player.sheet == null
             val a by animateFloatAsState(if (shown) 1f else 0f, tween(if (reduced) 0 else 200), label = "goLive")
@@ -491,20 +431,19 @@ internal fun NavPill(
                     .shadow(12.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.12f), spotColor = Color.Black.copy(alpha = 0.18f)),
             )
         }
-        // The landing frame and Cancel, over the scrub track (outside the bar's clip).
+
         ScrubOverlay(bar, player, sheets, gate) { anchors.rect(anchors.bar, within = anchors.outer) }
     }
 }
 
-/** Where the bar's parts sit, in the bar's own pixels (layout positions, before any layer transforms). */
 private class BarAnchors {
-    /** The full-width slot the bar sits in (the burst bubble is placed in it). */
+
     var outer: LayoutCoordinates? = null
     var bar: LayoutCoordinates? = null
-    /** The tab bar's width, which the tabs keep while the bar narrows. */
+
     var fullWidth = 0
     val tabs = arrayOfNulls<LayoutCoordinates>(Tab.entries.size)
-    /** −10, play, +10. */
+
     val controls = arrayOfNulls<LayoutCoordinates>(3)
     var playIcon: LayoutCoordinates? = null
 
@@ -515,7 +454,6 @@ private class BarAnchors {
         return b.localBoundingBoxOf(c, clipBounds = false)
     }
 
-    /** The moving pill at morph progress [p]: selected tab → play slot, stretched mid-way. */
     fun pillRect(selected: Tab, p: Float, pressScale: Float): Rect? {
         val from = rect(tabs[selected.ordinal]) ?: return null
         val to = rect(controls[1]) ?: return null
@@ -528,17 +466,13 @@ private class BarAnchors {
     }
 }
 
-/**
- * How much of the video has played, 0..1, for the play pill's fill. The position ticks every
- * 250 ms, so small steps snap; a jump (±10, a seek, a new video) springs to the new spot.
- */
 @Composable
 private fun rememberPlayedFraction(player: PlayerState): Animatable<Float, *> {
     val fraction = remember { Animatable(0f) }
     val reduced = rememberReducedMotion()
     LaunchedEffect(player) {
         snapshotFlow {
-            // Live: the span ends at the live edge (PlayerState.seekSpanMs), so the line is full there.
+
             if (player.seekSpanMs <= 0) 0f else (player.shownPositionMs.toFloat() / player.seekSpanMs).coerceIn(0f, 1f)
         }.collect { target ->
             if (reduced || abs(target - fraction.value) < 0.01f) fraction.snapTo(target)
@@ -548,7 +482,6 @@ private fun rememberPlayedFraction(player: PlayerState): Animatable<Float, *> {
     return fraction
 }
 
-/** Springs a bar control up from below as the player opens (and back down as it closes). */
 private fun Modifier.barEnter(progress: () -> Float, start: Float) = graphicsLayer {
     val p = progress()
     val e = Motion.Pop.transform(ramp(p, start, start + ControlEnterSpan))
@@ -614,7 +547,7 @@ private fun SeekButton(
     val scope = rememberCoroutineScope()
     val reduced = rememberReducedMotion()
     val spin = remember { Animatable(0f) }
-    // Live at the edge: nothing ahead yet, so +step rests dimmed (live-streams.html screen 2).
+
     val dim = side > 0 && player.isLive && player.atLiveEdge
     val dimAlpha by animateFloatAsState(if (dim) 0.32f else 1f, tween(200), label = "seekDim")
     Box(
@@ -626,7 +559,7 @@ private fun SeekButton(
                 view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                 burst.tap(side, player.seekBy(side * SeekStep.ms))
                 onSeek()
-                // The arrow kicks the way it seeks.
+
                 if (!reduced) scope.launch { spin.animateTo(0f, keyframes { durationMillis = 420; side * 50f at 150 }) }
             },
         contentAlignment = Alignment.Center,
@@ -640,7 +573,6 @@ private fun SeekButton(
     }
 }
 
-/** Running total of a burst of ±10 taps on the bar (the same language as double-tap seek). */
 @Stable
 private class BarBurst {
     var side by mutableIntStateOf(0)
@@ -656,10 +588,6 @@ private class BarBurst {
     }
 }
 
-/**
- * The burst's total in a small tonal pill just above the button that was tapped: springs in,
- * squishes on every tap, fades once the burst is over.
- */
 @Composable
 private fun BurstBubble(burst: BarBurst, anchors: BarAnchors, bar: PlayerBarState) {
     val c = MaterialTheme.colorScheme
@@ -687,7 +615,7 @@ private fun BurstBubble(burst: BarBurst, anchors: BarAnchors, bar: PlayerBarStat
     Row(
         Modifier
             .layout { measurable, _ ->
-                // Centred over its button, 10 dp above the lifted bar (including any open ticker).
+
                 val bubble = measurable.measure(Constraints())
                 layout(0, 0) {
                     val button = anchors.rect(anchors.controls[if (side < 0) 0 else 2], within = anchors.outer)
@@ -714,7 +642,6 @@ private fun BurstBubble(burst: BarBurst, anchors: BarAnchors, bar: PlayerBarStat
     }
 }
 
-/** Back-out easing: overshoots by [tension] and settles at 1 (the bar's lift landing). */
 private fun backOut(t: Float, tension: Float): Float {
     if (t <= 0f) return 0f
     if (t >= 1f) return 1f
@@ -722,5 +649,4 @@ private fun backOut(t: Float, tension: Float): Float {
     return 1f + u * u * ((tension + 1f) * u + tension)
 }
 
-/** The bar's own extras (card, list, track) only ever open on the fully open player. */
 private fun barGate(progress: Float) = ramp(progress, 0.85f, 1f)

@@ -54,39 +54,29 @@ import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.roundToInt
 
-/** A channel with the bell on. [since]: when nbtube learned it (no notifications for videos before). */
 data class BellChannel(val id: String, val name: String?, val avatar: String?, val since: Long = System.currentTimeMillis())
 
-/**
- * The bell (the author, 2026-11-01; mockup A in docs/design/bell.html): on = the account's "All" for that
- * channel, and nbtube posts a notification for each of its new videos (NewVideos). It's YouTube's own
- * setting: read wherever a page shows the channel's Subscribe button ([learn]) and from the whole
- * subscriptions list once a day ([syncIfDue]); written with notification/modify_channel_preference.
- * Off writes "Personalized", YouTube's default, so the YouTube app goes back to how it was.
- * [on] is the local copy the background check reads; it lives in prefs "bells".
- */
 object Bells {
     private const val TAG = "MyTube"
     private const val KEY_ON = "on"
     private const val KEY_SYNCED = "synced_at"
     private const val SYNC_EVERY_MS = 20 * 60 * 60 * 1000L
-    /** A page read this soon after a change may predate it: it doesn't overrule the change. */
+
     private const val WRITE_GUARD_MS = 30_000L
 
     @Volatile private var prefs: SharedPreferences? = null
-    /** A write happened before the async prefs open landed: flush the current state once it arrives. */
+
     private var dirtyBeforeLoad = false
     private val scope = MainScope()
     private val writtenAt = HashMap<String, Long>()
-    /** Ids changed before the background read landed (or [CLEARED] after [clear]) so stale values never return. */
+
     private val touched = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private const val CLEARED = "*"
 
-    /** Channels with the bell on, by id. */
     val on = mutableStateMapOf<String, BellChannel>()
 
     fun init(context: Context) {
-        // Opening the prefs file and parsing the saved bell list are disk/JSON work: read off main, publish on main.
+
         StartupIo.loadPrefs("bells", context, "bells", { p ->
             runCatching {
                 val parsed = ArrayList<BellChannel>()
@@ -110,11 +100,6 @@ object Bells {
 
     fun isOn(channelId: String?): Boolean = channelId != null && on.containsKey(channelId)
 
-    /**
-     * What a YouTube page said about [channelId]: [subscribed] (false = no bell) and [bell]
-     * (true = "All"; null = the page didn't show it, nothing changes). [name] / [avatar] refresh
-     * the stored ones.
-     */
     @Synchronized
     fun learn(channelId: String, subscribed: Boolean?, bell: Boolean?, name: String?, avatar: String?) {
         touched += channelId
@@ -135,7 +120,6 @@ object Bells {
         }
     }
 
-    /** Unsubscribed here: YouTube drops the bell with the subscription. */
     @Synchronized
     fun forget(channelId: String) {
         touched += channelId
@@ -152,7 +136,6 @@ object Bells {
         if (p != null) p.edit().clear().apply() else dirtyBeforeLoad = true
     }
 
-    /** Turns [channel]'s bell on or off on the account; shows at once, undone if YouTube says no. */
     fun set(context: Context, channel: BellChannel, value: Boolean, onMessage: (String) -> Unit) {
         val name = channel.name
         setLocal(channel, value)
@@ -183,10 +166,6 @@ object Bells {
         save()
     }
 
-    /**
-     * Reads every bell from the subscriptions list, at most once every 20 hours (bells changed in
-     * the YouTube app show up here). Channels no longer subscribed lose theirs.
-     */
     suspend fun syncIfDue(force: Boolean = false) {
         if (!Account.signedIn) return
         val last = prefs?.getLong(KEY_SYNCED, 0L) ?: return
@@ -213,10 +192,6 @@ object Bells {
     }
 }
 
-/**
- * The bell key's tap: turning a bell on needs notifications allowed (Android 13+ asks once; turned
- * off in Settings, Settings opens). Off always goes straight through.
- */
 @Composable
 fun rememberBellToggle(onMessage: (String) -> Unit): (BellChannel) -> Unit {
     val context = LocalContext.current
@@ -244,12 +219,6 @@ fun rememberBellToggle(onMessage: (String) -> Unit): (BellChannel) -> Unit {
     }
 }
 
-/**
- * Subscribe, and once subscribed, the bell key joined to its right (mockup A): Subscribed (tonal,
- * inner corners 7 dp) · 3 dp · the key (48 dp, 64 when [wide]). Bell on = the key in full primary,
- * round, ringing. Subscribed still unsubscribes in one tap. [channel] null = not known yet: no key.
- * [wide] = the channel page's full-width button.
- */
 @Composable
 fun SubscribeWithBell(
     subscribed: Boolean,
@@ -296,7 +265,7 @@ fun SubscribeWithBell(
             )
         }
         if (keyShown > 0f) {
-            // Grows out of Subscribed's right edge: the gap and key take their width as it shows.
+
             Spacer(Modifier.width(3.dp * keyShown))
             Box(
                 Modifier

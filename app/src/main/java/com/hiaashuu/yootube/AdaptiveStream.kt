@@ -7,27 +7,21 @@ import android.os.BatteryManager
 import android.os.PowerManager
 import android.os.SystemClock
 
-/** How the phone is currently connected. */
 enum class StreamTransport { None, Wifi, Cellular, Ethernet, Other }
 
-/** Short-term connection stability, fed by network switches and extraction stalls. */
 enum class StreamStability { Stable, Uncertain, Unstable }
 
-/**
- * Everything the Adaptive Stream policy is allowed to consider. Pure data so the policy is
- * deterministic and testable without Android.
- */
 data class StreamConditions(
     val transport: StreamTransport = StreamTransport.Other,
     val metered: Boolean = false,
     val validated: Boolean = true,
-    /** Downstream link estimate in kbps, 0 when unknown. */
+
     val bandwidthKbps: Int = 0,
     val dataSaver: Boolean = false,
     val batterySaver: Boolean = false,
-    /** 0..100; 100 when unknown. */
+
     val batteryPercent: Int = 100,
-    /** Physical short side of the screen in pixels, 0 when unknown. */
+
     val screenShortSidePx: Int = 0,
     val stability: StreamStability = StreamStability.Stable,
 )
@@ -46,26 +40,8 @@ enum class AdaptiveReason {
     FullSpeed,
 }
 
-/** One quality decision: the height to cap Auto at and why. */
 data class AdaptiveChoice(val height: Int, val reason: AdaptiveReason, val locked: Boolean)
 
-/**
- * Deterministic Adaptive Stream policy (P2).
- *
- * It only recommends a ceiling for Auto. A manual quality pick in [QualityPreference] is a hard lock
- * and never passes through this policy. The cap is the lowest of these independent constraints:
- *   - screen: never above a standard height the physical display can show (capped at 1080p);
- *   - Data Saver: 480p;
- *   - battery at or below 15%: 360p; Battery Saver: 480p;
- *   - unstable connection: 480p; uncertain: 720p;
- *   - downstream estimate: <1.2 Mbps -> 360p, <3 Mbps -> 480p, <6 Mbps -> 720p;
- *   - metered connection: 720p;
- *   - offline: 480p (nothing streams until the connection returns).
- *
- * The minimum ladder is 144p and the normal ceiling is 1080p. Lowering is immediate, while raising
- * is held until conditions stay better for [upgradeHoldMs] (see [applyHysteresis]) to avoid
- * oscillating between qualities around a threshold.
- */
 object AdaptiveStreamPolicy {
     const val MIN_HEIGHT = 144
     const val MAX_HEIGHT = 1080
@@ -115,12 +91,6 @@ object AdaptiveStreamPolicy {
         return AdaptiveChoice(height, reason, locked = false)
     }
 
-    /**
-     * Applies asymmetric hysteresis to a raw [target]:
-     *   - no previous decision or a manual lock -> take the target;
-     *   - lower or equal target -> take it immediately (protect playback);
-     *   - higher target -> wait until the last change is at least [upgradeHoldMs] old.
-     */
     fun applyHysteresis(
         previous: AdaptiveChoice?,
         target: AdaptiveChoice,
@@ -133,10 +103,6 @@ object AdaptiveStreamPolicy {
     }
 }
 
-/**
- * Process-wide Adaptive Stream state. [init] captures the application context; until then (and in
- * JVM tests) conditions read as an unconstrained connection, so Auto keeps the old 1080p ceiling.
- */
 object AdaptiveStream {
     @Volatile private var appContext: Context? = null
     private val networkEvents = ArrayDeque<Long>()
@@ -159,7 +125,6 @@ object AdaptiveStream {
         }
     }
 
-    /** Reads the live device conditions; exposed for diagnostics and unit tests. */
     fun conditions(now: Long = SystemClock.elapsedRealtime()): StreamConditions {
         val context = appContext ?: return StreamConditions()
         val cm = context.getSystemService(ConnectivityManager::class.java)
@@ -212,7 +177,6 @@ object AdaptiveStream {
         )
     }
 
-    /** Current Auto decision, applying hysteresis against the last decision in this process. */
     @Synchronized
     fun choice(now: Long = SystemClock.elapsedRealtime()): AdaptiveChoice {
         val manual = QualityPreference.height
@@ -232,7 +196,6 @@ object AdaptiveStream {
         return settled
     }
 
-    /** Height ceiling for Auto; always 1080 before [init] and for unconstrained connections. */
     fun ceiling(now: Long = SystemClock.elapsedRealtime()): Int = choice(now).height
 
     internal fun resetForTest() {

@@ -9,11 +9,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 
-/**
- * Built-in family-safe filter for discovery feeds (Home, Explore, Related / "More videos", and Shorts).
- * Enabled by default so new installs never get surprised by explicit 18+ or betting clickbait.
- * Never removes videos from the user's own Watch History, Downloads, Playlists, or explicit Searches.
- */
 object SafeFeedFilter {
     private const val PREFS = "personal_feed"
     private const val KEY_SAFE = "safe_feed_enabled"
@@ -34,7 +29,6 @@ object SafeFeedFilter {
         prefs?.edit()?.putBoolean(KEY_SAFE, on)?.apply()
     }
 
-    // Careful low-false-positive matching for explicit 18+, adult/NSFW, vulgar, and gambling clickbait.
     private val ageMarker = Regex("(?<!\\d)(?:18|21)\\s*\\+")
     private val blockedTerms = Regex(
         "\\b(?:" + listOf(
@@ -70,13 +64,6 @@ object SafeFeedFilter {
     }
 }
 
-/**
- * On-device interest engine that tailors Home fallback, Shorts seeds, and related ordering from the
- * user's own liked videos, saved playlists, subscribed channels, and watch history.
- *
- * Works both signed out and signed in, stays 100% on the phone, skips anything blocked by
- * [SafeFeedFilter], and respects [GuestMode] (no reads or writes while Guest Mode is active).
- */
 object PersonalFeed {
     private const val PREFS = "personal_feed"
     private const val KEY_PERSONALIZE = "personalize_enabled"
@@ -100,7 +87,7 @@ object PersonalFeed {
     private val wordRegex = Regex("[\\p{L}\\p{M}\\p{N}]+")
 
     private val stopWords = setOf(
-        // English filler & YouTube noise
+
         "the", "and", "for", "with", "from", "this", "that", "your", "you", "our", "are",
         "was", "were", "has", "have", "had", "not", "but", "all", "can", "will", "just",
         "out", "into", "over", "after", "about", "more", "most", "very", "how", "what",
@@ -111,7 +98,7 @@ object PersonalFeed {
         "no", "so", "up", "day", "today", "now", "watch", "subscribe", "channel", "clip",
         "clips", "reels", "reel", "trending", "non", "stop", "nonstop", "mix", "2023",
         "2024", "2025", "2026", "2027", "2028",
-        // Common Hindi/Hinglish filler words
+
         "hai", "hain", "tha", "thi", "the", "ka", "ki", "ke", "ko", "se", "me", "mein",
         "par", "pe", "aur", "ya", "bhi", "nahi", "ye", "yeh", "wo", "woh", "kya", "kaise",
         "kyun", "kab", "aaj", "ab", "kar", "karo", "kare", "wala", "wali", "wale", "apna",
@@ -119,7 +106,6 @@ object PersonalFeed {
         "bahut", "sab", "sabse", "koi", "kuch", "sirf", "phir",
     )
 
-    // Clean wholesome fallback Shorts seeds when a brand-new user has zero history/likes/saves yet.
     val safeDefaultShortsSeeds = listOf(
         "nature documentary shorts",
         "science facts shorts",
@@ -180,7 +166,6 @@ object PersonalFeed {
         saveSubs()
     }
 
-    /** Merges account-synced subscribed channels into local personalization signals. */
     fun syncSubscribedChannels(channels: List<ChannelRef>) {
         if (GuestMode.active || channels.isEmpty()) return
         val merged = LinkedHashMap<String, SubSignal>()
@@ -204,7 +189,6 @@ object PersonalFeed {
         prefs?.edit()?.remove(KEY_LIKED)?.remove(KEY_SUBS)?.apply()
     }
 
-    /** True when the user has any non-guest personal signals available for recommendations. */
     fun hasSignals(
         saved: List<VideoItem> = savedVideos(),
         recent: List<VideoItem> = RecentVideos.items,
@@ -215,11 +199,6 @@ object PersonalFeed {
     private fun savedVideos(): List<VideoItem> =
         if (GuestMode.active) emptyList() else LocalPlaylists.lists.flatMap { it.videos }
 
-    /**
-     * Builds ranked search queries directly from the user's likes, subscriptions, saved playlists,
-     * and watch history. Returns an empty list when personalization is off, in Guest Mode, or when
-     * the user has no activity yet.
-     */
     fun interestQueries(
         maxCount: Int = 9,
         liked: List<Signal> = likedSignals,
@@ -263,7 +242,6 @@ object PersonalFeed {
             }
         }
 
-        // Highest priority: liked videos & subscribed channels.
         liked.take(40).forEach { s ->
             if (SafeFeedFilter.isBlockedText(s.title) || SafeFeedFilter.isBlockedText(s.channel)) return@forEach
             bumpChannel(s.channel, 4.0)
@@ -272,13 +250,13 @@ object PersonalFeed {
         subs.take(40).forEach { s ->
             bumpChannel(s.name, 3.5)
         }
-        // Saved playlists (e.g. Watch later, favorites, spiritual playlists).
+
         saved.take(40).forEach { v ->
             if (SafeFeedFilter.isBlocked(v)) return@forEach
             bumpChannel(v.channel, 3.0)
             absorbTitle(v.title, 3.0)
         }
-        // Watch history, recency weighted so current interests dominate.
+
         recent.take(40).forEachIndexed { idx, v ->
             if (SafeFeedFilter.isBlocked(v)) return@forEachIndexed
             val decay = (1.0 - idx * 0.015).coerceAtLeast(0.4)
@@ -291,14 +269,12 @@ object PersonalFeed {
             .take((maxCount + 1) / 2)
             .mapNotNull { channelDisplay[it.key] }
 
-        // Prefer two-word phrases (e.g. "hanuman chalisa", "morning bhajan") over generic single words.
         val topPhrases = phraseWeights.entries
             .sortedWith(compareByDescending<Map.Entry<String, Double>> { it.value }.thenByDescending { ' ' in it.key })
             .mapNotNull { phraseDisplay[it.key] }
             .filter { p -> topChannels.none { ch -> ch.equals(p, ignoreCase = true) } }
             .take(maxCount)
 
-        // Interleave favorite channels and top recurring topic phrases.
         val out = ArrayList<String>(maxCount)
         val seen = HashSet<String>()
         var i = 0
@@ -316,11 +292,6 @@ object PersonalFeed {
         return out
     }
 
-    /**
-     * Queries used by Home's public/fallback discovery feed (`ExploreMix`).
-     * Returns rotating queries derived from the user's likes/saves/subscriptions/watch history when
-     * present; otherwise falls back to [ExploreMix.queriesFor].
-     */
     fun homeQueries(gl: String, round: Int, perPage: Int = ExploreMix.QUERIES_PER_PAGE): List<String> {
         val personal = interestQueries(maxCount = 9)
         if (personal.isEmpty()) return ExploreMix.queriesFor(gl, round)
@@ -329,10 +300,6 @@ object PersonalFeed {
         return List(perPage) { idx -> personal[(start + idx) % personal.size] }
     }
 
-    /**
-     * Search query used to seed anonymous / fallback Shorts so Shorts match the user's actual
-     * taste instead of a bare random "shorts" search.
-     */
     fun shortsSeedQuery(round: Int = (System.currentTimeMillis() / 15_000L).toInt()): String {
         val personal = interestQueries(maxCount = 6)
         if (personal.isEmpty()) {
@@ -342,10 +309,6 @@ object PersonalFeed {
         return if (pick.contains("shorts", ignoreCase = true)) pick else "$pick shorts"
     }
 
-    /**
-     * Gently boosts videos matching the user's favorite channels and recurring topic keywords while
-     * keeping relative order for ties. Returns [videos] unchanged when there are no signals.
-     */
     fun rankVideos(
         videos: List<VideoItem>,
         liked: List<Signal> = likedSignals,

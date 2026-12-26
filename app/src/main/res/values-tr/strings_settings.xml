@@ -84,14 +84,14 @@
     <string name="settings_chapters_open_line">Bir bölüm seçince liste açık kalır, böylece birinden diğerine geçebilirsin</string>
     <string name="settings_auto_pip_title">Çıkınca pencere içinde pencere</string>
     <string name="settings_auto_pip_line">Video oynarken ana ekrana dönersen küçük bir pencerede oynamaya devam eder</string>
-    <!-- Settings › Playback: playback controls as a live activity (Android's Live Updates) while the app is off screen. -->
+
     <string name="settings_live_title">Canlı etkinlik</string>
     <string name="settings_live_line">Video oynarken YooTube\'den çıkınca kontroller durum çubuğunda ve kilit ekranında kalır</string>
     <string name="settings_live_needs">Android 16 QPR1 veya üstü gerekir</string>
     <string name="settings_live_refused">Bu telefon onu yalnızca normal bir bildirim olarak gösteriyor, bu yüzden yalnızca medya kontrolleri kalır</string>
     <string name="settings_live_allow_title">Canlı güncellemelere izin ver</string>
     <string name="settings_live_allow_line">Canlı güncellemeler Android ayarlarında YooTube için kapalı</string>
-    <!-- Only for Settings' search: other words people use for it. -->
+
     <string name="settings_live_words">Canlı güncelleme, Now Bar, durum çubuğu, kilit ekranı</string>
     <string name="settings_swipe_brightness_title">Parlaklık için kaydır</string>
     <string name="settings_swipe_brightness_line">Tam ekranda videonun sol tarafında yukarı veya aşağı kaydırın.</string>
@@ -99,7 +99,7 @@
     <string name="settings_swipe_volume_line">Tam ekranda videonun sağ tarafında yukarı veya aşağı kaydırın.</string>
     <string name="settings_pinch_zoom_title">Tam ekranda yakınlaştırmak için sıkıştırın</string>
     <string name="settings_pinch_zoom_line">Ekranı doldurmak için dışa, videonun tamamını görmek için içe sıkıştırın. Kapalıyken yukarıdaki en-boy oranı kalır.</string>
-    <!-- Only for Settings' search: other words people use for them. -->
+
     <string name="settings_swipe_words">hareket, hareketler, kaydırma, parlaklık, ses, ses düzeyi</string>
     <string name="settings_background_play_title">Arka planda oynatma</string>
     <string name="settings_background_play_on">YooTube\'den çıktığınızda veya ekran kapandığında oynatmaya devam eder</string>
@@ -112,7 +112,7 @@
     <string name="settings_open_links_step1_line">Varsayılan olarak aç › Tarayıcınızda ya da Desteklenen bağlantıları aç\'ı kapatın</string>
     <string name="settings_open_links_step2_title">2. YooTube açsın</string>
     <string name="settings_open_links_step2_line">Varsayılan olarak aç › Bağlantı ekle › hepsini işaretleyin</string>
-    <!-- The problem report (GitHub #102): the player's button and the note under a video that won't start. -->
+
     <string name="report_send">Rapor gönder</string>
     <string name="report_email_prompt">Ne oldu? (isteğe bağlı, herhangi bir dilde)</string>
     <string name="report_stuck">Bu videonun başlaması çok uzun sürüyor.</string>

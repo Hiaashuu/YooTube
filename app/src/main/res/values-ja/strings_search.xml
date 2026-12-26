@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- ── Search (0.6.0) ─────────────────────────────────────────────────── -->
+
     <string name="search_type_all">すべて</string>
     <string name="search_type_videos">動画</string>
     <string name="search_type_channels">チャンネル</string>
@@ -25,7 +25,7 @@
     <string name="search_videos_only_note">アップロード日、長さ、並び順は動画に適用されます。</string>
     <string name="search_channel">チャンネル</string>
     <string name="search_playlist">再生リスト</string>
-    <!-- The arrow on a suggestion that copies it into the field (for screen readers). -->
+
     <string name="search_fill">“%1$s” を入力</string>
     <string name="search_more_failed">続きを読み込めませんでした</string>
     <string name="search_clear_filters">フィルターをクリア</string>

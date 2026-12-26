@@ -65,21 +65,17 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** The download notification asked for the Downloads page (MainActivity opens it once the app is up). */
 object OpenDownloads {
     var requested by mutableStateOf(false)
-    /** The Search widget's tap: the Search tab, its field focused. */
+
     var search by mutableStateOf(false)
 }
 
-/** A size the way the phone writes it ("412 MB", "1.4 GB"). */
 @Composable
 fun bytesLabel(bytes: Long): String = Formatter.formatShortFileSize(LocalContext.current, bytes.coerceAtLeast(0))
 
-/** Opens the Downloads page (MainActivity provides it); null where there's none. */
 val LocalDownloadsOpener = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
 
-/** What a download's row / pill says about it now. */
 @Composable
 private fun statusLine(e: Downloads.Entry): String = when {
     e.ready -> if (e.audioOnly) listOf(stringResource(R.string.dl_audio), bytesLabel(e.totalBytes)).joinDots()
@@ -91,10 +87,6 @@ private fun statusLine(e: Downloads.Entry): String = when {
     else -> stringResource(R.string.dl_queued)
 }
 
-/**
- * The Download sheet (Neon's spec): the sizes this video can be kept at (each height up to 1080p it has, then sound only),
- * the button with the size. A video already downloaded (or on its way) shows that instead, with Delete / Cancel.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DownloadSheet(video: VideoItem, player: PlayerState, onDismiss: () -> Unit) {
@@ -109,7 +101,7 @@ fun DownloadSheet(video: VideoItem, player: PlayerState, onDismiss: () -> Unit) 
             .onFailure { failed = true }
     }
     var picked by remember(video.id) { mutableStateOf<Int?>(-1) }
-    // The first pick: 720p (or the tallest under it), the automatic quality's default.
+
     LaunchedEffect(choices) {
         val list = choices ?: return@LaunchedEffect
         if (picked == -1) picked = list.filter { it.height != null }.let { v -> (v.firstOrNull { (it.height ?: 0) <= 720 } ?: v.lastOrNull())?.height }
@@ -176,7 +168,6 @@ fun DownloadSheet(video: VideoItem, player: PlayerState, onDismiss: () -> Unit) 
 @Composable
 private fun sizeText(bytes: Long, estimated: Boolean): String = bytesLabel(bytes).let { if (estimated) stringResource(R.string.dl_size_about, it) else it }
 
-/** A download in the sheet: its state and how far along. */
 @Composable
 private fun DownloadStatusCard(e: Downloads.Entry) {
     val c = MaterialTheme.colorScheme
@@ -219,7 +210,6 @@ private fun SheetButton(label: String, icon: androidx.compose.ui.graphics.vector
     }
 }
 
-/** Takes a download off the phone, with an Undo for a few seconds (its bytes stay until the Undo has had its time). */
 fun deleteWithUndo(id: String, player: PlayerState) {
     val gone = Downloads.remove(id) ?: return
     val message = str(R.string.dl_deleted)
@@ -227,7 +217,6 @@ fun deleteWithUndo(id: String, player: PlayerState) {
     player.actionUndo = message to { Downloads.restore(gone) }
 }
 
-/** Library's Downloads tile (Neon's spec): 78 dp, secondary container, a cookie badge; how many and how much. */
 @Composable
 fun DownloadsTile(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
@@ -264,10 +253,6 @@ fun DownloadsTile(onClick: () -> Unit, modifier: Modifier = Modifier) {
 
 private enum class DownloadFilter(val labelRes: Int) { All(R.string.dl_filter_all), Video(R.string.dl_filter_video), Audio(R.string.dl_filter_audio), Auto(R.string.dl_filter_auto) }
 
-/**
- * Library › Downloads (a page over the tabs, like History): the space used, filters, then every download newest first —
- * swipe one left to delete it (Undo), tap a ready one to play it from the phone, a failed one to try again.
- */
 @Composable
 fun DownloadsScreen(contentPadding: PaddingValues, onBack: () -> Unit, onOpen: (VideoItem) -> Unit, onSettings: () -> Unit, player: PlayerState) {
     val c = MaterialTheme.colorScheme
@@ -345,7 +330,6 @@ fun DownloadsScreen(contentPadding: PaddingValues, onBack: () -> Unit, onOpen: (
     }
 }
 
-/** "Remove all": every download on the phone, with the space it frees. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RemoveAllSheet(onDismiss: () -> Unit, onRemove: () -> Unit) {

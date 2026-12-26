@@ -3,7 +3,6 @@ package com.hiaashuu.yootube
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Description links: cut-short addresses shown whole, and where each kind of link goes. */
 class DescriptionLinksTest {
     private val current = "dQw4w9WgXcQ"
 
@@ -12,7 +11,7 @@ class DescriptionLinksTest {
         assertEquals(url, shownText("https://play.google.com/store/apps/de...", url))
         assertEquals("sbck.me/lumina", shownText("sbck.me/lumina", "https://sbck.me/lumina"))
         assertEquals("github.com/a/expressive-clock", shownText("github.com/a/expr…", "https://www.github.com/a/expressive-clock"))
-        // Words that aren't the address stay as YouTube wrote them.
+
         assertEquals("01:10", shownText("01:10", "https://www.youtube.com/watch?v=$current&t=70s"))
         assertEquals("#android", shownText("#android", "https://www.youtube.com/hashtag/android"))
     }
@@ -50,7 +49,7 @@ class DescriptionLinksTest {
         assertEquals("https://youtu.be/dQw4w9WgXcQ", fromVndYouTube("vnd.youtube://youtu.be/dQw4w9WgXcQ"))
         assertEquals(null, fromVndYouTube("vnd.youtube:"))
         assertEquals(null, fromVndYouTube("https://www.youtube.com/watch?v=dQw4w9WgXcQ"))
-        // What the player then does with it.
+
         assertEquals(LinkTarget.Video("dQw4w9WgXcQ"), linkTarget(fromVndYouTube("vnd.youtube:dQw4w9WgXcQ")!!, null))
         assertEquals(LinkTarget.Video("dQw4w9WgXcQ"), linkTarget("https://www.youtube.com/embed/dQw4w9WgXcQ", null))
     }

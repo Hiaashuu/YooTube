@@ -1,30 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- ── Downloads (0.6.0) ─────────────────────────────────────────────── -->
-    <!-- Notification channel name in Android's settings. -->
+
     <string name="dl_channel">Pobrane</string>
-    <!-- The notification while videos download in the background. -->
+
     <string name="dl_notification_title">Pobieranie do oglądania offline</string>
     <string name="dl_title">Pobrane</string>
-    <!-- The player's action pill and the long-press menu row. -->
+
     <string name="dl_action">Pobierz</string>
     <string name="dl_action_waiting">Oczekuje</string>
     <string name="dl_action_done">Pobrano</string>
-    <!-- The pill while downloading: "46%". -->
+
     <string name="dl_percent">%1$s%%</string>
-    <!-- The Download sheet. -->
+
     <string name="dl_sheet_title">Pobierz</string>
     <string name="dl_sheet_line">Działa bez połączenia, razem z napisami</string>
     <string name="dl_video">Film</string>
     <string name="dl_sound_only">Bez obrazu</string>
     <string name="dl_audio_only">Tylko dźwięk</string>
     <string name="dl_audio_only_line">Do podcastów i muzyki</string>
-    <!-- A size that is only an estimate: "About 412 MB". -->
+
     <string name="dl_size_about">Około %1$s</string>
     <string name="dl_button_wifi">Pobierz przez Wi-Fi</string>
     <string name="dl_sheet_loading">Sprawdzam rozmiary…</string>
     <string name="dl_sheet_unavailable">Tego filmu nie można teraz pobrać.</string>
-    <!-- Row states on the Downloads page. -->
+
     <string name="dl_waiting_wifi">Oczekiwanie na Wi-Fi</string>
     <string name="dl_waiting_room">Oczekiwanie na miejsce</string>
     <string name="dl_downloading">Pobieranie %1$s%%</string>
@@ -33,9 +32,9 @@
     <string name="dl_ready">Gotowe</string>
     <string name="dl_offline">Offline</string>
     <string name="dl_audio">Dźwięk</string>
-    <!-- Storage line on the Downloads page: "1.4 GB on this phone". -->
+
     <string name="dl_used">%1$s z %2$s</string>
-    <!-- "Automatic: 0.8 GB of 4 GB". -->
+
     <string name="dl_auto_used">Automatyczne: %1$s z %2$s</string>
     <plurals name="dl_count">
         <item quantity="one">%1$s film</item>
@@ -58,7 +57,7 @@
     <string name="dl_started_wifi">Pobierze się przez Wi-Fi</string>
     <string name="dl_open">Otwórz Pobrane</string>
     <string name="dl_library_line">Oglądaj bez połączenia</string>
-    <!-- Settings › Downloads -->
+
     <string name="settings_downloads">Pobrane</string>
     <string name="dl_set_manage">Zarządzaj pobranymi</string>
     <string name="dl_set_automatic">Automatyczne</string>
@@ -75,7 +74,7 @@
     <string name="dl_any_network">Dowolna sieć</string>
     <string name="dl_set_space">Miejsce na pobrane filmy</string>
     <string name="dl_set_space_line">Gdy się zapełni, najpierw usuwane są obejrzane pobrania, od najstarszego. Reszta czeka.</string>
-    <!-- "4 GB" -->
+
     <string name="dl_gb">%1$s GB</string>
     <string name="dl_set_quality">Jakość automatycznego pobierania</string>
     <string name="dl_note">Nic nie jest usuwane podczas odtwarzania. Nieobejrzane pobrania zostają, dopóki ich nie usuniesz.</string>

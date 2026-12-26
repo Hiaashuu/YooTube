@@ -85,14 +85,14 @@
     <string name="settings_chapters_open_line">Al elegir un capítulo, la lista sigue abierta para pasar de uno a otro</string>
     <string name="settings_auto_pip_title">Imagen en imagen al salir</string>
     <string name="settings_auto_pip_line">Si vas a la pantalla de inicio con un vídeo en marcha, sigue en una ventana pequeña</string>
-    <!-- Settings › Playback: playback controls as a live activity (Android's Live Updates) while the app is off screen. -->
+
     <string name="settings_live_title">Actividad en vivo</string>
     <string name="settings_live_line">Al salir de YooTube mientras suena un vídeo, sus controles quedan en la barra de estado y en la pantalla de bloqueo</string>
     <string name="settings_live_needs">Requiere Android 16 QPR1 o posterior</string>
     <string name="settings_live_refused">Este teléfono solo la muestra como una notificación normal, así que quedan solo los controles multimedia</string>
     <string name="settings_live_allow_title">Permitir actualizaciones en vivo</string>
     <string name="settings_live_allow_line">Las actualizaciones en vivo están desactivadas para YooTube en los ajustes de Android</string>
-    <!-- Only for Settings' search: other words people use for it. -->
+
     <string name="settings_live_words">Actualización en vivo, Now Bar, barra de estado, pantalla de bloqueo</string>
     <string name="settings_swipe_brightness_title">Deslizar para ajustar el brillo</string>
     <string name="settings_swipe_brightness_line">En pantalla completa, desliza hacia arriba o abajo en el lado izquierdo del video.</string>
@@ -100,7 +100,7 @@
     <string name="settings_swipe_volume_line">En pantalla completa, desliza hacia arriba o abajo en el lado derecho del video.</string>
     <string name="settings_pinch_zoom_title">Pellizcar para hacer zoom en pantalla completa</string>
     <string name="settings_pinch_zoom_line">Pellizca hacia fuera para llenar la pantalla y hacia dentro para ver todo el vídeo. Desactivado mantiene la relación de aspecto de arriba.</string>
-    <!-- Only for Settings' search: other words people use for them. -->
+
     <string name="settings_swipe_words">gesto, gestos, deslizar, brillo, volumen, sonido</string>
     <string name="settings_background_play_title">Reproducción en segundo plano</string>
     <string name="settings_background_play_on">Sigue sonando al salir de YooTube o al apagarse la pantalla</string>
@@ -113,7 +113,7 @@
     <string name="settings_open_links_step1_line">Abrir de forma predeterminada › En el navegador, o desactiva Abrir enlaces compatibles</string>
     <string name="settings_open_links_step2_title">2. Deja que YooTube los abra</string>
     <string name="settings_open_links_step2_line">Abrir de forma predeterminada › Añadir enlaces › márcalos todos</string>
-    <!-- The problem report (GitHub #102): the player's button and the note under a video that won't start. -->
+
     <string name="report_send">Enviar informe</string>
     <string name="report_email_prompt">¿Qué pasó? (opcional, en cualquier idioma)</string>
     <string name="report_stuck">Este video está tardando mucho en empezar.</string>

@@ -26,21 +26,13 @@ import coil.request.ImageRequest
 import coil.request.SuccessResult
 import java.util.concurrent.Executors
 
-/**
- * Home-screen widgets (0.6.0; the author approved section 8 of docs/design/skipjack-2.html, layout per Neon's spec). RemoteViews,
- * no new library. The player widget: what's playing (thumbnail, title, channel · time, the progress with SponsorBlock's
- * marks, −step · play · +step), then Continue watching from [RecentVideos] (works signed out and offline). Up next: the
- * queue's next video. Search: opens the Search tab. Colours: the wallpaper's on Android 12+ (values-v31).
- *
- * While the service runs, [WidgetBridge] feeds them from the player; otherwise they show the saved session paused.
- */
 object WidgetUpdater {
     private const val TAG = "MyTube"
-    /** The service's player while it runs (main looper only). */
+
     @Volatile internal var player: Player? = null
     private val work = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
-    /** Decoded thumbnails by URL, so a 15 s refresh never decodes (or sends) one again. */
+
     private val thumbs = object : LinkedHashMap<String, Bitmap>() {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>?) = size > 8
     }
@@ -52,7 +44,6 @@ object WidgetUpdater {
     const val EXTRA_OPEN_SEARCH = "com.hiaashuu.yootube.widget.SEARCH"
     internal const val EXTRA_PLAY = "com.hiaashuu.yootube.widget.PLAY_ON_OPEN"
 
-    /** The play button was pressed with no player running: the shell plays the restored video once it opens it. */
     @Volatile var playOnOpen = false
 
     fun takePlay(intent: Intent?) {
@@ -61,16 +52,13 @@ object WidgetUpdater {
         playOnOpen = true
     }
 
-    /** The app is on screen (it shows the same things): the 15 s progress refresh rests. Set by the shell. */
     @Volatile var appOnScreen = false
 
-    /** [update]s asked for within this of each other become one (a seek sends a burst of player events). */
     private const val CoalesceMs = 150L
     private var pending: Runnable? = null
 
     private class Snapshot(val item: VideoItem?, val playing: Boolean, val positionMs: Long, val durationMs: Long, val next: VideoItem?, val live: Boolean = false)
 
-    /** What to show, read on the main thread (the player lives there). */
     private fun snapshot(): Snapshot {
         val p = player
         if (p != null && p.mediaItemCount > 0) {
@@ -82,7 +70,7 @@ object WidgetUpdater {
                 )
             }
             val i = p.currentMediaItemIndex
-            // A live stream has no length: its line shows LIVE and the bar stays full (Live.kt).
+
             val live = p.isCurrentMediaItemLive
             val duration = if (live) 0L else p.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L
             return Snapshot(item(i), p.isPlaying, p.currentPosition, duration, if (i + 1 < p.mediaItemCount) item(i + 1) else null, live)
@@ -96,23 +84,17 @@ object WidgetUpdater {
     private fun ids(context: Context, cls: Class<*>): IntArray =
         runCatching { AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, cls)) }.getOrDefault(IntArray(0))
 
-    /** Every widget redrawn, a moment later so a burst of player events is one redraw. Main thread. */
     fun update(context: Context) {
         val app = context.applicationContext
         pending?.let(main::removeCallbacks)
         pending = Runnable { pending = null; updateNow(app, done = null) }.also { main.postDelayed(it, CoalesceMs) }
     }
 
-    /** Startup redraw after the first frames: never competes with app entry on the main thread. */
     fun updateLater(context: Context, delayMs: Long = 1800L) {
         val app = context.applicationContext
         main.postDelayed({ update(app) }, delayMs)
     }
 
-    /**
-     * Every widget redrawn (thumbnails from the cache once decoded). Always a FULL update: partial updates with a new
-     * picture pile every picture up in the views the launcher keeps, past the binder's 1 MB. [done] runs once sent.
-     */
     fun updateNow(context: Context, done: (() -> Unit)?) {
         val app = context.applicationContext
         val player = ids(app, PlayerWidget::class.java)
@@ -123,7 +105,7 @@ object WidgetUpdater {
         val continuing = RecentVideos.unfinished().filter { it.id != snap.item?.id }.take(3)
             .map { it to ResumeStore.remainingMs(it.id) }
         val segments = snap.item?.id?.let { SponsorBlock.cached(it) }.orEmpty()
-        // A player with nothing in it (Android restarted the service on its own) can't play the saved video.
+
         val running = (this.player?.mediaItemCount ?: 0) > 0
         work.execute {
             try {
@@ -167,8 +149,7 @@ object WidgetUpdater {
                 v.setOnClickPendingIntent(R.id.w_play, control(context, ACTION_PLAY, 2))
                 v.setOnClickPendingIntent(R.id.w_fwd, control(context, ACTION_FORWARD, 3))
             } else {
-                // Nothing running: a broadcast can't open the app (Android 12+ blocks activity starts from the
-                // background), so the buttons open it themselves; play also starts the restored video.
+
                 val open = openApp(context, player = true)
                 v.setOnClickPendingIntent(R.id.w_back, open)
                 v.setOnClickPendingIntent(R.id.w_fwd, open)
@@ -207,7 +188,7 @@ object WidgetUpdater {
         }
         v.setTextViewText(R.id.w_title, next.title)
         thumb(context, Downloads.withLocalThumb(next).thumbnail, 256, 144, 12f)?.let { v.setImageViewBitmap(R.id.w_thumb, it) }
-        // With the service up, the player moves on; otherwise the app opens on that video.
+
         v.setOnClickPendingIntent(R.id.w_root, if (running) control(context, ACTION_NEXT, 4) else openVideo(context, next, 20))
         return v
     }
@@ -257,14 +238,10 @@ object WidgetUpdater {
         context, code, Intent(context, WidgetControlsReceiver::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    /**
-     * A thumbnail with round corners (so ARGB), small: every picture of a widget goes through ONE binder call of at
-     * most 1 MB (256×144 + three 160×90 + the line ≈ 330 KB). Cached by URL.
-     */
     private fun thumb(context: Context, url: String?, w: Int, h: Int, radiusDp: Float): Bitmap? {
         val src = url ?: return null
         synchronized(thumbs) { thumbs["$src@$w"] }?.let { return it }
-        // Coil reports a failed load as an ErrorResult (it doesn't throw): logged, and the slot keeps its tile.
+
         val result = kotlinx.coroutines.runBlocking {
             context.imageLoader.execute(ImageRequest.Builder(context).data(src).size(w, h).allowHardware(false).build())
         }
@@ -285,7 +262,6 @@ object WidgetUpdater {
         return out
     }
 
-    /** The progress line as a picture (RemoteViews' ProgressBar can't draw SponsorBlock's marks): track, marks, played. */
     private fun progressBitmap(context: Context, s: Snapshot, segments: List<SponsorBlock.Segment>): Bitmap {
         val w = 400
         val h = 8
@@ -308,7 +284,6 @@ object WidgetUpdater {
     }
 }
 
-/** The system asked for a redraw (added, resized, the 30 min period): kept alive until it's sent ([goAsync]). */
 private fun redrawFromSystem(receiver: BroadcastReceiver, context: Context) {
     val pending = receiver.goAsync()
     WidgetUpdater.updateNow(context) { pending.finish() }
@@ -326,11 +301,6 @@ class SearchWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = redrawFromSystem(this, context)
 }
 
-/**
- * The widget's buttons while the service runs. Buttons drawn then can outlive it (Android killed the app without the
- * service's goodbye): with no player the app is opened if Android allows it (play also plays), and the widgets are
- * redrawn at once with buttons that open the app themselves, so the next tap works.
- */
 class WidgetControlsReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val p = WidgetUpdater.player?.takeIf { it.mediaItemCount > 0 }
@@ -356,16 +326,12 @@ class WidgetControlsReceiver : BroadcastReceiver() {
     }
 }
 
-/**
- * The service's link to the widgets: redraws them as playback changes, and the progress every 15 s while playing with the
- * screen on (nothing at all while paused or with the screen off).
- */
 class WidgetBridge(private val context: Context, private val player: Player) : Player.Listener {
     private val main = Handler(Looper.getMainLooper())
     private val power = context.getSystemService(PowerManager::class.java)
     private val tick = object : Runnable {
         override fun run() {
-            // Not while the app itself is on screen (it shows the same), nor with the screen off.
+
             if (player.isPlaying && power?.isInteractive != false && !WidgetUpdater.appOnScreen) WidgetUpdater.updateNow(context, done = null)
             if (player.isPlaying) main.postDelayed(this, TickMs)
         }
@@ -393,7 +359,7 @@ class WidgetBridge(private val context: Context, private val player: Player) : P
         main.removeCallbacks(tick)
         player.removeListener(this)
         if (WidgetUpdater.player === player) WidgetUpdater.player = null
-        // At once: the service is going, and the buttons must now open the app instead.
+
         WidgetUpdater.updateNow(context, done = null)
     }
 

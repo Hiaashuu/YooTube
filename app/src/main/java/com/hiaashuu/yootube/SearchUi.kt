@@ -98,17 +98,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-/**
- * The Search tab's state (0.6.0), above the tab switcher so results survive switching tabs. [channels]: the
- * account's subscriptions (Subscriptions' row), matched locally for the channel quick-hit while typing.
- */
 @Stable
 class SearchState(
     private val scope: CoroutineScope,
-    /** The web search call; tests substitute a fake to check region scoping without a network. */
+
     private val searchLoader: suspend (String, SearchFilters, String?) -> SearchPage = { q, f, c -> InnerTube.search(q, f, c) },
     private val contextKey: () -> String = { CountryPreference.contextKey },
-    /** Local transcript matches; tests substitute a fake so search tests never touch SQLite. */
+
     private val sceneSearch: suspend (String) -> List<SceneSearchResult> = { SceneIndex.search(it, 24) },
     private val channels: () -> List<ChannelRef> = { emptyList() },
 ) {
@@ -122,36 +118,34 @@ class SearchState(
         private set
     var loading by mutableStateOf(false)
         private set
-    /** The first page failed (the page shows the error). */
+
     var error by mutableStateOf<String?>(null)
         private set
-    /** A later page failed: the results stay, with a Try again row under them. */
+
     var moreFailed by mutableStateOf(false)
         private set
     var generation by mutableStateOf(0)
         private set
-    /** Bumped to put the cursor in the field (the Search widget). */
+
     var focusField by mutableStateOf(0)
     private var next: String? = null
-    /** Region/language context of [next]; cleared whenever that context changes. */
+
     private var tokenContext: String? = null
     val hasMore get() = next != null
 
-    /** What's typed so far: YouTube's suggestions and a channel, landed together (never one row at a time). */
     var suggestions by mutableStateOf<List<String>>(emptyList())
         private set
     var quickHit by mutableStateOf<SearchHit.Channel?>(null)
         private set
     private var job: Job? = null
     private var typingJob: Job? = null
-    /** Local transcript matches for [submitted] (Scene Search, P0), shown apart from YouTube titles. */
+
     var sceneHits by mutableStateOf<List<SceneSearchResult>>(emptyList())
         private set
     var sceneLoading by mutableStateOf(false)
         private set
     private var sceneJob: Job? = null
 
-    /** A subscribed channel whose name starts with what's typed: shown at once (no request). */
     fun localChannel(): ChannelRef? {
         val q = foldWords(query.trim())
         if (q.length < 2) return null
@@ -165,7 +159,7 @@ class SearchState(
         if (q.isEmpty()) { suggestions = emptyList(); quickHit = null; return }
         typingJob = scope.launch {
             delay(SuggestDelayMs)
-            // Both asked at once; the channel waits a little longer for its answer, then both land together.
+
             val words = async { runCatching { SearchSuggestions.forQuery(q) }.getOrDefault(emptyList()) }
             val channel = async {
                 if (q.length < 3 || localChannel() != null) null
@@ -195,7 +189,6 @@ class SearchState(
         searchScenes()
     }
 
-    /** Runs the local SQLite/FTS Scene Search for [submitted]; never touches the network. */
     fun searchScenes() {
         val q = submitted.trim()
         sceneJob?.cancel()
@@ -253,7 +246,7 @@ class SearchState(
         if (loading || moreFailed) return
         val ctx = contextKey()
         if (!tokenMatchesContext(tokenContext, ctx)) {
-            // A continuation token is only valid in the country/language that issued it.
+
             next = null; tokenContext = null
             return
         }
@@ -278,10 +271,6 @@ class SearchState(
 
     fun retryMore() { moreFailed = false; loadMore() }
 
-    /**
-     * Country Experience changed: cancel in-flight searches, drop results/tokens from the old
-     * region and rerun the submitted query (first page) under the new one, if there is one.
-     */
     fun onCountryChanged() {
         job?.cancel(); typingJob?.cancel()
         hits = emptyList(); next = null; tokenContext = null
@@ -313,7 +302,7 @@ fun SearchScreen(
     val focus = LocalFocusManager.current
     val view = LocalView.current
     val openChannel = LocalChannelOpener.current
-    // Rule 4: Search / Enter / a pick dismiss the keyboard; the window-level hide runs after the key event.
+
     fun dismissKeyboard() {
         focus.clearFocus(force = true)
         keyboard?.hide()
@@ -327,12 +316,12 @@ fun SearchScreen(
     val tv = LocalWindowLayout.current.tv
     val firstResult = remember { FocusRequester() }
     LaunchedEffect(state.generation) { if (tv && state.generation > 0 && state.hits.isNotEmpty()) firstResult.focusWhenReady() }
-    // The keyboard closed by Back or its own button drops the field's focus, so the results come back.
+
     val imeVisible = WindowInsets.isImeVisible
     LaunchedEffect(imeVisible) { if (!imeVisible && focused) focus.clearFocus() }
-    // A finished local index write (new captions saved or deleted) refreshes the current query's scene matches.
+
     LaunchedEffect(SceneIndex.generation, state.submitted) { if (state.submitted.isNotBlank()) state.searchScenes() }
-    // Recomputed only when the query or the saved searches change, never on unrelated recompositions.
+
     val history by remember { derivedStateOf { SearchHistory.matching(state.query) } }
     val typing = focused || state.submitted.isEmpty()
     val showSuggestions = typing && (history.isNotEmpty() || state.query.isNotBlank())
@@ -399,7 +388,6 @@ fun SearchScreen(
     )
 }
 
-/** Discover's blank slate: the product promise and a direct entry into local Scene Search. */
 @Composable
 private fun DiscoverEmpty(modifier: Modifier, onSceneSearch: () -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -454,13 +442,12 @@ private fun DiscoverEmpty(modifier: Modifier, onSceneSearch: () -> Unit) {
     }
 }
 
-/** The 60 dp field; while typing over results, its leading icon is a Back arrow that returns to them. */
 @Composable
 private fun SearchField(state: SearchState, focused: Boolean, onFocus: (Boolean) -> Unit, onSubmit: () -> Unit, onBack: () -> Unit, focusSignal: Int) {
     val c = MaterialTheme.colorScheme
     val requester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
-    // Once per ask (the search widget): reset, or every later visit to the tab would pop the keyboard again.
+
     LaunchedEffect(focusSignal) { if (focusSignal > 0) { requester.focusWhenReady(); keyboard?.show(); state.focusField = 0 } }
     val back = focused && state.submitted.isNotEmpty()
     Row(
@@ -494,7 +481,7 @@ private fun SearchField(state: SearchState, focused: Boolean, onFocus: (Boolean)
                 cursorBrush = SolidColor(c.primary),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { onSubmit() }, onDone = { onSubmit() }),
-                // Hardware Enter doesn't go through the IME action; treat it the same.
+
                 modifier = Modifier.fillMaxWidth().focusRequester(requester).onFocusChanged { onFocus(it.isFocused) }.onPreviewKeyEvent { e ->
                     if (e.key == Key.Enter || e.key == Key.NumPadEnter) {
                         if (e.type == KeyEventType.KeyDown) onSubmit()
@@ -511,10 +498,6 @@ private fun SearchField(state: SearchState, focused: Boolean, onFocus: (Boolean)
     }
 }
 
-/**
- * While typing: a channel on top (a subscription that matches at once, else YouTube's top channel for the words),
- * past searches that match, then YouTube's suggestions. Empty field: the recent searches with Clear all.
- */
 @Composable
 private fun SuggestionList(
     state: SearchState,
@@ -586,7 +569,6 @@ private fun QuickChannel(channel: ChannelRef, line: String?, modifier: Modifier,
     }
 }
 
-/** A past search (history icon, ✕ removes it) or a suggestion (search icon, the arrow fills the field). What's typed stays plain, the rest is bold. */
 @Composable
 private fun SuggestionRow(text: String, typed: String, history: Boolean, modifier: Modifier, onClick: () -> Unit, onTrailing: () -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -612,7 +594,6 @@ private fun SuggestionRow(text: String, typed: String, history: Boolean, modifie
     }
 }
 
-/** One row of the results list: a channel, a playlist, or [columns] videos side by side. */
 private sealed interface ResultRow {
     val key: String
     data class Videos(val videos: List<VideoItem>) : ResultRow { override val key get() = "v-" + videos.first().id }
@@ -626,7 +607,7 @@ private fun rowsOf(hits: List<SearchHit>, columns: Int): List<ResultRow> {
     hits.forEach { h ->
         when (h) {
             is SearchHit.Video -> if (!Dismissed.hides(h.video) && !FeedFilters.blocksChannel(h.video)) run += h.video
-            // A blocked channel doesn't turn up as a result either.
+
             is SearchHit.Channel -> if (!FeedFilters.blocksChannel(h.channel.id, h.channel.name)) { flush(); out += ResultRow.One(h) }
             else -> { flush(); out += ResultRow.One(h) }
         }
@@ -650,18 +631,18 @@ private fun Results(
     val c = MaterialTheme.colorScheme
     val columns = gridColumns()
     val list = rememberScrollToTop(scrollToTop)
-    // Fresh results always start at the top (rule 8).
+
     LaunchedEffect(state.generation) { list.scrollToItem(0) }
     val nearEnd by remember { derivedStateOf { (list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= list.layoutInfo.totalItemsCount - 4 } }
     LaunchedEffect(nearEnd, state.hits.size) { if (nearEnd && state.hits.isNotEmpty()) state.loadMore() }
-    // Not remembered: cheap, and it must follow Dismissed (a card hidden with "Not interested").
+
     val rows = rowsOf(state.hits, columns)
     val sceneHits = state.sceneHits
     val openChannel = LocalChannelOpener.current
     LazyColumn(state = list, contentPadding = contentPadding) {
         item(key = "types") { TypeChips(state, onFilters) }
         if (state.filters.refinements > 0) item(key = "active") { ActiveFilters(state) }
-        // Local transcript matches are labelled and timestamped, clearly apart from title/channel results.
+
         if (sceneHits.isNotEmpty()) {
             item(key = "scene-header") {
                 Row(
@@ -716,7 +697,7 @@ private fun Results(
                 }
             }
         }
-        // Unkeyed trailing items (rule 8).
+
         when {
             state.moreFailed -> item {
                 Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -734,7 +715,6 @@ private fun Results(
     }
 }
 
-/** The type chips while a fresh search's first page is on its way. */
 @Composable
 private fun SearchChipsSkeleton() {
     val phase = rememberSkeletonPhase()
@@ -753,7 +733,6 @@ private fun SearchVideo(video: VideoItem, modifier: Modifier, onOpen: (VideoItem
     }
 }
 
-/** All · Videos · Channels · Playlists, then Filters (its count when set). A row that scrolls (0.5.65). */
 @Composable
 private fun TypeChips(state: SearchState, onFilters: () -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -775,11 +754,10 @@ private fun TypeChips(state: SearchState, onFilters: () -> Unit) {
     }
 }
 
-/** The filters that are set, each removable on its own (and the search runs again). */
 @Composable
 private fun ActiveFilters(state: SearchState) {
     val f = state.filters
-    // What was sent: Channels / Playlists searches carry no date, length or order.
+
     val sent = f.effective
     val chips = buildList {
         if (sent.date != SearchDate.Any) add(stringResource(f.date.labelRes) to f.copy(date = SearchDate.Any))
@@ -852,7 +830,6 @@ private fun PlaylistResult(hit: SearchHit.Playlist, modifier: Modifier, onClick:
     }
 }
 
-/** Upload date, length and order (YouTube's own choices); they apply to videos, so they dim for channels / playlists. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SearchFiltersSheet(current: SearchFilters, onApply: (SearchFilters) -> Unit, onDismiss: () -> Unit) {

@@ -10,16 +10,10 @@ import org.junit.Test
 import java.net.URLDecoder
 import java.util.Base64
 
-/**
- * The bell: its state on a watch page (next.json, Veritasium, not subscribed: "Personalized"), the
- * hand-built preference params against the ones youtube.com's own menu carries, and a channel's
- * RSS feed (channel_feed.xml, Veritasium's, captured 2026-11-01).
- */
 class BellTest {
     private fun json(name: String) = JSONObject(javaClass.classLoader!!.getResource("$name.json")!!.readText())
     private fun text(name: String) = javaClass.classLoader!!.getResource(name)!!.readText()
 
-    /** Not subscribed, YouTube still sends the bell (on its default, Personalized); Bells ignores it then. */
     @Test fun watchPageBell() {
         val state = InnerTube.parseVideoState(json("next"))
         assertEquals(false, state.subscribed)
@@ -38,7 +32,6 @@ class BellTest {
         assertNull(InnerTube.parseBell(JSONObject("""{"currentStateId": 7}""")))
     }
 
-    /** youtube.com's Personalized / None items = these params plus its field 10 (the watch page's video). */
     @Test fun paramsMatchYouTubes() {
         val menu = mutableMapOf<String, String>()
         json("next").walk { key, obj ->
@@ -66,7 +59,6 @@ class BellTest {
         assertFalse(entries.first { !it.short }.title.contains("&amp;"))
     }
 
-    /** The Subscriptions feed's ages, used when a channel's RSS feed fails. */
     @Test fun ages() {
         assertEquals(3 * 3_600_000L, NewVideos.ageMs("3 hours ago"))
         assertEquals(2 * 86_400_000L, NewVideos.ageMs("Streamed 2 days ago"))
@@ -75,7 +67,6 @@ class BellTest {
         assertNull(NewVideos.ageMs(null))
     }
 
-    /** Read only up to a seen video: the cut-off entry is dropped, everything above it is whole. */
     @Test fun cutFeed() {
         val xml = text("channel_feed.xml")
         val full = NewVideos.parseFeed(xml).second

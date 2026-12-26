@@ -56,66 +56,61 @@ data class VideoItem(
     val durationSec: Long,
     val views: Long,
     val uploaded: String?,
-    /** The card's own "Not interested" / "Don't recommend channel" (signed-in feeds only, #16). */
+
     val feedback: CardFeedback? = null,
-    /** On air now (Live.kt): [views] is how many are watching, [durationSec] 0. */
+
     val live: Boolean = false,
-    /** A scheduled live stream or premiere that hasn't begun: [views] is how many are waiting. */
+
     val upcoming: Boolean = false,
-    /** When an [upcoming] stream is due to start, epoch seconds; 0 when the card didn't say. */
+
     val startsAt: Long = 0,
-    /** YouTube labels it as made with AI (altered or synthetic content); read from the card's badges only. */
+
     val ai: Boolean = false,
-    /** Anti-spoiler: its thumbnail is blurred until played. */
+
     val spoiler: Boolean = false,
-    /** A Short from YouTube's notification history: opens in the Shorts pager. */
+
     val short: Boolean = false,
-    /** A comment notification: open the comments panel when the video opens. */
+
     val openComments: Boolean = false,
 )
 
-/** Tokens YouTube puts on a signed-in card for its feedback items; sent back as they are ([InnerTube.sendFeedback]). */
 @Immutable
 data class CardFeedback(val notInterested: String?, val dontRecommend: String?)
 
 @Immutable
 data class VideoDetails(
     val item: VideoItem,
-    /** The description with its links (Description.kt). */
+
     val description: Description,
     val likes: Long,
     val subscribers: Long,
     val related: List<VideoItem>,
     val playable: Boolean,
-    /** Height of the chosen stream, e.g. "1080p". */
+
     val quality: String?,
-    /** Every video height YouTube offers for this video, highest first. */
+
     val qualities: List<Int>,
-    /** Width / height of the chosen stream, known before the first frame; null if unknown. */
+
     val aspect: Float? = null,
-    /** The video's chapters in order (from its description timestamps / YouTube's markers); empty if none. */
+
     val chapters: List<Chapter> = emptyList(),
-    /** YouTube's storyboards (the scrub preview's frames), smallest frames first; empty if none. */
+
     val storyboards: List<Storyboard> = emptyList(),
-    /** Every caption track YouTube has for this video (Captions.kt). */
+
     val captions: List<CaptionTrack> = emptyList(),
-    /** Distinct audio tracks offered when the video has multiple (dubs, audio description); empty for single-track videos. */
+
     val audioTracks: List<AudioTrack> = emptyList(),
-    /** The active audio track's id ([AudioTrack.id]), or null for single-track / unknown. */
+
     val audioTrackId: String? = null,
-    /** On air now: played from YouTube's live manifest with up to 4 hours to rewind (Live.kt). */
+
     val live: Boolean = false,
-    /** When a [live] stream began (epoch ms), 0 if YouTube didn't say. */
+
     val liveSince: Long = 0,
 )
 
 @Immutable
 data class Chapter(val startMs: Long, val title: String)
 
-/**
- * One storyboard level: sheets ([urls]) of [columns] × [rows] frames of [frameWidth] × [frameHeight]
- * px, [count] frames in all, one every [msPerFrame] (0 = spread evenly over the video).
- */
 @Immutable
 data class Storyboard(
     val urls: List<String>,
@@ -126,7 +121,7 @@ data class Storyboard(
     val count: Int,
     val msPerFrame: Int,
 ) {
-    /** The sheet and the spot in it of the frame shown at [ms] of a [durationMs] video. */
+
     fun frameAt(ms: Long, durationMs: Long): StoryboardFrame? {
         if (urls.isEmpty() || count <= 0 || columns <= 0 || rows <= 0) return null
         val step = if (msPerFrame > 0) msPerFrame.toLong() else (durationMs / count).coerceAtLeast(1L)
@@ -156,11 +151,11 @@ data class ChannelDetails(
 @Immutable
 data class Comment(
     val id: String,
-    /** The @handle (YouTube's comment data carries nothing else); also the reply @mention. */
+
     val author: String,
-    /** The author's channel, for their display name ([ChannelNames]). */
+
     val channelId: String?,
-    /** Display name when already known (the account's own comments). */
+
     val name: String? = null,
     val avatar: String?,
     val text: String,
@@ -169,13 +164,12 @@ data class Comment(
     val pinned: Boolean,
     val hearted: Boolean,
     val replyCount: Int,
-    /** Continuation for this thread's replies. */
+
     val repliesToken: String?,
-    /** Liked by the signed-in account (from YouTube's toolbar state). */
+
     val liked: Boolean = false,
 )
 
-/** One of YouTube's comment orders: [newest] = "Newest" (else "Top"); [token] reloads the comments in that order. */
 @Immutable
 data class CommentSort(val newest: Boolean, val token: String, val selected: Boolean)
 
@@ -185,17 +179,16 @@ data class CommentsPage(
     val total: Int,
     val disabled: Boolean,
     val next: String?,
-    /** The video's chapters, read off the same first `next` page (see [CommentFeed.parseChapters]). */
+
     val chapters: List<Chapter> = emptyList(),
-    /** YouTube's sort choices for these comments (Top / Newest), from the first page's header; empty on later pages. */
+
     val sorts: List<CommentSort> = emptyList(),
-    /** The same watch page's live chat (LiveChat.kt), null for a video without one. */
+
     val liveChat: LiveChatEntry? = null,
-    /** A live stream's watching count off the same page, -1 if none. */
+
     val watching: Long = -1,
 )
 
-/** Everything the app asks of YouTube goes through here. All calls are blocking-safe (IO). */
 object YouTube {
     private val service get() = ServiceList.YouTube
 
@@ -208,21 +201,12 @@ object YouTube {
             .mapNotNull { it.toVideoItem() }
     }
 
-    /**
-     * [wait] false: no quiet retries through a bot check ([BotCheck.withoutWaiting]) — Shorts
-     * would rather move on than hold a short on a spinner for up to half a minute.
-     */
-    /**
-     * Music (#35: it plays at 1× even with a speed remembered): YouTube's own category, or a channel
-     * YouTube makes for an artist's tracks ("Artist - Topic"). Categories come in English (hl=en).
-     */
     fun isMusic(info: StreamInfo): Boolean =
         runCatching { info.category }.getOrNull().equals("Music", ignoreCase = true) ||
             info.uploaderName.orEmpty().endsWith(" - Topic")
 
     suspend fun details(id: String, wait: Boolean = true): VideoDetails = withContext(Dispatchers.IO) {
-        // A downloaded video (Downloads.kt): YouTube's live details when they come (More videos, current counts),
-        // shown with the kept stream's quality; offline, or when YouTube refuses, the details kept with it.
+
         val kept = Downloads.details(id)
         if (kept != null) {
             if (!Downloads.online) return@withContext kept
@@ -265,12 +249,9 @@ object YouTube {
             } ?: Description.Empty,
             likes = info.likeCount,
             subscribers = info.uploaderSubscriberCount,
-            // Related videos are fetched separately with the selected country context (InnerTube.related)
-            // so stream extraction stays independent of the discovery country and playback is never
-            // restarted just to refresh recommendations.
+
             related = emptyList(),
-            // A just-ended live stream plays from YouTube's manifest for it (YouTubeMediaSourceFactory), so it needs one.
-            // Live: YouTube's own manifest for the stream (YouTubeMediaSourceFactory.liveSource).
+
             playable = if (live) info.dashMpdUrl.isNotBlank() || info.hlsUrl.isNotBlank() else picked.isPlayable && (
                 info.streamType != StreamType.POST_LIVE_STREAM || info.dashMpdUrl.isNotBlank() ||
                     (picked.video?.let(PostLiveManifests::cached) != null && picked.audio?.let(PostLiveManifests::cached) != null)
@@ -286,7 +267,7 @@ object YouTube {
                 .filter { it.urls.isNotEmpty() && it.frameWidth > 0 && it.frameHeight > 0 }
                 .map { Storyboard(it.urls, it.frameWidth, it.frameHeight, it.framesPerPageX, it.framesPerPageY, it.totalCount, it.durationPerFrame) }
                 .sortedBy { it.frameWidth },
-            // NewPipe keeps each track once, as TTML; the same link with fmt=srv3 has the word timings.
+
             captions = info.subtitles.orEmpty()
                 .filter { !it.content.isNullOrBlank() }
                 .map { CaptionTrack(it.languageTag, it.isAutoGenerated, it.content.replace(Regex("([?&])fmt=[^&]*"), "$1fmt=srv3")) }
@@ -295,8 +276,6 @@ object YouTube {
             audioTrackId = picked.audio?.let { it.audioTrackId.orEmpty() }?.takeIf { audioTracks.isNotEmpty() },
         )
     }
-
-    // ── Channels ──
 
     suspend fun channel(url: String): ChannelDetails = withContext(Dispatchers.IO) {
         val info = ChannelInfo.getInfo(service, url)
@@ -314,7 +293,7 @@ object YouTube {
     }
 
     private fun StreamInfoItem.toVideoItem(): VideoItem? {
-        // Live streams only while Settings › Playback › Live streams is on (Live.kt).
+
         val live = streamType == StreamType.LIVE_STREAM || streamType == StreamType.AUDIO_LIVE_STREAM
         if (streamType != StreamType.VIDEO_STREAM && !(live && LiveSetting.show)) return null
         val id = runCatching { service.streamLHFactory.getId(url) }.getOrNull() ?: return null
@@ -332,14 +311,9 @@ object YouTube {
         )
     }
 
-    /** The image closest to [targetWidth]: sharp enough for a full-width card, no 4K downloads. */
     private fun List<Image>.bestUrl(targetWidth: Int = 720): String? =
         filter { it.width > 0 }.minByOrNull { abs(it.width - targetWidth) }?.url ?: firstOrNull()?.url
 
-    /**
-     * For brand-new uploads the extractor's "textual" date is a raw ISO timestamp
-     * ("2026-10-04T04:00:22-07:00"); show it relative, like everywhere else.
-     */
     private fun uploadedText(textual: String?, date: DateWrapper?): String? {
         if (textual != null && !ISO_DATE.containsMatchIn(textual)) return textual
         val then = date?.offsetDateTime()?.toInstant() ?: return textual?.substringBefore('T')
@@ -362,7 +336,6 @@ object YouTube {
         }
     }
 
-    /** Turns extractor failures into a sentence a person can act on. */
     fun friendlyError(t: Throwable): String = when (t) {
         is AgeRestrictedContentException,
         is SignInConfirmNotBotException,
@@ -370,7 +343,7 @@ object YouTube {
         -> str(R.string.player_error_bot_check)
         is GeographicRestrictionException -> str(R.string.player_error_geo)
         is org.schabi.newpipe.extractor.exceptions.PrivateContentException -> str(R.string.player_error_private)
-        // Members-only videos need a channel membership; other sign-in messages tell the user directly.
+
         is ContentNotAvailableException -> {
             val msg = t.message.orEmpty()
             when {
@@ -386,49 +359,30 @@ object YouTube {
     }
 }
 
-/**
- * Stream info is fetched once per video and shared by the UI (details) and the playback
- * service (media URLs). Both live in one process, so a map is enough. Stream URLs expire
- * after roughly six hours; entries older than [MAX_AGE_MS] are refetched.
- */
 object StreamCache {
     private const val MAX_AGE_MS = 45 * 60 * 1000L
-    /** A load whose stream request was refused ([keepRefused]): the next open after this tries again. */
+
     private const val REFUSED_MAX_AGE_MS = 10 * 60 * 1000L
-    /** A live stream's watching count and its manifest's links (good for ~6 h) age faster than a video's. */
+
     private const val LIVE_MAX_AGE_MS = 30 * 60 * 1000L
     private class Entry(val info: StreamInfo, val loadedAt: Long, val refused: Boolean = false) {
         val fresh get() = System.currentTimeMillis() - loadedAt <
             if (refused) REFUSED_MAX_AGE_MS else if (StreamSelection.isLive(info)) LIVE_MAX_AGE_MS else MAX_AGE_MS
     }
 
-    /** [id] is a live stream on air (its cached details say so): the service gives it the live rules (Live.kt). */
     fun isLive(id: String): Boolean = entries[id]?.info?.let(StreamSelection::isLive) == true
     private val entries = ConcurrentHashMap<String, Entry>()
 
-    /**
-     * Stream URLs are signed for the network they were fetched on and expire; a stale one
-     * gets HTTP 403. Dropping it forces a fresh extraction on the next load.
-     */
     fun invalidate(id: String) { entries.remove(id) }
 
-    /** The phone switched networks: every cached URL is now bound to the old address. */
     fun invalidateAll() = entries.clear()
 
     fun get(id: String): StreamInfo? = entries[id]?.takeIf { it.fresh }?.info
 
-    /**
-     * Keeps [StreamsRefused.info] for the media source to play after all ([BotCheck] gave up),
-     * not for long. [getOrLoad] never returns it: every load tries for the real streams again.
-     */
     fun keepRefused(id: String, info: StreamInfo) {
         entries[id] = Entry(info, System.currentTimeMillis(), refused = true)
     }
 
-    /**
-     * One extraction per video at a time: a prefetch (touch-down, top of Home) and the real
-     * open share the same in-flight load instead of racing two full extractions.
-     */
     private val inflight = ConcurrentHashMap<String, FutureTask<StreamInfo>>()
 
     fun getOrLoad(id: String): StreamInfo {
@@ -437,14 +391,11 @@ object StreamCache {
             val startedAt = SystemClock.elapsedRealtime()
             StreamInfo.getInfo(ServiceList.YouTube, YouTube.watchUrl(id)).also {
                 val picked = StreamSelection.pick(it, id)
-                // A live stream plays from YouTube's manifest, not from separate links.
+
                 val hasStreams = picked.usesSeparate || (StreamSelection.isLive(it) && (it.dashMpdUrl.isNotBlank() || it.hlsUrl.isNotBlank()))
-                // Details came, but the stream request was refused: a bot check, not a dead
-                // video (or one with only ANDROID's 360p combined stream), so nothing is
-                // cached and the load can be retried.
+
                 if (!hasStreams && BotCheck.refusedSince(id, startedAt)) throw StreamsRefused(id, it)
-                // No stream links because the request for them stalled (NewPipe carries on without it): a stall, tried
-                // again (Net.onceMoreAfterStall), never kept for hours as a video with only its 360p combined stream.
+
                 if (!hasStreams && Net.lastStallAt >= startedAt) throw java.io.InterruptedIOException("stream links request stalled for $id")
                 if (it.streamType == StreamType.POST_LIVE_STREAM) PostLiveManifests.prepare(it, picked)
                 entries[id] = Entry(it, System.currentTimeMillis())
@@ -459,7 +410,7 @@ object StreamCache {
             }
         }
         var running = inflight.putIfAbsent(id, mine)
-        // A load that just failed but isn't cleared away yet: a retry starts a new one rather than rejoin it.
+
         if (running != null && running.isDone && inflight.replace(id, running, mine)) running = null
         val task = running ?: mine.also { it.run() }
         try {
@@ -471,7 +422,6 @@ object StreamCache {
         }
     }
 
-    /** Background warm-up; one at a time so prefetches never crowd a real open. */
     private val prefetcher = Executors.newSingleThreadExecutor()
 
     fun prefetch(id: String) {
@@ -480,38 +430,21 @@ object StreamCache {
     }
 }
 
-/**
- * The extractor's VISIONOS request (every stream link) was refused, but ANDROID's details
- * came; [info] may still hold ANDROID's 360p combined stream, which played silently in place
- * of the real streams before (2026-10-27).
- */
 class StreamsRefused(id: String, val info: StreamInfo) : SignInConfirmNotBotException("VISIONOS was refused for $id")
 
-/**
- * "Sign in to confirm you're not a bot" (see [PlayerFallback]) comes and goes: on 2026-10-27
- * the same client refused and then served the same videos minutes apart. A load it refuses
- * is retried quietly a few times, the player keeping its spinner with a note ([waiting]),
- * before giving up: then a 360p combined stream, if the refused load had one, plays rather
- * than nothing; else the error stands. Prefetches don't retry; only loads someone waits for.
- */
 object BotCheck {
-    // PlayerFallback already retries immediately with the signed-in session / fresh visitorData.
-    // If YouTube still refuses on this IP, hand straight over to the in-app embedded WebView player
-    // rather than stalling on a "checking this connection" spinner.
+
     private val RetryDelaysMs = longArrayOf()
 
-    /** The video whose load is waiting out a bot check, for the player's note. */
     var waiting by mutableStateOf<String?>(null)
         private set
 
     private val refusedAt = ConcurrentHashMap<String, Long>()
 
-    /** A stream request for [id] was refused ([PlayerFallback] sees every one). */
     fun noteRefused(id: String) { refusedAt[id] = SystemClock.elapsedRealtime() }
 
     fun refusedSince(id: String, since: Long) = (refusedAt[id] ?: Long.MIN_VALUE) >= since
 
-    /** [load] for [id], retried while YouTube answers with the bot check. */
     suspend fun retrying(id: String, load: () -> StreamInfo): StreamInfo {
         var refused: SignInConfirmNotBotException? = null
         try {
@@ -519,13 +452,11 @@ object BotCheck {
                 try {
                     return load()
                 } catch (e: IOException) {
-                    // A retry that couldn't reach YouTube at all (Android cuts an idle app's network soon after it
-                    // leaves the screen) says nothing new: the bot check stands, not "Couldn't reach YouTube" (a
-                    // problem report, 2026-11-25, on working Wi-Fi). Seen first, it's the error as before.
+
                     throw refused ?: e
                 } catch (e: SignInConfirmNotBotException) {
                     refused = e
-                    // The user moved on while that request ran (it can't be interrupted): no note, no more tries.
+
                     currentCoroutineContext().ensureActive()
                     AppLog.w("MyTube", "bot check for $id; trying again in ${wait / 1000}s (${attempt + 1}/${RetryDelaysMs.size})")
                     waiting = id
@@ -545,14 +476,8 @@ object BotCheck {
         }
     }
 
-    /** [retrying] for a thread that can block (the playback service's resolver). */
     fun retryingBlocking(id: String, load: () -> StreamInfo): StreamInfo = runBlocking { retrying(id, load) }
 
-    /**
-     * [load] with no waiting, for items nobody is watching yet (a restored session, the
-     * queue): a restored item that resolved after its retries became the current video,
-     * replacing the one just opened meanwhile.
-     */
     fun withoutWaiting(id: String, load: () -> StreamInfo): StreamInfo =
         try { load() } catch (e: SignInConfirmNotBotException) { giveUp(id, e) }
 
@@ -568,10 +493,6 @@ object BotCheck {
     }
 }
 
-/**
- * The user's chosen video height, or null for Auto. Read by the playback service when it
- * builds a media source, so it lives outside Compose; persisted across launches.
- */
 object QualityPreference {
     private const val KEY = "quality_height"
     private var prefs: SharedPreferences? = null
@@ -583,7 +504,7 @@ object QualityPreference {
     fun init(context: Context) {
         prefs = context.getSharedPreferences("playback", Context.MODE_PRIVATE)
         height = prefs?.getInt(KEY, 0)?.takeIf { it > 0 }
-        // Saved before qualities were named by the short side ("1920p" from an upright video's best): Auto again, once.
+
         if (prefs?.getBoolean(KEY_SHORT_SIDE, false) != true) {
             if (height != null && height !in StandardQualities) set(null)
             prefs?.edit()?.putBoolean(KEY_SHORT_SIDE, true)?.apply()
@@ -599,49 +520,34 @@ object QualityPreference {
     }
 }
 
-/** Chooses which of YouTube's many streams to play. */
 object StreamSelection {
-    /** Above this height, phones gain little and pay a lot in data. */
+
     private const val MAX_HEIGHT = 1080
 
     data class Picked(val video: VideoStream?, val audio: AudioStream?, val muxed: VideoStream?) {
         val isPlayable get() = (video != null && audio != null) || muxed != null
-        /** What will actually play: the separate streams, or the combined fallback. */
+
         val usesSeparate get() = video != null && audio != null
         val playedHeight: Int? get() = (if (usesSeparate) video else muxed)?.let(::side)?.takeIf { it > 0 }
     }
 
-    /**
-     * A stream's quality as YouTube names it: its SHORT side, so an upright 1080×1920 video is "1080p", as its
-     * landscape twin is. Heights named the long side: picking an upright video's best quality saved "1920p" (or
-     * "1126p"), and every landscape video after it played pinned at 1080p with no Auto (two problem reports,
-     * 2026-11-26); Auto also stopped upright videos at 720×1280.
-     */
     fun side(stream: VideoStream): Int = if (stream.width > 0 && stream.height > 0) minOf(stream.width, stream.height) else stream.height
 
-    /** On air now: YouTube's manifest is played (Live.kt), with its own qualities, so the plain-link rules don't apply. */
     fun isLive(info: StreamInfo): Boolean = info.streamType == StreamType.LIVE_STREAM || info.streamType == StreamType.AUDIO_LIVE_STREAM
 
-    /**
-     * A live stream that just ended ("post-live DVR", problem report 2026-11-26) comes with no plain links: every
-     * stream is DASH, its [Stream.getContent] the base of numbered segments [ItagItem.targetDurationSec] long.
-     * The media source builds a manifest for those (`YoutubePostLiveStreamDvrDashManifestCreator`).
-     */
     fun isPostLive(stream: Stream): Boolean =
         stream.deliveryMethod == DeliveryMethod.DASH && !stream.isUrl && (stream.itagItem?.targetDurationSec ?: 0) > 0
 
-    /** A stream the player can open: a plain link, or a just-ended live stream's segments ([isPostLive]). */
     fun isUsable(stream: Stream): Boolean =
         (stream.isUrl && stream.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP) || isPostLive(stream)
 
-    /** Video streams worth offering: usable, a known height, and one this phone's decoder can start ([DecoderLimits]). */
     private fun videoCandidates(info: StreamInfo): List<VideoStream> {
         val usable = info.videoOnlyStreams.filter { isUsable(it) && it.height > 0 }
         return usable.filter { DecoderLimits.allows(side(it), it.fps) }.ifEmpty { usable }
     }
 
     fun pick(info: StreamInfo, videoId: String? = null): Picked {
-        // H.264 first: every device decodes it in hardware. VP9 next, anything else last.
+
         fun formatRank(format: MediaFormat?) = when (format) {
             MediaFormat.MPEG_4 -> 0
             MediaFormat.WEBM -> 1
@@ -649,8 +555,7 @@ object StreamSelection {
         }
         val candidates = videoCandidates(info)
         val chosen = QualityPreference.height
-        // A chosen quality plays exactly if offered, else the nearest below it. Auto caps at the
-        // Adaptive Stream recommendation (1080p when unconstrained).
+
         val ceiling = chosen ?: AdaptiveStream.ceiling().coerceAtMost(MAX_HEIGHT)
         val video = (candidates.filter { side(it) <= ceiling }.ifEmpty { candidates })
             .sortedWith(
@@ -658,9 +563,7 @@ object StreamSelection {
                     .thenBy { formatRank(it.format) },
             )
             .firstOrNull()
-        // For multi-audio videos, resolve the preferred track (Original by default, so single-track and
-        // normal English videos are completely unaffected). Fallback to ANY audio track so a video never
-        // drops down to the 360p combined stream (the blurry-video bug, 2026-10-04).
+
         val usableAudio = info.audioStreams.filter { isUsable(it) }
         val tracks = AudioTracks.from(info)
         val wantedTrackId = if (tracks.size > 1) {
@@ -683,12 +586,6 @@ object StreamSelection {
         return Picked(video, audio, muxed)
     }
 
-    /**
-     * The Auto ladder: one codec family (H.264 if offered, else VP9 — the player won't
-     * switch between codecs), one stream per height (highest frame rate wins), up to 1080p.
-     * Played as a single adaptive DASH set, so playback starts at whatever the connection
-     * can sustain immediately and climbs, like YouTube.
-     */
     fun autoLadder(info: StreamInfo): List<VideoStream> {
         val ceiling = (QualityPreference.height ?: AdaptiveStream.ceiling()).coerceAtMost(MAX_HEIGHT)
         val usable = videoCandidates(info).filter { side(it) <= ceiling && it.itagItem != null }
@@ -699,31 +596,19 @@ object StreamSelection {
     }
 
     fun heights(info: StreamInfo): List<Int> =
-        // Live: the qualities in YouTube's manifest (the media source keeps only the one picked, LiveQualityParser).
+
         (if (isLive(info)) info.videoOnlyStreams.filter { it.height > 0 && DecoderLimits.allows(side(it), it.fps) } else videoCandidates(info))
             .map { side(it) }
             .distinct()
             .sortedDescending()
 }
 
-/**
- * Video formats this phone's decoder wouldn't start (problem report 2026-11-26: a Redmi's hardware H.264 decoder
- * failed on every 1080p 60 fps stream while 720p 60 played; Android still called 1080p60 supported). The service
- * notes each failure ([noteFailed]) and rebuilds the video one step down, at the same spot, and Auto and the quality
- * list leave the format out from then on. Kept for this run of the app only: a decoder that was merely busy (another
- * app, Shorts' players) shouldn't cost the phone its HD for good.
- */
 object DecoderLimits {
     private data class Failed(val height: Int, val fps: Int)
     private val failed = java.util.concurrent.CopyOnWriteArrayList<Failed>()
 
-    /**
-     * Whether a stream may play: not one that failed, nor anything bigger. Sizes are short sides ([StreamSelection.side]):
-     * a landscape 1080p60 failing mustn't rule out an upright 720×1280.
-     */
     fun allows(height: Int, fps: Int): Boolean = failed.none { f -> height > f.height || (height == f.height && fps >= f.fps) }
 
-    /** A decoder wouldn't start for [height] at [fps]; false if that format was already left out (nothing new to try). */
     fun noteFailed(height: Int, fps: Int): Boolean {
         if (height <= 0 || !allows(height, fps)) return false
         failed += Failed(height, fps.coerceAtLeast(1))
@@ -732,18 +617,9 @@ object DecoderLimits {
 
     internal fun resetForTest() = failed.clear()
 
-    /** For the problem report: what's being left out. */
     fun summary(): String? = failed.takeIf { it.isNotEmpty() }?.joinToString { "${it.height}p${it.fps}" }
 }
 
-/**
- * Manifests for a live stream that just ended ([StreamSelection.isPostLive]), built with NewPipe's creator from the
- * extractor's own per-stream links. YouTube's ready-made manifest for it ([StreamInfo.getDashMpdUrl]) plays too, but
- * its links were refused after ~40 segments every time (probed 2026-11-26: 403 from segment 42 on, while the
- * per-stream link served all 400 asked for), so the video stalled every 20 s for fresh links. The creator asks
- * YouTube how many segments there are (one request per stream), so it runs here, on the extraction's thread, for
- * every stream the media source may use; the media source only reads what's ready ([cached]).
- */
 object PostLiveManifests {
     private val pool = Executors.newFixedThreadPool(4)
 
@@ -757,7 +633,7 @@ object PostLiveManifests {
             pool.submit<Throwable?> { runCatching { create(stream, durationSec) }.onFailure { e -> AppLog.w("MyTube", "post-live manifest for itag ${stream.itagItem?.id}", e) }.exceptionOrNull() }
         }.mapNotNull { it.get() }
         AppLog.i("MyTube", "post-live manifests for ${info.id}: ${streams.size - failures.size} of ${streams.size} in ${SystemClock.elapsedRealtime() - startedAt} ms")
-        // A connection that stalled meanwhile: the load is tried again rather than kept without its manifests.
+
         failures.firstOrNull { Net.isStall(it) }?.let { throw java.io.InterruptedIOException("post-live manifests stalled for ${info.id}").apply { initCause(it) } }
     }
 
@@ -767,7 +643,6 @@ object PostLiveManifests {
             .fromPostLiveStreamDvrStreamingUrl(stream.content, itag, itag.targetDurationSec, durationSec)
     }
 
-    /** The manifest [prepare] made for [stream], or null (never a network request: callers may be on the main thread). */
     fun cached(stream: Stream): String? {
         val cache = org.schabi.newpipe.extractor.services.youtube.dashmanifestcreators.YoutubePostLiveStreamDvrDashManifestCreator.getCache()
         return if (cache.containsKey(stream.content)) cache.get(stream.content)?.second else null

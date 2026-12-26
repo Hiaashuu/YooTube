@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- ── Search (0.6.0) ─────────────────────────────────────────────────── -->
+
     <string name="search_type_all">الكل</string>
     <string name="search_type_videos">الفيديوهات</string>
     <string name="search_type_channels">القنوات</string>
@@ -25,7 +25,7 @@
     <string name="search_videos_only_note">تاريخ التحميل والمدة والترتيب تنطبق على الفيديوهات.</string>
     <string name="search_channel">القناة</string>
     <string name="search_playlist">قائمة تشغيل</string>
-    <!-- The arrow on a suggestion that copies it into the field (for screen readers). -->
+
     <string name="search_fill">إدخال “%1$s”</string>
     <string name="search_more_failed">تعذّر تحميل المزيد من النتائج</string>
     <string name="search_clear_filters">مسح الفلاتر</string>

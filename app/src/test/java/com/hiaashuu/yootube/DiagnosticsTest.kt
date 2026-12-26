@@ -5,7 +5,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The problem report's notebook (Diagnostics.kt) never carries what points at the person. */
 class DiagnosticsTest {
     @Test
     fun linksLoseTheirQuery() {

@@ -19,12 +19,6 @@ import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.min
 
-/**
- * NBTUBE Scene Search (P0): a local, full-text index of transcript/caption lines the app has
- * loaded. Search happens entirely on the phone through SQLite FTS4; no remote AI service,
- * transcript text or query ever leaves the device. Every result carries the video it came
- * from and the exact start time of the matched caption cue, so opening it seeks to that line.
- */
 @Immutable
 data class SceneSegment(
     val videoId: String,
@@ -36,7 +30,6 @@ data class SceneSegment(
     val normalized: String,
 )
 
-/** One indexed video's metadata, enough to show a card and open the video later. */
 @Immutable
 data class SceneVideo(
     val videoId: String,
@@ -53,7 +46,6 @@ data class SceneVideo(
     val updatedAt: Long,
 )
 
-/** A transcript match: actual stored line plus its video, language, source and timestamp. */
 @Immutable
 data class SceneSearchResult(
     val video: SceneVideo,
@@ -65,16 +57,14 @@ data class SceneSearchResult(
     val excerpt: String,
 ) {
     val key: String get() = "${video.videoId}-$startMs-${text.hashCode()}"
-    /** Where playback starts when this result is opened. */
+
     val openAtMs: Long get() = startMs
 }
 
 internal const val SceneSourceTranscript = "transcript"
 
-/** Lowercased, accent-folded text for the FTS index. The original line is always kept alongside. */
 internal fun sceneNormalize(text: String): String = foldWords(text).trim()
 
-/** Query words split from punctuation and folded the same way as indexed lines. */
 internal fun sceneQueryTokens(query: String): List<String> =
     sceneNormalize(query)
         .split(Regex("[^\\p{L}\\p{N}]+"))
@@ -85,26 +75,19 @@ internal fun sceneQueryTokens(query: String): List<String> =
         .take(8)
         .toList()
 
-/**
- * An FTS4 query over the `norm` column. Tokens contain only letters/digits, so no FTS
- * operator or quote from the user can leak into the expression. Prefix matching keeps
- * partial words useful while typing.
- */
 internal fun sceneFtsQuery(query: String): String? {
     val tokens = sceneQueryTokens(query)
     if (tokens.isEmpty()) return null
     return tokens.joinToString(" AND ") { "norm:$it*" }
 }
 
-/** A verbatim excerpt of [text] around the first matching query word, with ellipses if trimmed. */
 internal fun sceneExcerpt(text: String, query: String, maxChars: Int = 180): String {
     val clean = text.replace(Regex("\\s+"), " ").trim()
     if (clean.length <= maxChars || maxChars <= 0) return clean
     val folded = foldWords(clean)
     val hits = sceneQueryTokens(query).map { folded.indexOf(it) }.filter { it >= 0 }
     val center = if (hits.isEmpty()) 0 else hits.minOrNull()!!
-    // Keep a little context before the match; accented characters can shift folded indices by
-    // a few places at most, so the centre is clamped to valid raw bounds before cutting.
+
     val start = (center - maxChars / 3).coerceIn(0, clean.length - maxChars)
     val end = min(clean.length, start + maxChars)
     val prefix = if (start > 0) "…" else ""
@@ -112,7 +95,6 @@ internal fun sceneExcerpt(text: String, query: String, maxChars: Int = 180): Str
     return prefix + clean.substring(start, end).trim() + suffix
 }
 
-/** Caption cues become timestamped segments; blank cues and invented/empty ranges are skipped. */
 internal fun sceneSegmentsFromCues(
     videoId: String,
     language: String,
@@ -126,7 +108,6 @@ internal fun sceneSegmentsFromCues(
         .takeIf { it.normalized.isNotBlank() }
 }
 
-/** Join a stored video with one of its stored segments into a UI/search result. */
 internal fun sceneResultOf(video: SceneVideo, segment: SceneSegment, query: String): SceneSearchResult {
     require(segment.videoId == video.videoId) { "segment does not belong to the video" }
     return SceneSearchResult(
@@ -140,7 +121,6 @@ internal fun sceneResultOf(video: SceneVideo, segment: SceneSegment, query: Stri
     )
 }
 
-/** Keep at most [perVideo] matches per video and [limit] overall, preserving index order. */
 internal fun sceneCollapseResults(
     results: List<SceneSearchResult>,
     perVideo: Int = 3,
@@ -158,7 +138,6 @@ internal fun sceneCollapseResults(
     return out
 }
 
-/** The video item and exact playback start a Scene Search tap should hand to the player. */
 internal fun sceneOpenTarget(result: SceneSearchResult): Pair<VideoItem, Long> =
     result.video.toVideoItem() to result.openAtMs
 
@@ -174,19 +153,18 @@ internal fun SceneVideo.toVideoItem(): VideoItem = VideoItem(
     uploaded = uploaded,
 )
 
-/** App-wide local scene index state, backed by one SQLite FTS4 database in the app's private storage. */
 object SceneIndex {
     private var appContext: Context? = null
     private var helper: SceneDb? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    /** Latest cues signature queued or already stored per video; identical repeats are ignored. */
+
     private val pending = ConcurrentHashMap<String, Int>()
     private val running = HashSet<String>()
     private val writeMutex = Mutex()
 
     var ready by mutableStateOf(false)
         private set
-    /** Video ids with caption segments queued or being written right now. */
+
     var indexingIds by mutableStateOf<List<String>>(emptyList())
         private set
     var indexedVideos by mutableIntStateOf(0)
@@ -195,11 +173,10 @@ object SceneIndex {
         private set
     var error by mutableStateOf<String?>(null)
         private set
-    /** Bumped after every write/delete so open UI can refresh its results and video list. */
+
     var generation by mutableIntStateOf(0)
         private set
 
-    /** Called from Application.onCreate: only remembers the context and reads counts off the main thread. */
     fun init(context: Context) {
         appContext = context.applicationContext
         scope.launch {
@@ -215,11 +192,6 @@ object SceneIndex {
         }
     }
 
-    /**
-     * Stores [cues] for [video] with [track]'s language, replacing any earlier copy. Indexing is
-     * skipped in Guest Mode, and repeated calls with the same cues are ignored. Returns at once;
-     * the database work runs on the IO dispatcher and progress is exposed through this object.
-     */
     fun indexCaptions(video: VideoItem, track: CaptionTrack, cues: List<CaptionCue>) {
         if (GuestMode.active) return
         val segments = sceneSegmentsFromCues(video.id, track.base, cues)
@@ -235,7 +207,7 @@ object SceneIndex {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
                     writeMutex.withLock {
-                        // Newer cues arrived while this job waited: let the newer job write instead.
+
                         if (pending[video.id] != signature) return@withLock false
                         db().replaceVideo(
                             SceneVideo(
@@ -277,7 +249,7 @@ object SceneIndex {
     }
 
     private fun publishIndexing() {
-        // Ids only: the UI counts what is being indexed without holding stale titles.
+
         indexingIds = synchronized(running) { running.toList() }
     }
 
@@ -355,7 +327,7 @@ object SceneIndex {
         }
 
         override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-            // The index is derived from captions and can always be rebuilt; never touches user data.
+
             db.execSQL("DROP TABLE IF EXISTS scene_fts")
             db.execSQL("DROP TABLE IF EXISTS scene_segments")
             db.execSQL("DROP TABLE IF EXISTS scene_videos")

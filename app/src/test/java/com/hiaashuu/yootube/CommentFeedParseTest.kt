@@ -6,7 +6,6 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The same real signed-out comments page (captured 2026-10-04), read for display. */
 class CommentFeedParseTest {
     private val page = JSONObject(javaClass.classLoader!!.getResource("comments.json")!!.readText())
 

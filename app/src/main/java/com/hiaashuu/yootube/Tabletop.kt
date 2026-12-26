@@ -62,30 +62,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
-/** The deck's own black, whatever the theme (the author, 2026-11-02: "always OLED black"). */
 private val DeckBlack = Color.Black
-/** A button on the deck: a step up from black so it reads as a key, never an outline. */
+
 private val DeckKey = Color(0xFF1C1C1E)
 private val DeckInk = Color.White
 private val DeckInkDim = Color.White.copy(alpha = 0.62f)
-/** Storyboard frames along the scrub surface. */
+
 private const val ScrubFrames = 10
-/** Narrower than this (a Flip's 411 dp), the five tool keys get a row of their own under the transport. */
+
 private val OneRowMin = 660.dp
 
-/**
- * Tabletop (Rail 3, the author 2026-11-02): an open foldable stood half open on a table, its fold running
- * across. The video fills the top half; the bottom half, always pure black, is the deck: the time and
- * chapter, a wide scrub surface of storyboard frames you drag across anywhere (seeks on release, a tap
- * jumps), and the transport with plain buttons — speed, quality, −10, play, +10, captions, audio only,
- * next. No player bar, no pill. On a narrow deck (a Flip, 2026-11-04) the tools take a second row.
- * [foldTop] / [foldBottom]: the fold's edges from the window's top.
- */
 @Composable
 fun TabletopPlayer(player: PlayerState, foldTop: Dp, foldBottom: Dp) {
     val item = player.current ?: return
     Box(Modifier.fillMaxSize().background(DeckBlack).pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }) {
-        // Top half: the picture, as big as it fits.
+
         Box(Modifier.fillMaxWidth().height(foldTop), contentAlignment = Alignment.Center) {
             Box(Modifier.fillMaxSize().aspectFit(player.videoAspect)) {
                 if (AudioOnly.enabled || player.hidesStaleVideo) Thumbnail(item.thumbnail, Modifier.fillMaxSize(), radius = 0)
@@ -97,7 +88,7 @@ fun TabletopPlayer(player: PlayerState, foldTop: Dp, foldBottom: Dp) {
             }
             if (player.isBuffering) CircularProgressIndicator(color = DeckInk, strokeWidth = 4.dp, modifier = Modifier.size(40.dp))
         }
-        // Bottom half: the deck.
+
         Column(
             Modifier.fillMaxSize().padding(top = foldBottom).padding(horizontal = 20.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.Center,
@@ -121,7 +112,7 @@ private fun TimeRow(player: PlayerState, scrubMs: Long?) {
     val duration = player.durationMs
     val chapter = player.chapterAt(position)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        // Live: LIVE (tap = go live) and how far behind, nothing to count down.
+
         if (player.isLive) {
             LiveChip(player)
             val behind = if (scrubMs != null) (player.liveEdgeMs - scrubMs).coerceAtLeast(0L) else player.liveBehindMs
@@ -145,11 +136,6 @@ private fun TimeRow(player: PlayerState, scrubMs: Long?) {
     }
 }
 
-/**
- * The scrub surface: the video's storyboard as a strip of frames (a plain track without one). Drag
- * anywhere along it and the landing spot follows the finger; it seeks on release. The part still to
- * play is dimmed; chapters show as gaps.
- */
 @Composable
 private fun ScrubSurface(player: PlayerState, onScrub: (Long?) -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -194,7 +180,7 @@ private fun ScrubSurface(player: PlayerState, onScrub: (Long?) -> Unit) {
                 .background(DeckKey)
                 .drawWithContent {
                     drawContent()
-                    // Still to play: dimmed. The playhead: a bright line with a knob on top.
+
                     val x = shown * size.width
                     drawRect(Color.Black.copy(alpha = 0.62f), topLeft = Offset(x, 0f), size = Size(size.width - x, size.height))
                     chapters.drop(1).forEach { ch ->
@@ -203,7 +189,7 @@ private fun ScrubSurface(player: PlayerState, onScrub: (Long?) -> Unit) {
                     }
                     val line = 4.dp.toPx() + lift * 1.5.dp.toPx()
                     drawRoundRect(c.primary, topLeft = Offset(x - line / 2, 0f), size = Size(line, size.height), cornerRadius = CornerRadius(line))
-                    // Knobs at both ends, so the playhead reads against any frame.
+
                     val knob = 7.dp.toPx() + lift * 2.dp.toPx()
                     drawCircle(c.primary, knob, Offset(x, knob * 0.6f))
                     drawCircle(c.primary, knob, Offset(x, size.height - knob * 0.6f))
@@ -214,11 +200,11 @@ private fun ScrubSurface(player: PlayerState, onScrub: (Long?) -> Unit) {
                     StoryboardThumb(sheets, boards, ((i + 0.5f) / ScrubFrames * duration).toLong(), duration, Modifier.weight(1f).fillMaxHeight())
                 }
             } else {
-                // No storyboard: the played part as a fill.
+
                 Box(Modifier.fillMaxHeight().fillMaxWidth(shown).background(c.primary.copy(alpha = 0.55f)))
             }
         }
-        // While scrubbing: the landing time over the finger, kept inside the strip's width.
+
         scrub?.let { f ->
             val ms = (f * duration).toLong()
             val label = listOfNotNull("→ " + formatDuration(ms), player.chapterAt(ms)).joinDots()
@@ -249,7 +235,7 @@ private fun DeckButtons(player: PlayerState) {
                 CaptionsKey(player); AudioOnlyKey(player); NextKey(player)
             }
         } else {
-            // A Flip: the transport alone and big, the tools under it with their words whole.
+
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) { Transport(player) }
                 Spacer(Modifier.height(20.dp))
@@ -263,7 +249,6 @@ private fun DeckButtons(player: PlayerState) {
     }
 }
 
-/** −10 · play · +10: play the one full-primary key on the deck. */
 @Composable
 private fun Transport(player: PlayerState) {
     val c = MaterialTheme.colorScheme
@@ -317,17 +302,13 @@ private fun RowScope.AudioOnlyKey(player: PlayerState, tall: Boolean = false) =
 
 @Composable
 private fun RowScope.NextKey(player: PlayerState, tall: Boolean = false) {
-    // Next only advances the queue (PlayerState.playNextUp); related cards are opened from More videos.
+
     val hasNext = player.queue.isNotEmpty()
     DeckKeyButton(label = stringResource(R.string.bar_tool_next), enabled = hasNext, tall = tall, onClick = { player.playNextUp() }) {
         Icon(Icons.Rounded.SkipNext, null, tint = it, modifier = Modifier.size(26.dp))
     }
 }
 
-/**
- * A plain key: a dark tile with its symbol over a short label. While its mode is on it's tinted, primary
- * washed into the key with primary ink (the author, 2026-11-04: full primary competed with play).
- */
 @Composable
 private fun RowScope.DeckKeyButton(label: String, on: Boolean = false, enabled: Boolean = true, tall: Boolean = false, onClick: () -> Unit, symbol: @Composable (Color) -> Unit) {
     val c = MaterialTheme.colorScheme

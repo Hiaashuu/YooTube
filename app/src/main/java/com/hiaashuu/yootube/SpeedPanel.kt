@@ -82,12 +82,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
-/**
- * The speed ruler (0.5.34: shown inside the player's bar, PlayerBar.kt, picked from its tools):
- * the speed in large type, a ruler dial to flick through 0.5–3× (every 0.05× is a step; it lands
- * on one), "Remember for every video" and a 1× reset. Approved mockup: docs/design (Drive)
- * "nbtube - Speed and Audio Only, Option B v2". [inBar]: no card of its own, on the bar's tone.
- */
 @Composable
 internal fun SpeedPanelContent(state: PlayerState, inBar: Boolean = false) {
     val c = MaterialTheme.colorScheme
@@ -96,14 +90,13 @@ internal fun SpeedPanelContent(state: PlayerState, inBar: Boolean = false) {
     val haptics = remember(view) { SpeedHaptics(view) }
     val pxPerUnit = with(LocalDensity.current) { RulerStep.toPx() } / PlaybackSpeed.STEP
 
-    // The ruler's position, in ×. Follows the player unless the user is moving it.
     val value = remember { Animatable(state.speed).apply { updateBounds(PlaybackSpeed.MIN, PlaybackSpeed.MAX) } }
     var driving by remember { mutableStateOf(false) }
     var job by remember { mutableStateOf<Job?>(null) }
-    // Bumped by every new move; a move cancelled by a newer one leaves the commit to it.
+
     val generation = remember { intArrayOf(0) }
     LaunchedEffect(state.speed) { if (!driving) value.snapTo(state.speed) }
-    // Each step that passes under the needle: a haptic tick and the new speed, live.
+
     LaunchedEffect(Unit) {
         var last = PlaybackSpeed.step(value.value)
         snapshotFlow { PlaybackSpeed.step(value.value) }.collect { step ->
@@ -115,7 +108,6 @@ internal fun SpeedPanelContent(state: PlayerState, inBar: Boolean = false) {
         }
     }
 
-    /** Moves the ruler (fling, tap, reset) and commits wherever it lands. */
     fun drive(block: suspend () -> Unit) {
         job?.cancel()
         val mine = ++generation[0]
@@ -124,7 +116,7 @@ internal fun SpeedPanelContent(state: PlayerState, inBar: Boolean = false) {
             try {
                 block()
             } finally {
-                // Also when the panel closes mid-move: the speed already playing counts.
+
                 if (generation[0] == mine) {
                     state.commitSpeed(PlaybackSpeed.snap(value.value))
                     driving = false
@@ -176,7 +168,7 @@ internal fun SpeedPanelContent(state: PlayerState, inBar: Boolean = false) {
                     },
                     orientation = Orientation.Horizontal,
                     onDragStarted = { job?.cancel(); generation[0]++; driving = true },
-                    // Momentum, then a short settle onto the nearest step.
+
                     onDragStopped = { velocity ->
                         val v = -velocity / pxPerUnit
                         drive {
@@ -185,11 +177,11 @@ internal fun SpeedPanelContent(state: PlayerState, inBar: Boolean = false) {
                         }
                     },
                 )
-                // A tap jumps there (on a label, or anywhere along the ruler).
+
                 .pointerInput(pxPerUnit) {
                     detectTapGestures { offset -> glideTo(PlaybackSpeed.snap(value.value + (offset.x - size.width / 2f) / pxPerUnit)) }
                 }
-                // The ruler's ends fade out (the needle sits in the middle, untouched).
+
                 .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                 .drawWithContent {
                     drawContent()
@@ -214,7 +206,7 @@ internal fun SpeedPanelContent(state: PlayerState, inBar: Boolean = false) {
                 if (x < -layout.size.width || x > size.width + layout.size.width) return@forEach
                 drawText(layout, color = if (abs(s - v) < 0.13f) near else tick, topLeft = Offset(x - layout.size.width / 2f, 40.dp.toPx()))
             }
-            // The needle, ringed in the panel's color so ticks pass behind it cleanly.
+
             drawRoundRect(ring, Offset(cx - 5.dp.toPx(), 0f), Size(10.dp.toPx(), 42.dp.toPx()), CornerRadius(5.dp.toPx()))
             drawRoundRect(needle, Offset(cx - 2.dp.toPx(), 3.dp.toPx()), Size(4.dp.toPx(), 36.dp.toPx()), CornerRadius(2.dp.toPx()))
         }
@@ -271,10 +263,8 @@ internal fun SpeedPanelContent(state: PlayerState, inBar: Boolean = false) {
     }
 }
 
-/** Distance between two 0.05× ticks on the ruler. */
 private val RulerStep = 12.dp
 
-/** "1.75×" in large type; reads the ruler every frame, so only this recomposes while it moves. */
 @Composable
 private fun SpeedReadout(value: () -> Float, modifier: Modifier) {
     val c = MaterialTheme.colorScheme
@@ -291,7 +281,6 @@ private fun SpeedReadout(value: () -> Float, modifier: Modifier) {
     }
 }
 
-/** A tonal checkbox (no outline): fills with the primary color and pops a check when on. */
 @Composable
 private fun RememberCheck(checked: Boolean, modifier: Modifier, onToggle: () -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -314,14 +303,6 @@ private fun RememberCheck(checked: Boolean, modifier: Modifier, onToggle: () -> 
     }
 }
 
-/**
- * The ruler's detents, tuned for Pixel haptics. Every 0.05× is a light low tick, every 0.25× a
- * firmer tick, 1× a soft click (you can feel normal speed go by) and the ends a full click —
- * the same primitives Pixel's own sliders compose, played as touch feedback so the system's
- * touch-vibration setting applies. A flick crosses steps faster than ticks can be told apart,
- * so plain steps closer than [MIN_GAP_MS] are dropped; detents never are. Phones without
- * primitives get the view's own tick feedback.
- */
 class SpeedHaptics(private val view: View) {
     private enum class Kind { Step, Quarter, One, End }
 
@@ -338,7 +319,6 @@ class SpeedHaptics(private val view: View) {
     private val oneStep = PlaybackSpeed.step(1f)
     private var lastAt = 0L
 
-    /** The ruler has just reached [step] (0 = 0.5×). */
     fun step(step: Int) {
         val kind = when {
             step == 0 || step == PlaybackSpeed.LAST_STEP -> Kind.End
@@ -380,7 +360,7 @@ class SpeedHaptics(private val view: View) {
     }
 
     private companion object {
-        // Tuning dials (0..1 of each primitive's strength).
+
         const val STEP_SCALE = 0.45f
         const val QUARTER_SCALE = 0.55f
         const val ONE_SCALE = 0.6f

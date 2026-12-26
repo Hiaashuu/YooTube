@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- ── Search (0.6.0) ─────────────────────────────────────────────────── -->
+
     <string name="search_type_all">Todo</string>
     <string name="search_type_videos">Videos</string>
     <string name="search_type_channels">Canales</string>
@@ -25,7 +25,7 @@
     <string name="search_videos_only_note">La fecha de subida, la duración y el orden se aplican a videos.</string>
     <string name="search_channel">Canal</string>
     <string name="search_playlist">Lista</string>
-    <!-- The arrow on a suggestion that copies it into the field (for screen readers). -->
+
     <string name="search_fill">Rellenar “%1$s”</string>
     <string name="search_more_failed">No se pudieron cargar más resultados</string>
     <string name="search_clear_filters">Borrar filtros</string>

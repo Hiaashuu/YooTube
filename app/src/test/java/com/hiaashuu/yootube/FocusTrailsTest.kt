@@ -5,7 +5,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Focus Trails (P1): local manual learning paths, ordering, progress, explanations and export. */
 class FocusTrailsTest {
     private fun video(id: String, title: String = "Video $id") = VideoItem(
         id = id, title = title, channel = "Channel $id", channelUrl = null, thumbnail = "thumb-$id",

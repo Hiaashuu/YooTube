@@ -50,7 +50,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Library entry into the on-phone Video Memory (moments, notes, export, delete). */
 @Composable
 fun MemoryTile(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
@@ -98,11 +97,6 @@ private fun shareMemoryText(context: Context, text: String, subject: String) {
     context.startActivity(android.content.Intent.createChooser(send, subject))
 }
 
-/**
- * All saved moments and notes on the phone, grouped by video: play any moment at its exact
- * timestamp, edit a note, delete a single moment or one video's memories, export as text.
- * Works fully offline; nothing is uploaded.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MomentsSheet(

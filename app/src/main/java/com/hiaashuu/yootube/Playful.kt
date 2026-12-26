@@ -40,23 +40,17 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** The personality of each small action's "on" moment. */
 enum class Flourish {
-    /** Like: pops up, tilts back, sparks burst out. */
+
     Pop,
-    /** Dislike: dips down and droops. */
+
     Droop,
-    /** Subscribe bell: rings side to side. */
+
     Ring,
-    /** Save: drops in from above and bounces. */
+
     Drop,
 }
 
-/**
- * An icon that plays its [kind] flourish each time [active] turns on (never on first
- * show, never when turning off). Layer transforms only; nothing relayouts. Reduced motion
- * skips it.
- */
 @Composable
 fun FlourishIcon(icon: ImageVector, description: String?, active: Boolean, kind: Flourish, tint: Color, size: Dp, sparkColor: Color = tint) {
     val reduced = rememberReducedMotion()
@@ -64,7 +58,7 @@ fun FlourishIcon(icon: ImageVector, description: String?, active: Boolean, kind:
     val scale = remember { Animatable(1f) }
     val rotation = remember { Animatable(0f) }
     val shift = remember { Animatable(0f) }
-    val burst = remember { Animatable(1f) } // 0→1 = sparks flying; 1 = none
+    val burst = remember { Animatable(1f) }
     val first = remember { booleanArrayOf(true) }
     LaunchedEffect(active) {
         if (first[0]) { first[0] = false; return@LaunchedEffect }
@@ -107,7 +101,7 @@ fun FlourishIcon(icon: ImageVector, description: String?, active: Boolean, kind:
         Modifier.size(size).drawBehind {
             val t = burst.value
             if (t >= 1f) return@drawBehind
-            // Eight sparks fly out and fade.
+
             val c = Offset(this.size.width / 2f, this.size.height / 2f)
             val reach = this.size.minDimension * (0.55f + 0.75f * t)
             for (i in 0 until 8) {
@@ -124,14 +118,13 @@ fun FlourishIcon(icon: ImageVector, description: String?, active: Boolean, kind:
                 scaleX = scale.value; scaleY = scale.value
                 rotationZ = rotation.value
                 translationY = shift.value * size.toPx()
-                // Ring swings from the top like a bell; the others pivot low.
+
                 transformOrigin = if (kind == Flourish.Ring) TransformOrigin(0.5f, 0.1f) else TransformOrigin(0.5f, 0.75f)
             },
         )
     }
 }
 
-/** A number that rolls up when it grows and down when it shrinks (like counts). */
 @Composable
 fun RollingText(text: String, color: Color, up: Boolean, fontSize: TextUnit = 14.sp) {
     AnimatedContent(
@@ -145,7 +138,6 @@ fun RollingText(text: String, color: Color, up: Boolean, fontSize: TextUnit = 14
     ) { value -> Text(value, color = color, fontWeight = FontWeight.ExtraBold, fontSize = fontSize) }
 }
 
-/** A squish on press-to-on: the whole control compresses and springs back past full size. */
 @Composable
 fun Modifier.squishOn(active: Boolean): Modifier {
     val reduced = rememberReducedMotion()

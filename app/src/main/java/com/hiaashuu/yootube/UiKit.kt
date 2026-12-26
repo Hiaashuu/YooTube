@@ -110,12 +110,6 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-// ── Shapes ─────────────────────────────────────────────────────────────────────
-
-/**
- * Material 3 Expressive "cookie"/"clover" family: a circle whose radius ripples with
- * [lobes] bumps of relative depth [depth]. Used for channel avatars and tile icons.
- */
 class LobedShape(private val lobes: Int, private val depth: Float) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
         val path = Path()
@@ -137,9 +131,6 @@ class LobedShape(private val lobes: Int, private val depth: Float) : Shape {
 val CookieShape = LobedShape(lobes = 9, depth = 0.075f)
 val SunnyShape = LobedShape(lobes = 8, depth = 0.05f)
 
-// ── Header ─────────────────────────────────────────────────────────────────────
-
-/** Smoothly scrolls long channel names horizontally when they overflow; static when they fit or reduced motion is on. */
 @Composable
 fun Modifier.channelMarquee(): Modifier =
     if (rememberReducedMotion()) this
@@ -150,7 +141,6 @@ fun Modifier.channelMarquee(): Modifier =
         velocity = 30.dp,
     )
 
-/** YouTube-style top app bar: compact height, iconic red play mark, bold tight wordmark, clean icons. */
 @Composable
 fun ScreenHeader(
     title: String,
@@ -227,7 +217,6 @@ fun ScreenHeader(
     }
 }
 
-/** Direct Settings entry for every header: works signed in, signed out and in Guest Mode without sign-in. */
 @Composable
 fun SettingsAction(onClick: () -> Unit) {
     CircleAction(Icons.Rounded.Settings, stringResource(R.string.settings_title), onClick)
@@ -236,7 +225,7 @@ fun SettingsAction(onClick: () -> Unit) {
 @Composable
 fun BrandMark() {
     val c = MaterialTheme.colorScheme
-    // Official YouTube-shaped play badge; adapts automatically to the chosen theme (#FF0033 on YouTube).
+
     Box(
         modifier = Modifier
             .width(30.dp)
@@ -272,7 +261,6 @@ fun CircleAction(icon: ImageVector, contentDescription: String, onClick: () -> U
     }
 }
 
-/** "Copy" (or a tick for a moment) putting [text] on the clipboard; [compact] is the icon alone, for a panel's title. */
 @Composable
 fun CopyAction(text: String, modifier: Modifier = Modifier, compact: Boolean = false) {
     val c = MaterialTheme.colorScheme
@@ -315,12 +303,6 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-// ── Skeletons ──────────────────────────────────────────────────────────────────
-
-/**
- * The sweep every placeholder on a screen shares: one animation for all of them, and a still one
- * when the phone asks for reduced motion.
- */
 @Composable
 internal fun rememberSkeletonPhase(): Float {
     val reduced = rememberReducedMotion()
@@ -332,7 +314,6 @@ internal fun rememberSkeletonPhase(): Float {
     return if (reduced) 0.45f else phase
 }
 
-/** One placeholder shape: the card tone for its fill, with a band of light sweeping across it. */
 @Composable
 internal fun SkeletonBlock(modifier: Modifier, shape: Shape, phase: Float) {
     val c = MaterialTheme.colorScheme
@@ -355,13 +336,6 @@ internal fun SkeletonBlock(modifier: Modifier, shape: Shape, phase: Float) {
     )
 }
 
-/**
- * An invisible strip over the system's home-gesture zone at the very bottom (the author,
- * 2026-10-12). The page still draws through it, but a touch that starts there never reaches
- * the list beneath: the system only claims the swipe after a few moves, so without this every
- * swipe home first nudged the page up. Place it above the scrolling content, below anything
- * tappable that reaches into the zone.
- */
 @Composable
 fun BottomGestureGuard(modifier: Modifier = Modifier) {
     Box(
@@ -372,13 +346,6 @@ fun BottomGestureGuard(modifier: Modifier = Modifier) {
     )
 }
 
-// ── Video cards ────────────────────────────────────────────────────────────────
-
-/**
- * Starts extracting a video's streams the moment a finger rests on it, ~100+ ms before the
- * tap completes. A touch that turns into a scroll (moves past touch slop within 60 ms)
- * doesn't prefetch. Observes only; never consumes, so clicks and scrolling are unaffected.
- */
 fun Modifier.prefetchOnPress(videoId: String): Modifier = pointerInput(videoId) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -395,20 +362,15 @@ fun Modifier.prefetchOnPress(videoId: String): Modifier = pointerInput(videoId) 
     }
 }
 
-/** Long-pressing any video opens its options (Play next, Add to queue, …). Provided by the app shell. */
 val LocalVideoMenu = staticCompositionLocalOf<(VideoItem) -> Unit> { {} }
 
-/** Opens the Sign in screen from anywhere (e.g. player bot-check error panel). */
 val LocalSignInOpener = staticCompositionLocalOf<(() -> Unit)?> { null }
 
-/** Each queued video's place in the queue (1 = next), for the "Queued #N" badge on its thumbnail. */
 val LocalQueueIndex = compositionLocalOf<Map<String, Int>> { emptyMap() }
 
 @Composable
 fun Thumbnail(url: String?, modifier: Modifier = Modifier, radius: Int = 22, blur: Boolean = false) {
-    // Wide windows (tablets, open foldables, TVs) draw cards far past hqdefault's 480 × 270 picture
-    // (GitHub #18: blurry on a tablet): ask for hq720 there, and fall back to hqdefault where a
-    // video has none (old uploads answer 404).
+
     val wide = LocalWindowLayout.current.let { it.wide || it.tv }
     var sharpFailed by remember(url) { mutableStateOf(false) }
     val sharp = if (wide && !sharpFailed) sharperThumbnail(url) else null
@@ -424,7 +386,6 @@ fun Thumbnail(url: String?, modifier: Modifier = Modifier, radius: Int = 22, blu
     )
 }
 
-/** hq720 (1280 × 720) for an i.ytimg.com hqdefault / mqdefault link; null for anything else. */
 internal fun sharperThumbnail(url: String?): String? {
     if (url == null || !url.contains("ytimg.com/vi/")) return null
     val swapped = url.replace(Regex("/(hq|mq|sd)default\\.jpg(\\?.*)?$"), "/hq720.jpg")
@@ -450,14 +411,10 @@ fun DurationPill(seconds: Long, modifier: Modifier = Modifier, small: Boolean = 
     }
 }
 
-/**
- * "Queued #2" on a thumbnail while the video waits in the queue. It springs in when the video is queued (a swipe,
- * the menu) and fades when it leaves, but a card scrolled into view that was already queued just shows it.
- */
 @Composable
 fun QueuedBadge(videoId: String, modifier: Modifier = Modifier, small: Boolean = false) {
     val position = LocalQueueIndex.current[videoId]
-    // The number it showed, kept while it fades out.
+
     var shown by remember { mutableIntStateOf(position ?: 0) }
     if (position != null) shown = position
     val reduced = rememberReducedMotion()
@@ -496,10 +453,6 @@ fun QueuedBadge(videoId: String, modifier: Modifier = Modifier, small: Boolean =
     }
 }
 
-/**
- * A channel's (or the account's) picture: always a circle, as on YouTube (the author, 2026-10-10).
- * Only someone with no picture at all gets the cookie-shaped initial.
- */
 @Composable
 fun ChannelAvatar(url: String?, name: String, size: Int = 40) {
     val c = MaterialTheme.colorScheme
@@ -519,19 +472,14 @@ fun ChannelAvatar(url: String?, name: String, size: Int = 40) {
     }
 }
 
-/** Where [VideoCard]'s card sits inside its slot, and its corners ([SwipeVideo] lines its trays up with them). */
 val VideoCardInset = PaddingValues(top = 0.dp, bottom = 12.dp)
 val VideoCardCorner = 0.dp
 
-/**
- * YouTube-style full-bleed feed card: edge-to-edge 16:9 thumbnail, flush red progress bar,
- * circular 36 dp channel avatar, 2-line title, muted metadata, and a trailing 3-dot menu.
- */
 @Composable
 fun VideoCard(video: VideoItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     val menu = LocalVideoMenu.current
-    // On a remote (TV) the focused card lifts: a lighter container and a shadow under its scale-up.
+
     val tv = LocalWindowLayout.current.tv
     var focused by remember { mutableStateOf(false) }
     val lift by animateFloatAsState(if (focused) 1f else 0f, tween(160), label = "cardLift")
@@ -544,7 +492,7 @@ fun VideoCard(video: VideoItem, onClick: () -> Unit, modifier: Modifier = Modifi
         isYouTubeTheme -> Color.Transparent
         else -> c.surfaceContainerLow
     }
-    // The card that opened the video gets the remote back when the TV player closes (TvFocusMemory).
+
     val opener = remember { FocusRequester() }
     Column(
         modifier = modifier
@@ -572,7 +520,7 @@ fun VideoCard(video: VideoItem, onClick: () -> Unit, modifier: Modifier = Modifi
             verticalAlignment = Alignment.Top,
         ) {
             val openChannel = LocalChannelOpener.current
-            // On a TV the card is one stop for the remote: the channel is in its long-press menu.
+
             Box(Modifier.pressable(enabled = video.channelUrl != null && !tv) { video.channelUrl?.let(openChannel) }) {
                 ChannelAvatar(video.avatar, video.channel, size = 36)
             }
@@ -590,7 +538,7 @@ fun VideoCard(video: VideoItem, onClick: () -> Unit, modifier: Modifier = Modifi
                 Spacer(Modifier.height(3.dp))
                 CardMeta(video)
             }
-            // A scheduled stream: its reminder right on the card (live-streams.html screen 1).
+
             if (video.upcoming && !tv) {
                 Spacer(Modifier.width(6.dp))
                 NotifyMePill(video, LocalMessage.current, Modifier.align(Alignment.CenterVertically))
@@ -614,14 +562,10 @@ fun VideoCard(video: VideoItem, onClick: () -> Unit, modifier: Modifier = Modifi
     }
 }
 
-/**
- * "Channel · 12K views · 46 minutes ago" on one line when it fits. When it doesn't (a narrow phone, a
- * big font), the channel gets its own line and views · age go underneath, so the age is never cut off.
- */
 @Composable
 private fun CardMeta(video: VideoItem) {
     val c = MaterialTheme.colorScheme
-    // Building the localized meta line uses ICU formatters: keep it with the item, not on every recomposition.
+
     val full = remember(video) { metaLine(video) }
     val rest = remember(video) { metaLine(video.copy(channel = "")) }
     val baseStyle = LocalTextStyle.current
@@ -639,7 +583,7 @@ private fun CardMeta(video: VideoItem) {
                     color = c.onSurfaceVariant,
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.Normal,
-                    // Two lines read as one block: the theme's default line height left a gap between them.
+
                     lineHeight = if (split) 17.sp else TextUnit.Unspecified,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -649,16 +593,14 @@ private fun CardMeta(video: VideoItem) {
     }
 }
 
-/** Where [VideoRow]'s thumbnail sits inside it, and its corners ([SwipeVideo] lines its trays up with them). */
 val VideoRowInset = PaddingValues(vertical = 6.dp)
 val VideoRowCorner = 16.dp
 
-/** Compact row used for "More videos" under the player (and the queue). */
 @Composable
 fun VideoRow(
     video: VideoItem,
     onClick: () -> Unit,
-    /** False in the queue, where holding a row picks it up to move it. */
+
     longPressMenu: Boolean = true,
     trailing: (@Composable () -> Unit)? = null,
 ) {
@@ -675,7 +617,7 @@ fun VideoRow(
         Box(Modifier.width(140.dp)) {
             Thumbnail(video.thumbnail, Modifier.fillMaxWidth().aspectRatio(16f / 9f), radius = VideoRowCorner.value.toInt(), blur = video.spoiler)
             VideoCornerBadge(video, Modifier.align(Alignment.BottomEnd).padding(6.dp), small = true)
-            // Not in the queue itself, where every row is queued.
+
             if (longPressMenu) QueuedBadge(video.id, Modifier.align(Alignment.TopStart).padding(6.dp), small = true)
             ResumeBar(video.id, Modifier.align(Alignment.BottomStart))
         }
@@ -708,7 +650,6 @@ fun VideoRow(
     }
 }
 
-/** How much of a video was watched, flush along the thumbnail's bottom edge in YouTube red. */
 @Composable
 fun ResumeBar(videoId: String, modifier: Modifier = Modifier) {
     val progress = ResumeStore.progress(videoId) ?: return
@@ -717,8 +658,6 @@ fun ResumeBar(videoId: String, modifier: Modifier = Modifier) {
         Box(Modifier.fillMaxWidth(progress).height(3.dp).background(c.primary))
     }
 }
-
-// ── Empty / error states ───────────────────────────────────────────────────────
 
 @Composable
 fun EmptyState(
@@ -773,22 +712,15 @@ fun PillButton(text: String, onClick: () -> Unit, icon: ImageVector? = null, ton
     }
 }
 
-// ── Formatting ─────────────────────────────────────────────────────────────────
-
 fun formatDuration(ms: Long): String {
     val total = (ms / 1000).coerceAtLeast(0)
     val h = total / 3600
     val m = (total % 3600) / 60
     val s = total % 60
-    // Latin digits in every language, like the rest of the (English) UI: the default locale gave an
-    // Arabic phone "٢٣:٥٧" beside "views", and "%.1f" a "٫" that removeSuffix(".0") never matched.
+
     return if (h > 0) "%d:%02d:%02d".format(Locale.US, h, m, s) else "%d:%02d".format(Locale.US, m, s)
 }
 
-/**
- * "1.2M" in the app's language ("1,2 M", "1,2 Mio.", "120万"), always in Latin digits: the default locale
- * gave an Arabic phone "١,٢M". The suffixes are strings (count_thousands …); Japanese counts in 万 / 億 (count_in_ten_thousands).
- */
 fun formatCount(n: Long): String {
     if (n < 1_000) return n.toString()
     return if (AppLanguage.resources.getBoolean(R.bool.count_in_ten_thousands)) when {
@@ -806,36 +738,25 @@ private fun trimmed(v: Double): String =
     if (v >= 100 || v == Math.floor(v)) v.toLong().toString()
     else "%.1f".format(Locale.US, v).removeSuffix(".0").replace('.', decimalSeparator())
 
-/** The app language's decimal mark with Latin digits ("1,2" in Spanish, "1.2" in Arabic as written with Latin digits). */
 private fun decimalSeparator(): Char =
     android.icu.text.DecimalFormatSymbols.getInstance(latinDigits(AppLanguage.locale)).decimalSeparator
 
-/** An exact count, grouped the app language's way, in Latin digits ("1,667", "1.667", "1 667"). */
 fun wholeCount(n: Int): String =
     android.icu.text.NumberFormat.getIntegerInstance(latinDigits(AppLanguage.locale)).format(n.toLong())
 
 private fun latinDigits(locale: Locale): android.icu.util.ULocale =
     android.icu.util.ULocale.forLocale(locale).setKeywordValue("numbers", "latn")
 
-/** "1.2M views" in the app's language. */
 fun viewsLine(views: Long): String = plural(R.plurals.views_count, compactQuantity(views), formatCount(views))
 
-/** "1.2M subscribers" in the app's language. */
 fun subscribersLine(subscribers: Long): String = plural(R.plurals.subscribers_count, compactQuantity(subscribers), formatCount(subscribers))
 
-/**
- * The plural form for a count shown by [formatCount]: the noun agrees with what's on screen ("1,2 M"), not
- * with the exact count. Russian takes "просмотров" after any "тыс." / "млн" (the exact 1,201 picked
- * "просмотр"); French, Spanish, Italian and Portuguese take "de" after a million ("1,2 M de vues"). So a
- * compacted count stands in as 1,000 or 1,000,000, which every language's rules read that way.
- */
 fun compactQuantity(n: Long): Long = when {
     n < 1_000 -> n
     n < 1_000_000 -> 1_000
     else -> 1_000_000
 }
 
-/** A card's "Channel · 1.4K watching" (live), "Channel · 11 waiting" (scheduled) or "Channel · 12K views · 2 days ago". */
 fun metaLine(video: VideoItem): String =
     if (video.live || video.upcoming) listOfNotNull(video.channel.ifBlank { null }, countLine(video)).joinDots()
     else metaLine(video.channel, video.views, video.uploaded)
@@ -849,11 +770,6 @@ fun metaLine(channel: String, views: Long, uploaded: String?): String =
 
 private val ENGLISH_AGE = Regex("^(?:(streamed(?: live)?|premiered)\\s+)?(\\d+)\\s+(second|minute|hour|day|week|month|year)s?\\s+ago$", RegexOption.IGNORE_CASE)
 
-/**
- * An age as YouTube writes it in English ("3 days ago", "Streamed 2 hours ago", "just now" — nbtube asks for
- * English and keeps it so: NewVideos reads those ages) in the app's language ("hace 3 días"). Anything else
- * (a date) is shown as it came.
- */
 fun displayAge(english: String?): String? {
     if (english == null) return null
     val text = english.trim()
@@ -878,14 +794,8 @@ fun displayAge(english: String?): String? {
     }
 }
 
-/**
- * "Channel · 2.4M views · 5 years ago" with each part a bidi isolate (FSI … PDI), so one part's
- * direction never pulls in the next: an Arabic channel name took the following "2.4" into its own
- * right-to-left run and showed "2.4 قرآن كريم M views".
- */
 fun List<String>.joinDots(): String = joinToString(" · ") { "\u2068$it\u2069" }
 
-/** Android's share sheet for a link (a video, a short). */
 fun shareLink(context: android.content.Context, url: String, title: String) {
     val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
         .putExtra(android.content.Intent.EXTRA_TEXT, url)
@@ -893,14 +803,6 @@ fun shareLink(context: android.content.Context, url: String, title: String) {
     context.startActivity(android.content.Intent.createChooser(send, null))
 }
 
-// ── Seek glyphs ───────────────────────────────────────────────────────────────
-
-/**
- * The −/+ glyph for a jump of [seconds] ([SeekStep], #36): Material's own for 5, 10 and 30. Material has
- * no 15, 20 or 25, so they're put together from its pieces: its arrows, its "1", "0" and "5" (moved into
- * place: Material's digits are all 2.89 of the 24 viewport wide, the shifts below are measured from its
- * paths), and a "2" drawn to match them ([twoAt]: same height, stroke and width).
- */
 fun seekIcon(forward: Boolean, seconds: Int = SeekStep.seconds): ImageVector = when (seconds) {
     5 -> if (forward) Icons.Rounded.Forward5 else Icons.Rounded.Replay5
     15 -> if (forward) forward15 else replay15
@@ -910,26 +812,20 @@ fun seekIcon(forward: Boolean, seconds: Int = SeekStep.seconds): ImageVector = w
     else -> if (forward) Icons.Rounded.Forward10 else Icons.Rounded.Replay10
 }
 
-/** What a −/+ button says to a screen reader: "Back 15 seconds". [side] < 0 = back. */
 @Composable
 fun seekLabel(side: Int): String = SeekStep.seconds.let { n ->
     pluralStringResource(if (side < 0) R.plurals.ui_seek_back else R.plurals.ui_seek_forward, n, n.toString())
 }
 
-// The 10's arrow + "1", and the 5's "5" where the 10's "0" stands.
 private val replay15 by lazy { seekGlyph("Rounded.Replay15", Icons.Rounded.Replay10, keep = listOf(0, 1), five = Icons.Rounded.Replay5 to 1.71f) }
 private val forward15 by lazy { seekGlyph("Rounded.Forward15", Icons.Rounded.Forward10, keep = listOf(0, 1), five = Icons.Rounded.Forward5 to 1.77f) }
-// The 30's arrow and "0", a "2" where its "3" stands.
+
 private val replay20 by lazy { seekGlyph("Rounded.Replay20", Icons.Rounded.Replay30, keep = listOf(0, 2, 3), twoAt = 8.63f) }
 private val forward20 by lazy { seekGlyph("Rounded.Forward20", Icons.Rounded.Forward30, keep = listOf(0, 2, 3), twoAt = 8.61f) }
-// The 30's arrow, a "2" for its "3", and the 5's "5" where its "0" stands.
+
 private val replay25 by lazy { seekGlyph("Rounded.Replay25", Icons.Rounded.Replay30, keep = listOf(0), twoAt = 8.63f, five = Icons.Rounded.Replay5 to 1.84f) }
 private val forward25 by lazy { seekGlyph("Rounded.Forward25", Icons.Rounded.Forward30, keep = listOf(0), twoAt = 8.61f, five = Icons.Rounded.Forward5 to 1.89f) }
 
-/**
- * [base]'s subpaths at [keep] (the arrow is 0, then each digit outline), plus a "2" whose left edge is at
- * [twoAt] and a Material "5" taken from [five]'s icon and shifted right by its number.
- */
 private fun seekGlyph(name: String, base: ImageVector, keep: List<Int>, twoAt: Float? = null, five: Pair<ImageVector, Float>? = null): ImageVector {
     val parts = subpaths(base)
     val builder = ImageVector.Builder(name, base.defaultWidth, base.defaultHeight, base.viewportWidth, base.viewportHeight, autoMirror = false)
@@ -946,10 +842,8 @@ private fun seekGlyph(name: String, base: ImageVector, keep: List<Int>, twoAt: F
     return builder.build()
 }
 
-/** Material's digits: 11.68 – 16.06 tall, 2.89 wide, strokes 0.84 thick. */
 private const val DigitStroke = 0.84f
 
-/** A "2" in the box [left] … [left] + 2.89 × 11.68 … 16.06, drawn as a 0.84 stroke along its middle. */
 private fun twoAt(left: Float): List<PathNode> {
     val h = DigitStroke / 2
     val bottom = 16.06f - h
@@ -963,7 +857,6 @@ private fun twoAt(left: Float): List<PathNode> {
     )
 }
 
-/** An icon's one path cut at each close: arrow first, then each digit's outline (each starts with an absolute move). */
 private fun subpaths(icon: ImageVector): List<List<PathNode>> {
     val nodes = icon.root.filterIsInstance<VectorPath>().flatMap { it.pathData }
     val out = mutableListOf<List<PathNode>>()

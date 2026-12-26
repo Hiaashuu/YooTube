@@ -110,15 +110,12 @@ import androidx.compose.ui.zIndex
 import androidx.media3.ui.compose.PlayerSurface
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 
-// ── Geometry shared with the morph (MainActivity builds MorphGeometry from these) ──
-
-// The video runs edge to edge as a plain rectangle, right under the status bar (the author).
 internal val StageTopGap = 0.dp
-/** A longer title folds to one line with a chevron (#34). */
+
 private const val TitleMaxLines = 3
-/** How far up the screen (share of its height) the video's top edge gets before the status bar starts turning black. */
+
 private const val StatusBlackFromUp = 0.25f
-/** Morph progress by which the status bar over the video is fully black. */
+
 private const val StatusBlackEnd = 0.9f
 internal val StageSideGap = 0.dp
 internal val StageRadius = 0.dp
@@ -128,30 +125,20 @@ internal val MiniThumbStart = 7.dp
 internal val MiniThumbWidth = 92.dp
 internal val MiniThumbHeight = 52.dp
 internal val MiniThumbRadius = 17.dp
-/**
- * The portrait video takes the video's own shape (the author, 2026-10-10: no black bars), from
- * 4:5 for tall videos to 2.4:1 for wide ones; anything beyond fits inside with bars.
- */
+
 internal const val StageMinAspect = 0.8f
 internal const val StageMaxAspect = 2.4f
-/**
- * The stage never takes more than this share of the window's height: in a short split-screen
- * pane a tall video would otherwise push the details (and half the video) off the bottom.
- * On a full phone screen 4:5 stays under it, so nothing changes there.
- */
+
 internal const val StageMaxHeightShare = 0.6f
-/** Morph progress after which the details and tint start fading in (tuning dial). */
+
 private const val DetailsFadeStart = 0.55f
 
-// ── Full player (portrait) ─────────────────────────────────────────────────────
-
-/** How the open player is laid out on this window (Rail 3 on big screens, 2026-11-02). */
 sealed interface PlayerLayout {
-    /** The phone page: the video pinned on top, details, comments card and More videos under it. */
+
     data object Phone : PlayerLayout
-    /** A tablet: video, details and comments in one scroll; More videos in a column [moreWidth] wide on the right. */
+
     data class Tablet(val moreWidth: Dp) : PlayerLayout
-    /** An open foldable: the video across the top; details and comments on the left page (up to the fold at [foldX]), More videos on the right. */
+
     data class Book(val foldX: Dp) : PlayerLayout
 }
 
@@ -162,46 +149,37 @@ fun PlayerScreen(
     onOpen: (VideoItem) -> Unit,
     onCollapse: () -> Unit,
     onFullscreen: () -> Unit,
-    /** Room the floating player bar (the nav pill over the player) takes at the bottom. */
+
     bottomClearance: androidx.compose.ui.unit.Dp,
-    /** The phone page, or Rail 3 on a wide window (Adaptive.kt). */
+
     layout: PlayerLayout = PlayerLayout.Phone,
-    /** How far left of the player the black status strip reaches (over the rail beside a tablet's player). */
+
     statusBleed: Dp = 0.dp,
-    /** True while the floating player bar has its card, panel, or scrub track open. */
+
     barBusy: Boolean = false,
 ) {
     val c = MaterialTheme.colorScheme
     val item = state.current ?: return
-    // Collapsing (or collapsed): the player gives up the screen immediately, so the
-    // mini-player underneath answers taps and swipes even while the animation finishes.
+
     val interactive = state.expanded || morph.dragging
-    // A drag on the video or details whose page goes away mid-gesture (turning to fullscreen)
-    // never gets its release: settle it here, or the morph stays "dragging" for good.
+
     DisposableEffect(morph) { onDispose { morph.settle(0f, reducedMotion = false) } }
     val showDetails by remember { derivedStateOf { state.expanded || morph.dragging || morph.progress.value > DetailsFadeStart } }
     val details = state.details
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     var descriptionOpen by remember(item.id) { mutableStateOf(false) }
-    // Audio only (the author, 2026-10-25): the open player has no video space at all — the stage
-    // folds away (the picture fading and lifting as its height closes) and unfolds for video.
-    // Only on the fully open player: swiping it down unfolds it again, so the thumbnail still
-    // lands in the mini-player. With the controls on the video (PlayerControls) it never folds:
-    // the audio stage holds them (VideoStage).
+
     val reduced = rememberReducedMotion()
     val fold = remember { Animatable(if (AudioOnly.enabled) 1f else 0f) }
     LaunchedEffect(AudioOnly.enabled) {
         val target = if (AudioOnly.enabled) 1f else 0f
         if (reduced) fold.snapTo(target) else fold.animateTo(target, spring(dampingRatio = 1f, stiffness = 260f, visibilityThreshold = 0.0005f))
     }
-    // the author, 2026-10-26: over a video the status bar is pitch black (white icons); audio only
-    // and the pages keep the page look. It fades from the page's own color once the video's top
-    // edge is a quarter of the way up the screen (black before the growing frame reaches the
-    // top), and out with the fold.
+
     val blackStatus = {
         val g = morph.geometry
-        // The video's top edge travels from the mini-player's thumbnail to the stage's top.
+
         val start = if (g == null) StatusBlackFromUp else ((g.miniThumb.top - g.screen.height * (1f - StatusBlackFromUp)) / (g.miniThumb.top - g.stage.top))
         ramp(morph.progress.value, start.coerceIn(0f, StatusBlackEnd - 0.1f), StatusBlackEnd) * (1f - fold.value)
     }
@@ -210,9 +188,7 @@ fun PlayerScreen(
 
     val pageColor = c.surface
     val miniColor = c.surfaceContainerHighest
-    // Ambient light (Appearance): a tiny copy of the whole video, blurred by the scaling and drawn across the page;
-    // it follows every frame the decoder draws (Ambient.onFrame, up to 30 a second). The loop is only a fallback
-    // for a still picture or a view that never reports.
+
     LaunchedEffect(item.id) { Ambient.clear() }
     LaunchedEffect(state.expanded, Ambient.on, AudioOnly.enabled) {
         Ambient.sampling = Ambient.on && state.expanded && !AudioOnly.enabled
@@ -229,13 +205,11 @@ fun PlayerScreen(
     Box(
         Modifier
             .fillMaxSize()
-            // The morph's moving frame: the mini-player card growing to the full screen.
+
             .graphicsLayer {
                 val g = morph.geometry ?: return@graphicsLayer
                 val p = morph.progress.value
-                // The page itself becomes the mini-player card. Its bottom edge holds at the
-                // card's bottom until well into the open (and from there on the way down), so
-                // it never sweeps over the tab bar.
+
                 val full = Rect(Offset.Zero, size)
                 val frame = Rect(
                     lerpF(g.miniCard.left, full.left, p), lerpF(g.miniCard.top, full.top, p),
@@ -246,11 +220,10 @@ fun PlayerScreen(
             }
             .drawBehind {
                 val p = morph.progress.value
-                // Static crisp theme background: never blurs or shifts color with the playing video.
+
                 drawRect(lerpColor(miniColor, pageColor, ramp(p, 0f, 0.6f)))
             }
-            // Open: a hit target over the whole screen, so taps never reach the tabs beneath.
-            // Collapsing: no hit target at all, so touches fall through to the mini-player.
+
             .then(if (interactive) Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } } else Modifier),
     ) {
         ActionMessage(state, Modifier.align(Alignment.BottomCenter).zIndex(1f).padding(bottom = bottomClearance + 8.dp))
@@ -263,13 +236,10 @@ fun PlayerScreen(
                 .padding(horizontal = 16.dp)
                 .padding(bottom = bottomClearance + 8.dp),
         )
-        // The details (and on a phone More videos; on a wide window the comments) in one list that
-        // rides along under the video's bottom edge as the player opens and only fades in for the
-        // last stretch, so they never overlap the video mid-morph.
+
         val listLook = Modifier.graphicsLayer {
             val p = morph.progress.value
-            // Under the comments panel they stay hidden while the player moves, so
-            // the two never show through each other as the panel fades out.
+
             alpha = if (p < 1f && state.sheet.isPanel) 0f else ramp(p, DetailsFadeStart)
             val g = morph.geometry
             translationY = if (g != null) lerpF(g.miniThumb.bottom - g.stage.bottom, 0f, p) else 0f
@@ -279,14 +249,12 @@ fun PlayerScreen(
             modifier = modifier.nestedScroll(morph.nestedScroll).then(listLook),
             contentPadding = PaddingValues(bottom = bottomClearance + 16.dp),
         ) {
-            // GitHub #102: a video that never starts (and never fails) offers a problem report. Always the first
-            // item, empty until then: an item inserted above the first visible one would land out of sight.
+
             item(key = "stuck") { StuckNote(state, Modifier.padding(horizontal = 16.dp)) }
             item(key = "info") {
                     Column(Modifier.padding(horizontal = 20.dp)) {
                         Spacer(Modifier.height(18.dp))
-                        // GitHub #34 (the author: only when it runs past three lines): a long title shows one line and a
-                        // chevron; tapping it (or "…more") opens the whole title with the description.
+
                         val titleStyle = LocalTextStyle.current.merge(
                             androidx.compose.ui.text.TextStyle(
                                 fontFamily = RoundedHeavy, fontWeight = FontWeight.ExtraBold,
@@ -294,7 +262,7 @@ fun PlayerScreen(
                             ),
                         )
                         val titleMeasurer = androidx.compose.ui.text.rememberTextMeasurer()
-                        // A description translated at a tap takes the title with it.
+
                         val shownTitle = state.translatedTitle ?: item.title
                         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
                             val chevron = 30.dp
@@ -327,15 +295,15 @@ fun PlayerScreen(
                         }
                         Spacer(Modifier.height(6.dp))
                         val upcoming = state.upcoming
-                        // A live stream's watching count, shown in live red (only it: Neon).
+
                         val liveWatching = if (state.isLive) (state.liveChat.watching.takeIf { it >= 0 } ?: details?.item?.views ?: item.views).takeIf { it >= 0 }?.let { watchingLine(it) } else null
                         val stats = when {
-                            // Scheduled for tomorrow, 9:00 AM · 11 waiting
+
                             upcoming != null -> listOfNotNull(
                                 scheduledLine(upcoming.startsAt),
                                 item.views.takeIf { it > 0 }?.let { waitingLine(it) },
                             ).joinDots()
-                            // 1,425 watching · Started 11 hours ago · 12K likes
+
                             state.isLive -> listOfNotNull(
                                 liveWatching,
                                 details?.liveSince?.let { liveSinceLine(it) },
@@ -348,12 +316,11 @@ fun PlayerScreen(
                             ).joinDots()
                         }
                         val hasDescription = !details?.description?.text.isNullOrBlank()
-                        // One text: "…more" follows the stats and wraps with them. As a second Text in a Row it got
-                        // only what the stats left, and a long line (Spanish) stood it up a letter a line.
+
                         val more = if (hasDescription) stringResource(if (descriptionOpen) R.string.player_description_less else R.string.player_description_more) else null
                         Text(
                             androidx.compose.ui.text.buildAnnotatedString {
-                                // Live: the watching count in live red, the rest as usual (screen 2).
+
                                 val lead = liveWatching?.takeIf { stats.startsWith(it) }.orEmpty()
                                 if (lead.isNotEmpty()) withStyle(androidx.compose.ui.text.SpanStyle(color = LiveRed, fontWeight = FontWeight.ExtraBold)) { append(lead) }
                                 append(stats.removePrefix(lead))
@@ -378,7 +345,7 @@ fun PlayerScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             val openChannel = LocalChannelOpener.current
                             val channelUrl = details?.item?.channelUrl ?: item.channelUrl
-                            // Avatar + name open the channel (the Subscribe button beside them doesn't).
+
                             Row(
                                 Modifier.weight(1f).pressable(enabled = channelUrl != null, pressedScale = 0.97f) { channelUrl?.let(openChannel) },
                                 verticalAlignment = Alignment.CenterVertically,
@@ -404,16 +371,15 @@ fun PlayerScreen(
                             }
                         }
                         if (upcoming != null) {
-                            // A scheduled stream (screen 6): only the reminder; nothing to like, save or download yet.
+
                             NotifyMeButton(item, upcoming.startsAt, onMessage = { state.actionMessage = it })
                         } else {
-                        // Speed and audio only live in the player's bar now (PlayerBar.kt).
+
                         PlayerActions(state)
                         QueueCard(state, onOpen = { state.sheet = PlayerSheet.Queue })
-                        // The live chat (or a past stream's replay) above the comments; a live stream's comments are
-                        // usually off, and then the chat card stands alone (screen 2).
+
                         LiveChatCard(state.liveChat, onOpen = { state.sheet = PlayerSheet.Chat })
-                        // Wide windows list the comments under the details instead (inlineComments).
+
                         if (layout == PlayerLayout.Phone && !(state.liveChat.entry != null && state.comments.disabled)) {
                             CommentsCard(state.comments, onOpen = { state.sheet = PlayerSheet.Comments })
                         }
@@ -421,13 +387,12 @@ fun PlayerScreen(
                     }
             }
             if (layout == PlayerLayout.Phone) {
-                    // Recommendations load separately from the stream with the selected country context.
-                    // Blocked channels and "not interested" cards stay out of More videos too.
+
                     val related = state.related.filterNot { FeedFilters.blocksChannel(it) || Dismissed.hides(it) }
                     if (related.isNotEmpty()) {
                         item(key = "moreTitle") { SectionTitle(stringResource(R.string.player_more_videos)) }
                         items(related, key = { "rel-" + it.id }) { video ->
-                            // Swipe right to queue, as on every list of videos (Swipe.kt).
+
                             SwipeVideo(video, Modifier.padding(horizontal = 20.dp), inset = VideoRowInset, corner = VideoRowCorner) {
                                 VideoRow(video, onClick = { onOpen(video) })
                             }
@@ -468,14 +433,12 @@ fun PlayerScreen(
         when (layout) {
             PlayerLayout.Phone -> Column(Modifier.fillMaxSize()) {
                 Spacer(Modifier.height(top + StageTopGap))
-                // Pinned: the video stays put while the details scroll beneath it.
+
                 VideoStage(state, morph, fold, onCollapse, onFullscreen, interactive)
-                // While collapsing the details are invisible anyway; leaving them out keeps them
-                // from catching touches meant for the mini-player.
+
                 if (!showDetails) Spacer(Modifier.weight(1f)) else DetailsList(Modifier.weight(1f))
             }
-            // Tablet (Rail 3): the video, its details and the comments in one scroll on the left;
-            // More videos always in the column on the right, so the next thing to watch never moves.
+
             is PlayerLayout.Tablet -> Row(Modifier.fillMaxSize()) {
                 Column(Modifier.weight(1f)) {
                     Spacer(Modifier.height(top + StageTopGap))
@@ -485,14 +448,13 @@ fun PlayerScreen(
                 if (showDetails) {
                     MoreVideosColumn(
                         state, onOpen,
-                        // The bar is centred on the screen, so it stands over this column too.
+
                         contentPadding = PaddingValues(top = top + 4.dp, bottom = bottomClearance + 16.dp),
                         modifier = Modifier.width(layout.moreWidth).fillMaxHeight().then(listLook),
                     )
                 }
             }
-            // Open foldable: the video across the top; under it the details and comments on the left
-            // page, More videos on the right (the author, 2026-11-02, after trying them the other way round).
+
             is PlayerLayout.Book -> Column(Modifier.fillMaxSize()) {
                 Spacer(Modifier.height(top + StageTopGap))
                 VideoStage(state, morph, fold, onCollapse, onFullscreen, interactive)
@@ -500,15 +462,14 @@ fun PlayerScreen(
                     DetailsList(Modifier.width(layout.foldX))
                     MoreVideosColumn(
                         state, onOpen,
-                        // The bar is centred on the screen, so it stands over this page too.
+
                         contentPadding = PaddingValues(bottom = bottomClearance + 16.dp),
                         modifier = Modifier.weight(1f).fillMaxHeight().then(listLook),
                     )
                 }
             }
         }
-        // The page's bottom vignette, as on the tabs: the details dissolve behind the player
-        // bar instead of running hard into it. Drawn only, never touchable.
+
         val vignette = remember(pageColor) { vignetteBrush(pageColor, opaqueAtTop = false) }
         Box(
             Modifier
@@ -518,20 +479,14 @@ fun PlayerScreen(
                 .graphicsLayer { alpha = ramp(morph.progress.value, DetailsFadeStart) }
                 .drawBehind { drawRect(vignette) },
         )
-        // Swiping home from the bottom edge never scrolls the details (open player only: while
-        // collapsing, touches must still fall through to the mini-player).
+
         if (interactive) BottomGestureGuard(Modifier.align(Alignment.BottomCenter))
-        // The mini-player's title and buttons travel with the shrinking video and fade in as
-        // it lands, so the page turns into the mini-player rather than flying to one.
+
         MorphingMiniDetails(state, morph)
 
-        // Comments open as a panel whose top sits just under the video. Swiping the player down
-        // takes it along like the details (under the video's bottom edge, fading out), and it's
-        // closed once the details are gone, so it never shrinks into the mini-player or comes
-        // back with the next open (GitHub #33).
         LaunchedEffect(showDetails) { if (!showDetails && state.sheet.isPanel) state.sheet = null }
         if (state.sheet.isPanel && showDetails) {
-            // Where it rests: just under the video, over the pane with the details.
+
             val restTop = morph.geometry?.let { g -> with(LocalDensity.current) { g.stage.bottom.toDp() } + 10.dp } ?: panelRestTop(state)
             Box(
                 when (layout) {
@@ -554,12 +509,11 @@ fun PlayerScreen(
             }
         }
     }
-    // Outside the morph's frame, so it never slides in with the card: it just fades over
-    // whatever the status bar shows.
+
     Box(
         Modifier
             .layout { measurable, constraints ->
-                // Wider than the player by [statusBleed], placed that far left.
+
                 val bleed = statusBleed.roundToPx()
                 val placeable = measurable.measure(constraints.copy(minWidth = constraints.maxWidth + bleed, maxWidth = constraints.maxWidth + bleed))
                 layout(constraints.maxWidth, placeable.height) { placeable.place(-bleed, 0) }
@@ -570,17 +524,13 @@ fun PlayerScreen(
     )
 }
 
-/**
- * Wide windows (Rail 3): More videos as a column of its own beside the details, always there. Filters
- * for the open video's channel and the rest when More videos holds both.
- */
 @Composable
 private fun MoreVideosColumn(state: PlayerState, onOpen: (VideoItem) -> Unit, contentPadding: PaddingValues, modifier: Modifier) {
     val c = MaterialTheme.colorScheme
     val related = state.related.filterNot { FeedFilters.blocksChannel(it) || Dismissed.hides(it) }
     val channel = state.current?.channel.orEmpty()
     val fromChannel = remember(related, channel) { related.filter { channel.isNotBlank() && it.channel == channel } }
-    // 0 all, 1 from this channel, 2 the rest; back to all for each video.
+
     var filter by remember(state.current?.id) { mutableIntStateOf(0) }
     val shown = when (filter) {
         1 -> fromChannel
@@ -632,7 +582,6 @@ private fun MoreVideosColumn(state: PlayerState, onOpen: (VideoItem) -> Unit, co
     }
 }
 
-/** A filter above a list: full primary when picked, a quiet tone otherwise (no outline, no ripple). */
 @Composable
 internal fun FilterPill(text: String, selected: Boolean, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -646,10 +595,6 @@ internal fun FilterPill(text: String, selected: Boolean, onLongClick: (() -> Uni
     }
 }
 
-/**
- * Where a panel opened over the player rests: just under the portrait video. The comments
- * panel opens to here, and Save to playlist stops at the same height.
- */
 @Composable
 fun panelRestTop(state: PlayerState): Dp {
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -657,18 +602,11 @@ fun panelRestTop(state: PlayerState): Dp {
     return top + StageTopGap + (screenW - StageSideGap * 2) / state.stageAspect + 10.dp
 }
 
-/**
- * The pinned video in portrait: the morph's container-transform layer around [VideoContent]
- * (with the controls on the video, also its bottom-edge playback head).
- * Swiping it down minimizes (the morph). Swiping it up while open goes fullscreen, as in the
- * YouTube app (the author, 2026-10-10): the video swells under the finger, and past
- * [FullscreenPull] or with a flick it turns to landscape; short of that it eases back.
- */
 @Composable
 private fun VideoStage(state: PlayerState, morph: PlayerMorph, fold: Animatable<Float, *>, onCollapse: () -> Unit, onFullscreen: () -> Unit, interactive: Boolean) {
     val reduced = rememberReducedMotion()
     val scope = rememberCoroutineScope()
-    // The height follows the video; when its real shape arrives the change eases in.
+
     val aspect by animateFloatAsState(
         state.stageAspect,
         if (reduced) snap() else spring(dampingRatio = 1f, stiffness = 380f),
@@ -676,11 +614,10 @@ private fun VideoStage(state: PlayerState, morph: PlayerMorph, fold: Animatable<
     )
     val pullUp = remember { Animatable(0f) }
     val pullDistance = with(LocalDensity.current) { FullscreenPull.toPx() }
-    // Each gesture's first move decides: up on the open player pulls toward fullscreen,
-    // anything else drives the morph.
+
     var decided by remember { mutableStateOf(false) }
     var pulling by remember { mutableStateOf(false) }
-    // Rubber band: up to 6% bigger, ever more slowly, growing down from the top edge.
+
     val swell = { 1f + 0.06f * (1f - exp(-pullUp.value / (pullDistance * 1.5f))) }
     val folded = { if (PlayerControls.inBar) fold.value * ramp(morph.progress.value, 0.8f) else 0f }
     val stage = Modifier
@@ -704,9 +641,7 @@ private fun VideoStage(state: PlayerState, morph: PlayerMorph, fold: Animatable<
             scaleY = k
             transformOrigin = TransformOrigin(0.5f, 0f)
         }
-        // Container transform: at progress 0 the video's centred 16:9 part sits exactly
-        // on the mini-player's thumbnail (scale, position and corner radius); at 1 the
-        // whole stage is home.
+
         .graphicsLayer {
             val g = morph.geometry
             val p = morph.progress.value
@@ -717,14 +652,13 @@ private fun VideoStage(state: PlayerState, morph: PlayerMorph, fold: Animatable<
                 transformOrigin = TransformOrigin(0f, 0f)
                 translationX = f.offset.x
                 translationY = f.offset.y
-                // Radius in layer space: divided by the scale so the small version
-                // shows the thumbnail's 17 dp corners, not a shrunken 28 dp.
+
                 shape = RoundRectClip(f.window, lerpF(g.thumbRadius / f.startScale, g.stageRadius, p.coerceIn(0f, 1f)))
             } else {
                 shape = RoundedCornerShape(StageRadius)
             }
             clip = true
-            // Only while it floats mid-morph; landed, it is a flat edge-to-edge rectangle.
+
             shadowElevation = 14.dp.toPx() * (1f - p).coerceIn(0f, 1f)
             ambientShadowColor = Color.Black.copy(alpha = 0.25f)
             spotShadowColor = Color.Black.copy(alpha = 0.35f)
@@ -751,10 +685,9 @@ private fun VideoStage(state: PlayerState, morph: PlayerMorph, fold: Animatable<
                 }
             },
         )
-    // Controls appear only once the video has nearly landed, so they never ride the morph.
+
     val controlsAlpha = { ramp(morph.progress.value, 0.7f) }
-    // Audio only ↔ video in place (the author, 2026-10-14): [cover] is how much of the audio stage
-    // lies over the video, [gather] its controls coming together.
+
     val audio = AudioOnly.enabled
     val cover = remember { Animatable(if (audio) 1f else 0f) }
     val gather = remember { Animatable(if (audio) 1f else 0f) }
@@ -765,17 +698,14 @@ private fun VideoStage(state: PlayerState, morph: PlayerMorph, fold: Animatable<
             delay(AudioSwitchMs / 3L)
             gather.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 420f))
         } else {
-            // Straight away (the author: waiting for the video felt like the tap hadn't registered).
-            // Underneath, the video shows its thumbnail and a spinner until a fresh frame
-            // arrives ([PlayerState.videoStale]).
+
             launch { gather.animateTo(0f, tween(AudioSwitchMs / 2, easing = Motion.Emphasized)) }
             cover.animateTo(0f, tween(AudioSwitchMs, easing = Motion.Emphasized))
         }
     }
     val showVideo by remember { derivedStateOf { !AudioOnly.enabled || cover.value < 1f } }
     val showAudio by remember { derivedStateOf { AudioOnly.enabled || cover.value > 0f } }
-    // With the controls on the video, its bottom edge is the playback head (VideoView.kt's videoEdge),
-    // drawn out here, past the stage's clip, so its knob can overhang the edge; above the details below.
+
     val onVideo = !PlayerControls.inBar
     val edge = remember { EdgeScrub() }
     Box(
@@ -794,7 +724,7 @@ private fun VideoStage(state: PlayerState, morph: PlayerMorph, fold: Animatable<
                 state = state,
                 fullscreen = false,
                 interactive = interactive,
-                // A tap on the shrinking video brings the player straight back.
+
                 onInactiveTap = { state.expanded = true },
                 onCollapse = onCollapse,
                 onToggleFullscreen = onFullscreen,
@@ -803,9 +733,9 @@ private fun VideoStage(state: PlayerState, morph: PlayerMorph, fold: Animatable<
                 modifier = Modifier.fillMaxSize(),
             )
         }
-        // A scheduled stream: its countdown over the thumbnail (screen 6).
+
         if (state.upcoming != null) UpcomingStage(state, Modifier.fillMaxSize().graphicsLayer { alpha = ramp(morph.progress.value, 0.5f) })
-        // Behind live with a panel over the bar (chat, comments): Go live moves onto the video (screen 4).
+
         if (state.isLive && !state.atLiveEdge && state.sheet.isPanel && PlayerControls.inBar) {
             GoLivePill(state, Modifier.align(Alignment.TopStart).padding(10.dp).graphicsLayer { alpha = controlsAlpha() }, onVideo = true, enabled = interactive)
         }
@@ -825,20 +755,10 @@ private fun VideoStage(state: PlayerState, morph: PlayerMorph, fold: Animatable<
     }
 }
 
-/** Audio only ↔ video: how long the audio stage takes to cover (or uncover) the picture. */
 private const val AudioSwitchMs = 360
 
-/** How far a swipe up on the open video travels before it goes fullscreen on release. */
 private val FullscreenPull = 64.dp
 
-// ── Account actions (signed in) ────────────────────────────────────────────────
-// Subscribe + bell: SubscribeWithBell (Bell.kt), shared with the channel page.
-
-/**
- * The action row: like | dislike, Save and Playlist (signed in), then Share (GitHub issue #19; signed out
- * it's the whole row). It runs edge to edge inside so a long like count scrolls it sideways instead of squeezing
- * the buttons, and the like sparks still have room to fly.
- */
 @Composable
 private fun PlayerActions(state: PlayerState) {
     Row(
@@ -853,9 +773,9 @@ private fun PlayerActions(state: PlayerState) {
         if (state.accountState != null) AccountActions(state) else PlaylistPill(state)
         val context = LocalContext.current
         val item = state.current
-        // Downloads (0.6.0): after Playlist, before Share (Neon's spec). Not for a stream on air (it has no end).
+
         if (!state.isLive) item?.let { video -> DownloadPill(video) { state.downloadTarget = state.details?.item ?: video } }
-        // A foreign video: one tap puts the title and description in the app's language (on the phone).
+
         if (state.canTranslateDescription || state.translatedDescription != null) {
             val translated = state.translatedDescription != null
             ActionPill(
@@ -881,7 +801,7 @@ private fun PlayerActions(state: PlayerState) {
             shape = RoundedCornerShape(22.dp),
             description = stringResource(R.string.player_share),
         ) { item?.let { shareLink(context, "https://youtu.be/${it.id}", it.title) } }
-        // Every line of the captions, tap to jump (TranscriptPanel); only when the video has captions.
+
         if (state.captions.tracks.isNotEmpty()) {
             ActionPill(
                 icon = Icons.Rounded.Subtitles,
@@ -895,7 +815,6 @@ private fun PlayerActions(state: PlayerState) {
     }
 }
 
-/** Lays the content out [x] wider on each side than the parent's padding allows. */
 private fun Modifier.bleed(x: androidx.compose.ui.unit.Dp) = layout { measurable, constraints ->
     val extra = (x * 2).roundToPx()
     val placeable = measurable.measure(
@@ -904,7 +823,6 @@ private fun Modifier.bleed(x: androidx.compose.ui.unit.Dp) = layout { measurable
     layout(placeable.width - extra, placeable.height) { placeable.place(-extra / 2, 0) }
 }
 
-/** Connected like | dislike group and Playlist (Watch later is its first row), all synced to the account; placed in [PlayerActions]' row. */
 @Composable
 private fun AccountActions(state: PlayerState) {
     val like = state.accountState?.like ?: LikeStatus.None
@@ -924,7 +842,7 @@ private fun AccountActions(state: PlayerState) {
         ) { state.setLike(LikeStatus.Like) }
         ActionPill(
             icon = if (like == LikeStatus.Dislike) Icons.Rounded.ThumbDown else Icons.Outlined.ThumbDown,
-            // Return YouTube Dislike's count (Dislikes.kt); no number when it doesn't know the video.
+
             label = state.displayDislikes?.takeIf { it > 0 }?.let { formatCount(it) },
             active = like == LikeStatus.Dislike,
             flourish = Flourish.Droop,
@@ -932,11 +850,10 @@ private fun AccountActions(state: PlayerState) {
             description = stringResource(R.string.player_dislike),
         ) { state.setLike(LikeStatus.Dislike) }
     }
-    // Any of the account's playlists (GitHub issue #12).
+
     PlaylistPill(state)
 }
 
-/** Save to playlist, signed in or not (signed out uses the phone's own playlists). */
 @Composable
 private fun PlaylistPill(state: PlayerState) {
     ActionPill(
@@ -954,7 +871,7 @@ private fun ActionPill(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String?,
     active: Boolean,
-    /** Null: a plain icon (an action with no on/off state). */
+
     flourish: Flourish?,
     shape: androidx.compose.ui.graphics.Shape,
     description: String,
@@ -969,7 +886,7 @@ private fun ActionPill(
             .squishOn(active)
             .height(44.dp)
             .pressable(onClick = onClick)
-            // background(shape), not clip: the like sparks may fly past the pill's edge.
+
             .background(bg, shape)
             .animateContentSize(spring(dampingRatio = 0.7f, stiffness = 500f))
             .padding(horizontal = 16.dp),
@@ -984,10 +901,6 @@ private fun ActionPill(
     }
 }
 
-/**
- * The action row's Download (0.6.0): idle = Download; queued for Wi-Fi = Waiting; downloading = the pill fills
- * primary from the left with the percentage; downloaded = full primary, squished in. Taps open the Download sheet.
- */
 @Composable
 private fun DownloadPill(video: VideoItem, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -1026,7 +939,6 @@ private fun DownloadPill(video: VideoItem, onClick: () -> Unit) {
     }
 }
 
-/** Brief confirmation or failure note for account actions; clears itself. */
 @Composable
 private fun ActionMessage(state: PlayerState, modifier: Modifier) {
     val message = state.actionMessage ?: return
@@ -1043,8 +955,6 @@ private fun ActionMessage(state: PlayerState, modifier: Modifier) {
     ) { Text(message, color = c.inverseOnSurface, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
 }
 
-// ── Mini player ────────────────────────────────────────────────────────────────
-
 @Composable
 fun MiniPlayer(state: PlayerState, onExpand: () -> Unit, modifier: Modifier = Modifier, showVideo: Boolean = true) {
     val c = MaterialTheme.colorScheme
@@ -1060,16 +970,12 @@ fun MiniPlayer(state: PlayerState, onExpand: () -> Unit, modifier: Modifier = Mo
             .background(c.surfaceContainerHighest)
     ) {
         Row(Modifier.fillMaxSize().padding(start = MiniThumbStart, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            // The live video, not a still. While the player is open or morphing, this slot
-            // stays EMPTY: the shrinking video is on its way here, and a thumbnail already
-            // sitting in the slot read as a second copy it was flying towards.
+
             Box(Modifier.size(width = MiniThumbWidth, height = MiniThumbHeight).clip(RoundedCornerShape(MiniThumbRadius))) {
                 if (showVideo) {
                     Box(Modifier.fillMaxSize().background(Color.Black))
                     Thumbnail(item.thumbnail, Modifier.fillMaxSize(), radius = 0)
-                    // The player's stage, centre-cropped to the slot (as the morph's small end
-                    // shows it), with the video fitted inside: never stretched.
-                    // Audio only: there is no picture, the thumbnail stands in.
+
                     if (!AudioOnly.enabled) {
                         Box(Modifier.fillMaxSize().aspectFit(state.stageAspect, cover = true)) {
                             LocalVideoSurface.current(Modifier.fillMaxSize().aspectFit(state.videoAspect).hideStaleVideo(state))
@@ -1083,11 +989,6 @@ fun MiniPlayer(state: PlayerState, onExpand: () -> Unit, modifier: Modifier = Mo
     }
 }
 
-/**
- * Everything right of the mini-player's video: title, channel, play/pause, close, and the
- * progress bar. Shared by the real mini-player and the morph's look-alike ([interactive]
- * false: drawn only, touches go to the real one underneath).
- */
 @Composable
 private fun RowScope.MiniDetails(state: PlayerState, interactive: Boolean) {
     val c = MaterialTheme.colorScheme
@@ -1122,20 +1023,12 @@ private fun RowScope.MiniDetails(state: PlayerState, interactive: Boolean) {
     }
 }
 
-/**
- * The mini-player's details, drawn inside the morphing page: always just right of the
- * shrinking video and centred on it, fading in over the last 30% of the collapse (out over
- * the first 30% of an open). At progress 0 they sit exactly where the real mini-player's
- * are, so the handoff is invisible.
- */
 @Composable
 private fun MorphingMiniDetails(state: PlayerState, morph: PlayerMorph) {
     val g = morph.geometry ?: return
     Row(
         Modifier
-            // Laid out per frame (this small row only, no recomposition): it spans from the
-            // video's right edge to the page's right edge, so the buttons hug the page while
-            // it narrows, and it sits vertically centred on the video.
+
             .layout { measurable, _ ->
                 val p = morph.progress.value
                 val gap = 12.dp.toPx()
@@ -1155,10 +1048,6 @@ private fun MorphingMiniDetails(state: PlayerState, morph: PlayerMorph) {
     ) { MiniDetails(state, interactive = false) }
 }
 
-/**
- * Calm "Up Next" countdown pill in the final 8 seconds of a video when a queue item follows.
- * Never dims the video: sits quietly above the floating player bar with Play Now + Cancel.
- */
 @Composable
 private fun UpNextPill(
     state: PlayerState,
@@ -1170,7 +1059,7 @@ private fun UpNextPill(
     val liveCountdown = if (suppressed) null else state.upNextCountdown
     val liveNext = if (liveCountdown != null) state.queue.firstOrNull() else null
     val active = liveCountdown != null && liveNext != null
-    // Hold the last displayed item during exit so the pill glides out cleanly instead of snapping empty.
+
     var shownNext by remember { mutableStateOf<VideoItem?>(null) }
     var shownCountdown by remember { mutableStateOf<UpNextCountdown?>(null) }
     if (active) {
@@ -1198,9 +1087,7 @@ private fun UpNextPill(
         modifier
             .widthIn(max = 390.dp)
             .fillMaxWidth()
-            // ONE layer holds the fade, the shape and the shadow: a fading layer around a separate
-            // .shadow() crops the shadow to a hard-edged box (0.5.46). Full black shadow colours:
-            // Android already scales them down (0.5.35).
+
             .graphicsLayer {
                 alpha = progress
                 translationY = (1f - progress) * 16.dp.toPx()
@@ -1300,4 +1187,3 @@ private fun UpNextPill(
         }
     }
 }
-

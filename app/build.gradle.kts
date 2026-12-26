@@ -23,18 +23,18 @@ fun releaseSetting(name: String, localKey: String): String =
         ?.trim()
         .orEmpty()
 
-val releaseStoreFile = releaseSetting("NBTUBE_RELEASE_STORE_FILE", "STORE_FILE")
-val releaseStorePassword = releaseSetting("NBTUBE_RELEASE_STORE_PASSWORD", "STORE_PASSWORD")
-val releaseKeyAlias = releaseSetting("NBTUBE_RELEASE_KEY_ALIAS", "KEY_ALIAS")
-val releaseKeyPassword = releaseSetting("NBTUBE_RELEASE_KEY_PASSWORD", "KEY_PASSWORD")
+val releaseStoreFile = releaseSetting("YOOTUBE_RELEASE_STORE_FILE", "STORE_FILE")
+val releaseStorePassword = releaseSetting("YOOTUBE_RELEASE_STORE_PASSWORD", "STORE_PASSWORD")
+val releaseKeyAlias = releaseSetting("YOOTUBE_RELEASE_KEY_ALIAS", "KEY_ALIAS")
+val releaseKeyPassword = releaseSetting("YOOTUBE_RELEASE_KEY_PASSWORD", "KEY_PASSWORD")
 val releaseSigningPartial = listOf(releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword).any { it.isNotEmpty() }
 val releaseSigningReady = listOf(releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword).all { it.isNotEmpty() } &&
     file(releaseStoreFile).isFile
 if (releaseSigningPartial && !releaseSigningReady) {
     throw GradleException(
         "Release signing is partially configured or the keystore file is missing. Set all four of " +
-            "NBTUBE_RELEASE_STORE_FILE, NBTUBE_RELEASE_STORE_PASSWORD, NBTUBE_RELEASE_KEY_ALIAS, " +
-            "NBTUBE_RELEASE_KEY_PASSWORD (environment or Gradle properties), or STORE_FILE, STORE_PASSWORD, " +
+            "YOOTUBE_RELEASE_STORE_FILE, YOOTUBE_RELEASE_STORE_PASSWORD, YOOTUBE_RELEASE_KEY_ALIAS, " +
+            "YOOTUBE_RELEASE_KEY_PASSWORD (environment or Gradle properties), or STORE_FILE, STORE_PASSWORD, " +
             "KEY_ALIAS, KEY_PASSWORD in local.properties, or leave all unset for an unsigned release build.",
     )
 }
@@ -50,8 +50,8 @@ android {
         applicationId = "com.hiaashuu.yootube"
         minSdk = 26
         targetSdk = 36
-        versionCode = 183
-        versionName = "1.9.11"
+        versionCode = 100
+        versionName = "1.0.0"
     }
 
     androidResources {

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- NBTUBE Focus Trails (P1): local, manually curated learning paths. -->
+
     <string name="trail_title">Focus Trails</string>
     <string name="trail_tile_subtitle">Learning paths and progress</string>
     <string name="trail_subtitle">Manually ordered paths stored on this phone.</string>

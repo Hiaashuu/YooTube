@@ -90,8 +90,6 @@ class AudioTracksTest {
         assertEquals("en-US.2", sorted.last().id)
     }
 
-    // StreamSelection.pick on a StreamInfo shaped like the extractor's: every track offered at two
-    // bitrates, the original also as YouTube's louder DRC copy (higher bitrate, must not win).
     private fun audio(itag: Int, trackId: String?, lang: String?, type: AudioTrackType?, bitrate: Int, xtags: String = ""): AudioStream =
         AudioStream.Builder()
             .setId("$itag")
@@ -153,7 +151,7 @@ class AudioTracksTest {
             val picked = StreamSelection.pick(dubbedVideo, "dubbedVideo").audio!!
             assertEquals("es-419.3", picked.audioTrackId)
             assertEquals(MediaFormat.M4A, picked.format)
-            // The same tracks under another video id keep the original.
+
             assertEquals("en-US.4", StreamSelection.pick(dubbedVideo, "anotherVideo").audio!!.audioTrackId)
         } finally {
             AudioTrackPreference.clearOverrides()
@@ -163,7 +161,7 @@ class AudioTracksTest {
 
     @Test
     fun customLanguageModeDubsOnlyWhenSelectedAndNeverAffectsUnselectedOrSameOriginal() {
-        // Custom mode with no language selected yet must leave videos on Original.
+
         assertEquals(
             "en-US.4",
             AudioTrackPreference.resolveTrackId(
@@ -172,7 +170,7 @@ class AudioTracksTest {
                 preferredLanguage = null,
             ),
         )
-        // Choosing English leaves an English-original video on Original untouched.
+
         assertEquals(
             "en-US.4",
             AudioTrackPreference.resolveTrackId(
@@ -181,7 +179,7 @@ class AudioTracksTest {
                 preferredLanguage = "en",
             ),
         )
-        // Choosing Spanish (Latin America) picks es-419.3; choosing Spanish picks es.3.
+
         assertEquals(
             "es-419.3",
             AudioTrackPreference.resolveTrackId(
@@ -198,7 +196,7 @@ class AudioTracksTest {
                 preferredLanguage = "es",
             ),
         )
-        // Choosing a language not offered falls back to Original.
+
         assertEquals(
             "en-US.4",
             AudioTrackPreference.resolveTrackId(
@@ -207,7 +205,7 @@ class AudioTracksTest {
                 preferredLanguage = "ja",
             ),
         )
-        // Auto-dubbed German is still skipped unless allowAutoDub is enabled.
+
         assertEquals(
             "en-US.4",
             AudioTrackPreference.resolveTrackId(
@@ -226,7 +224,7 @@ class AudioTracksTest {
                 preferredLanguage = "de",
             ),
         )
-        // Choosing English on a non-English video picks the English dub automatically.
+
         val japaneseOriginal = listOf(
             AudioTrack(id = "ja.4", language = "ja", rawName = "Japanese", type = AudioTrackType.ORIGINAL),
             AudioTrack(id = "en.3", language = "en", rawName = "English", type = AudioTrackType.DUBBED),

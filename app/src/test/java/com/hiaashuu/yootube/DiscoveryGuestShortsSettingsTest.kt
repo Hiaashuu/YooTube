@@ -19,7 +19,6 @@ import org.junit.Before
 import org.junit.Test
 import java.io.IOException
 
-/** Discovery, guest Shorts playback and country-aware request regressions. */
 class DiscoveryGuestShortsSettingsTest {
     private class FakeCountryStorage(initial: String? = null) : CountryStorage {
         var value: String? = initial
@@ -102,8 +101,6 @@ class DiscoveryGuestShortsSettingsTest {
         ShortsBank.clear("test cleanup")
     }
 
-    // ── Home ─────────────────────────────────────────────────────────────────
-
     @Test
     fun guestHomeModeCallsPublicRegionalExploreWithoutAnAccount() = runBlocking {
         val prefs = FakePrefs()
@@ -127,11 +124,10 @@ class DiscoveryGuestShortsSettingsTest {
         assertEquals(0, accountCalls)
         assertFalse(lib.home.fallback)
         assertFalse(lib.home.error != null)
-        // Public discovery is allowed without a signed-in account.
+
         assertTrue(homeDiscoveryAllowed(signedIn = false, guestMode = false))
         assertTrue(homeDiscoveryAllowed(signedIn = false, guestMode = true))
 
-        // A guest cannot switch to the account-personalized mode.
         lib.setDiscoveryMode(DiscoveryMode.ForYou)
         assertEquals(DiscoveryMode.Explore, lib.effectiveDiscoveryMode)
         assertEquals(DiscoveryMode.Explore, lib.discoveryMode)
@@ -160,7 +156,6 @@ class DiscoveryGuestShortsSettingsTest {
         assertEquals("SAPISID=test", calls.single().cookie)
         assertRegional(calls.single(), "SA")
 
-        // Expired/invalid account session: signed-in Home falls back to anonymous public Explore.
         calls.clear()
         InnerTube.testSession = InnerTubeTestSession(
             signedIn = true,
@@ -247,7 +242,6 @@ class DiscoveryGuestShortsSettingsTest {
         assertEquals(listOf("fallback"), lib.home.videos.map { it.id })
         assertEquals(1, homeCalls)
 
-        // The next token came from anonymous public Explore: continue anonymously, never with the account source.
         lib.home.loadMore()
         yield()
         assertEquals(listOf("public-token"), exploreTokens)
@@ -280,7 +274,7 @@ class DiscoveryGuestShortsSettingsTest {
             respond = { call ->
                 calls += call
                 when (call.endpoint) {
-                    "browse" -> JSONObject() // feedNudge-only public Home: zero videos
+                    "browse" -> JSONObject()
                     "search" -> fixture("search")
                     else -> error("unexpected ${call.endpoint}")
                 }
@@ -314,8 +308,6 @@ class DiscoveryGuestShortsSettingsTest {
         assertEquals(CountryPreference.contextKey, decoded!!.context)
         assertEquals(queries.toSet(), decoded.cursors.map { it.query }.toSet())
 
-        // Next pages continue each topic with its own YouTube token, still anonymous and regional,
-        // wrapped in the local composite token bound to the country/language context.
         calls.clear()
         InnerTube.testSession = InnerTubeTestSession(
             signedIn = true,
@@ -340,7 +332,7 @@ class DiscoveryGuestShortsSettingsTest {
 
     @Test
     fun publicExploreRecoversFromAPrimaryFailureButNeverSwallowsBothFailures() = runBlocking {
-        // The public Home browse is refused, but the search fallback answers with real videos.
+
         val calls = java.util.Collections.synchronizedList(mutableListOf<InnerTubeTestCall>())
         InnerTube.testSession = InnerTubeTestSession(
             signedIn = false,
@@ -359,14 +351,12 @@ class DiscoveryGuestShortsSettingsTest {
         assertEquals(1, calls.count { it.endpoint == "browse" })
         assertEquals(ExploreMix.QUERIES_PER_PAGE, calls.count { it.endpoint == "search" })
 
-        // Both empty: an honest empty page (never an invented video).
         InnerTube.testSession = InnerTubeTestSession(signedIn = false, respond = { JSONObject() })
         val empty = InnerTube.explore()
         assertTrue(empty.videos.isEmpty())
         assertTrue(empty.searchFallback)
         assertNull(empty.next)
 
-        // Public Home empty, fallback offline: the error surfaces instead of a permanent blank page.
         InnerTube.testSession = InnerTubeTestSession(
             signedIn = false,
             respond = { call -> if (call.endpoint == "browse") JSONObject() else throw IOException("YouTube offline") },
@@ -416,14 +406,12 @@ class DiscoveryGuestShortsSettingsTest {
         assertTrue(lib.home.searchFallback)
         assertEquals(0, homeCalls)
 
-        // The fallback page's next token is a search token, so paging goes to exploreSearch (never browse).
         lib.home.loadMore()
         yield()
         assertEquals(listOf("search-token-sa"), searchTokens)
         assertEquals(listOf<String?>(null), exploreTokens)
         assertEquals(listOf("sa-search", "search-more"), lib.home.videos.map { it.id })
 
-        // Changing country drops the fallback routing: the new country's first page decides again.
         CountryPreference.set("US")
         lib.onCountryChanged()
         yield()
@@ -460,7 +448,7 @@ class DiscoveryGuestShortsSettingsTest {
             homeAllowed = { true },
             canPersonalize = { false },
         )
-        // A repeated ensureLoaded while the first page is in flight never starts another request.
+
         lib.home.ensureLoaded()
         lib.home.ensureLoaded()
         yield()
@@ -469,7 +457,6 @@ class DiscoveryGuestShortsSettingsTest {
         assertFalse(lib.home.loadedEmpty)
         assertNull(lib.home.error)
 
-        // Refresh cancels the old in-flight load and shows the failure state (not an empty page).
         lib.home.refresh()
         yield()
         assertEquals(2, calls)
@@ -477,7 +464,6 @@ class DiscoveryGuestShortsSettingsTest {
         assertNotNull(lib.home.error)
         assertFalse(lib.home.loadedEmpty)
 
-        // Retry succeeds with an honest empty page: distinct from both loading and error.
         lib.home.refresh()
         yield()
         assertEquals(3, calls)
@@ -486,7 +472,6 @@ class DiscoveryGuestShortsSettingsTest {
         assertTrue(lib.home.loadedEmpty)
         assertTrue(lib.home.searchFallback)
 
-        // Retry again brings real recommendations; the cancelled first response never lands over them.
         lib.home.refresh()
         yield()
         assertEquals(4, calls)
@@ -498,8 +483,6 @@ class DiscoveryGuestShortsSettingsTest {
         assertEquals(listOf("recommended"), lib.home.videos.map { it.id })
         assertFalse(lib.home.fallback)
     }
-
-    // ── Shorts ───────────────────────────────────────────────────────────────
 
     @Test
     fun guestShortsLoadsPublicSequenceWithoutAccountCookies() = runBlocking {
@@ -527,7 +510,6 @@ class DiscoveryGuestShortsSettingsTest {
             assertRegional(it, "SA")
         }
 
-        // Paging on also stays anonymous: the continuation token is a public reel sequence token.
         val nextToken = page.next ?: error("fixture should carry a continuation token")
         val more = InnerTube.shorts(nextToken)
         assertTrue(more.videos.isNotEmpty())
@@ -571,7 +553,6 @@ class DiscoveryGuestShortsSettingsTest {
         assertEquals(sequence[0].body.getString("sequenceParams"), sequence[1].body.getString("sequenceParams"))
         calls.forEach { assertRegional(it, "SA") }
 
-        // Signed-in Home seed failure also falls back to the public search seed, anonymously.
         calls.clear()
         InnerTube.testSession = InnerTubeTestSession(
             signedIn = true,

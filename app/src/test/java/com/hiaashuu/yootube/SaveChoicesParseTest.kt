@@ -4,11 +4,6 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/**
- * The "Save to playlist" answer (playlist/get_add_to_playlist, parseSaveChoices). NOT a real
- * capture: it needs a signed-in account, so this is the web answer's shape written by hand.
- * Replace it with a capture once one exists.
- */
 class SaveChoicesParseTest {
     private val answer = JSONObject(
         """

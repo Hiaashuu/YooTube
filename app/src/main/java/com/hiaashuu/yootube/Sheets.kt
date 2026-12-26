@@ -133,15 +133,13 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import android.view.inputmethod.InputMethodManager
 
-// ── Long-press options ─────────────────────────────────────────────────────────
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VideoOptionsSheet(
     video: VideoItem, player: PlayerState, onDismiss: () -> Unit,
-    /** Opened in a playlist of the account's: "Remove from …" and what it does (#65). */
+
     remove: Pair<String, () -> Unit>? = null,
-    /** Opens Focus Trails picker for this video (when the screen provides one). */
+
     onAddToTrail: ((VideoItem) -> Unit)? = null,
 ) {
     val c = MaterialTheme.colorScheme
@@ -159,7 +157,7 @@ fun VideoOptionsSheet(
                 Text(video.channel, color = c.onSurfaceVariant, fontSize = 13.sp, maxLines = 1)
             }
         }
-        // A scheduled stream can't be queued (nothing to play yet) or downloaded; a live one can't be downloaded.
+
         if (!video.upcoming) {
             OptionRow(Icons.Rounded.PlaylistPlay, stringResource(R.string.ui_play_next)) { player.playNext(video); onDismiss() }
             OptionRow(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(R.string.ui_add_to_queue)) { player.addToQueue(video); onDismiss() }
@@ -172,7 +170,7 @@ fun VideoOptionsSheet(
         if (!video.live && !video.upcoming) OptionRow(Icons.Rounded.Download, stringResource(if (Downloads.isReady(video.id)) R.string.dl_action_done else R.string.dl_action)) {
             onDismiss(); player.downloadTarget = video
         }
-        // By hand: the video counts as watched (or new again) even if it never played here (#5 of the backlog).
+
         val watchedLabel = stringResource(if (WatchedStore.watched(video.id)) R.string.ui_mark_unwatched else R.string.ui_mark_watched)
         OptionRow(if (WatchedStore.watched(video.id)) Icons.Rounded.VisibilityOff else Icons.Rounded.CheckCircle, watchedLabel) {
             if (WatchedStore.watched(video.id)) {
@@ -194,7 +192,7 @@ fun VideoOptionsSheet(
             onDismiss()
             context.openOrSay(Intent(Intent.ACTION_VIEW, Uri.parse(YouTube.watchUrl(video.id)))) { player.actionMessage = it }
         }
-        // Your feed (0.6.0): the channel's videos leave Home and Subscriptions; Undo puts them back.
+
         if (video.channelId() != null && FeedFilters.mutedChannels.none { it.id == video.channelId() }) {
             OptionRow(Icons.Rounded.Block, stringResource(R.string.feed_mute_channel)) {
                 onDismiss()
@@ -216,21 +214,13 @@ fun VideoOptionsSheet(
                 }
             }
         }
-        // On every card (#16): on the phone it always counts. Signed in, a card that carried YouTube's tokens
-        // also tells YouTube; the rest work on MyTube alone.
+
         OptionRow(Icons.Rounded.DoNotDisturbOn, stringResource(R.string.ui_not_interested)) { player.notInterested(video); onDismiss() }
         OptionRow(Icons.Rounded.RemoveCircleOutline, stringResource(R.string.ui_dont_recommend_channel)) { player.dontRecommendChannel(video); onDismiss() }
         Spacer(Modifier.height(24.dp))
     }
 }
 
-// ── Save to playlist (GitHub issue #12) ─────────────────────────────────────────
-
-/**
- * Every playlist on the account (Watch later first) with a check for the ones holding the
- * video; a tap adds or removes it there and then. "New playlist" makes one with the video in it.
- * Writes run in [PlayerState], so closing the sheet never cancels one.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SaveToPlaylistSheet(player: PlayerState, video: VideoItem, maxHeight: Dp) {
@@ -239,14 +229,10 @@ fun SaveToPlaylistSheet(player: PlayerState, video: VideoItem, maxHeight: Dp) {
         onDismissRequest = player::closePlaylists,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = c.surfaceContainerLow,
-        // The video above stays as it is, as with the comments; a tap there still closes the sheet.
+
         scrimColor = Color.Transparent,
     ) {
-        // Always exactly [maxHeight] tall (where the comments panel rests), handle and nav bar
-        // included, like the comments: a sheet sized to its content set off for the spinner's
-        // height and changed course when the playlists arrived (a hiccup mid-rise). Sized here,
-        // not on the sheet: a size on the sheet's own modifier also becomes the height it rests
-        // against, so it hung from the top.
+
         val nav = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val listHeight = (maxHeight - SheetHandleHeight - nav).coerceAtLeast(240.dp)
         Box(Modifier.height(listHeight)) {
@@ -280,19 +266,17 @@ fun SaveToPlaylistSheet(player: PlayerState, video: VideoItem, maxHeight: Dp) {
                 }
             }
         }
-        // "Saved to …" lands over the list: the sheet is its own window, so the player's own
-        // note would sit hidden underneath it.
+
         SheetMessage(player.actionMessage, Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp))
         }
     }
 }
 
-/** The player's confirmation pill inside a sheet: rises and fades in, sinks out (the player clears it). */
 @Composable
 private fun SheetMessage(message: String?, modifier: Modifier) {
     val c = MaterialTheme.colorScheme
     val reduced = rememberReducedMotion()
-    // Keeps the last text while it fades out.
+
     val last = remember { arrayOfNulls<String>(1) }
     if (message != null) last[0] = message
     val t by animateFloatAsState(
@@ -316,7 +300,6 @@ private fun SheetMessage(message: String?, modifier: Modifier) {
     ) { Text(text, color = c.inverseOnSurface, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
 }
 
-/** Material's drag handle: 4 dp bar with 22 dp above and below. */
 private val SheetHandleHeight = 48.dp
 
 @Composable
@@ -327,7 +310,7 @@ private fun PlaylistChoiceRow(choice: PlaylistChoice, onClick: () -> Unit) {
         Modifier.fillMaxWidth().pressable(pressedScale = 0.98f, onClick = onClick).padding(horizontal = 24.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Picking one plays Save's drop on its icon (and a haptic).
+
         FlourishIcon(
             if (choice.id == "WL") Icons.Rounded.WatchLater else Icons.Rounded.PlaylistPlay, null,
             active = on, kind = Flourish.Drop, tint = c.onSurface, size = 24.dp, sparkColor = c.primary,
@@ -338,8 +321,7 @@ private fun PlaylistChoiceRow(choice: PlaylistChoice, onClick: () -> Unit) {
             privacyLabel(choice.privacy)?.let { Text(stringResource(it), color = c.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
         }
         Spacer(Modifier.width(12.dp))
-        // Filled check when the video is in it; an empty tonal circle when it isn't. Picking
-        // fills it with a squish and the check pops in; unpicking shrinks the check away.
+
         val reduced = rememberReducedMotion()
         val fill by androidx.compose.animation.animateColorAsState(
             if (on) c.primary else c.surfaceContainerHighest, if (reduced) snap() else tween(200), label = "choiceFill",
@@ -391,7 +373,7 @@ private fun NewPlaylistRow(onCreate: (title: String, privacy: String) -> Unit) {
     fun create() {
         val name = title.trim()
         if (name.isEmpty()) return
-        // As on every field: Done closes the keyboard (the window-level hide comes later or the IME undoes it).
+
         focus.clearFocus(force = true)
         keyboard?.hide()
         view.postDelayed({ view.context.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(view.windowToken, 0) }, 120)
@@ -463,15 +445,11 @@ private fun OptionRow(icon: ImageVector, label: String, onClick: () -> Unit) {
     }
 }
 
-// ── Queue ──────────────────────────────────────────────────────────────────────
-
-/** Card under the player when something is queued; opens the queue sheet. */
 @Composable
 fun QueueCard(player: PlayerState, onOpen: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val queue = player.queue
-    // Once the queue empties (Clear, or its last video started), the card keeps what it
-    // showed while it slides away and its space closes.
+
     var shown by remember { mutableStateOf(queue.firstOrNull()?.let { it to queue.size }) }
     LaunchedEffect(queue) { if (queue.isNotEmpty()) shown = queue.first() to queue.size }
     val leaving = queue.isEmpty()
@@ -505,7 +483,7 @@ fun QueueCard(player: PlayerState, onOpen: () -> Unit) {
                 Text(next.title, color = c.onSecondaryContainer, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(8.dp))
-            // Its own tap: clearing doesn't open the sheet.
+
             Row(
                 Modifier
                     .pressable(enabled = !leaving) { player.clearQueue() }
@@ -531,12 +509,12 @@ fun QueueSheet(player: PlayerState, onDismiss: () -> Unit) {
     val tv = LocalWindowLayout.current.tv
     val reduced = rememberReducedMotion()
     val listState = rememberLazyListState()
-    // Clear empties the queue at once; the rows it had stay on screen to slide away.
+
     var leavingRows by remember { mutableStateOf<List<VideoItem>?>(null) }
-    /** Ms into the rows' staggered slide; on the animation clock so the close never starts early. */
+
     val sweep = remember { Animatable(0f) }
     val rows = leavingRows ?: player.queue
-    // A key per queue entry that follows it as it moves (the same video can be queued twice, so ids won't do).
+
     var nextKey by remember { mutableIntStateOf(1) }
     val rowKeys = remember { mutableStateListOf<Pair<Int, String>>() }
     if (rowKeys.size != rows.size || rowKeys.indices.any { rowKeys[it].second != rows[it].id }) {
@@ -547,8 +525,7 @@ fun QueueSheet(player: PlayerState, onDismiss: () -> Unit) {
         rowKeys.addAll(rebuilt)
     }
     fun indexOf(key: Int) = rowKeys.indexOfFirst { it.first == key }
-    // The row's key goes with it: matched again by video id, a twin of the same video queued twice took over the
-    // removed row's key, and with it the row's state (slid away, its red tray filling the slot).
+
     fun remove(key: Int) {
         val at = indexOf(key)
         if (at < 0) return
@@ -563,7 +540,7 @@ fun QueueSheet(player: PlayerState, onDismiss: () -> Unit) {
         }
     }
     val canReorder = !tv && leavingRows == null && rows.size > 1
-    // A row held against the list's top or bottom edge scrolls the list under it.
+
     val edge = with(androidx.compose.ui.platform.LocalDensity.current) { QueueEdgeZone.toPx() to QueueEdgeSpeed.toPx() }
     LaunchedEffect(reorder.key != null) {
         while (reorder.key != null) {
@@ -575,7 +552,7 @@ fun QueueSheet(player: PlayerState, onDismiss: () -> Unit) {
             }
         }
     }
-    /** 0 = the list, 1 = the empty state; between, the space closes from one height to the other. */
+
     val emptied = remember { Animatable(if (player.queue.isEmpty()) 1f else 0f, visibilityThreshold = 0.0005f) }
     LaunchedEffect(player.queue.isEmpty()) {
         if (leavingRows == null) emptied.animateTo(if (player.queue.isEmpty()) 1f else 0f, QueueCloseSpec)
@@ -635,14 +612,13 @@ fun QueueSheet(player: PlayerState, onDismiss: () -> Unit) {
                             if (reduced) snap() else spring(dampingRatio = 0.8f, stiffness = 550f),
                             label = "queueLift",
                         )
-                        // Top to bottom, one after another, counted from the first row on screen.
+
                         val order = (index - listState.firstVisibleItemIndex).coerceAtLeast(0)
                         val liftBg = c.surfaceContainerHighest
                         SlideAway(slide = { Motion.Exit.transform(((sweep.value - SlideAwayStaggerMs * order) / SlideAwayMs).coerceIn(0f, 1f)) }) {
                             Box(
                                 Modifier
-                                    // The held row floats over the others (drawn where the finger is, not in its
-                                    // slot); the rest glide into the slots it leaves.
+
                                     .then(if (dragging || settling) Modifier.zIndex(2f) else Modifier.animateItem())
                                     .fillMaxWidth()
                                     .padding(horizontal = QueueRowInset, vertical = 1.dp)
@@ -665,7 +641,7 @@ fun QueueSheet(player: PlayerState, onDismiss: () -> Unit) {
                                         if (lift > 0.01f) drawRoundRect(liftBg, cornerRadius = CornerRadius(18.dp.toPx()), alpha = lift)
                                     },
                             ) {
-                                // Swipe left takes it out of the queue (the X does too).
+
                                 SwipeVideo(
                                     video,
                                     inset = VideoRowInset,
@@ -675,8 +651,7 @@ fun QueueSheet(player: PlayerState, onDismiss: () -> Unit) {
                                 ) {
                                     Row(Modifier.fillMaxWidth().padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                                         if (canReorder) {
-                                            // Touch and move: the list's [queueReorder] picks the row up from here at once
-                                            // (anywhere else on the row, after a hold).
+
                                             Box(Modifier.padding(start = 4.dp).size(QueueHandleSize), contentAlignment = Alignment.Center) {
                                                 Icon(
                                                     Icons.Rounded.DragHandle,
@@ -736,42 +711,34 @@ internal fun formatCompactDuration(parts: CompactDuration): String = when {
     else -> stringResource(R.string.ui_duration_min, parts.minutes)
 }
 
-/** The queue's rows sit this far in from the sheet's edges. */
 private val QueueRowInset = 12.dp
-/** A row's drag handle (its touch target; the glyph is 22 dp). */
+
 private val QueueHandleSize = 40.dp
-/** A held row this close to the list's top or bottom edge scrolls the list, up to [QueueEdgeSpeed] a frame. */
+
 private val QueueEdgeZone = 56.dp
 private val QueueEdgeSpeed = 14.dp
 
-/**
- * Moving a row of the queue (the author, 2026-11-19: "drag to rearrange isn't working"). The gesture is read on the LIST,
- * never inside a row: a row changes slots as it's dragged, and a detector inside it saw its own node jump under the
- * finger. The held row is drawn at [offset] from its slot, which keeps it under the finger whatever slot it's in.
- */
 @androidx.compose.runtime.Stable
 internal class QueueReorder(private val list: androidx.compose.foundation.lazy.LazyListState) {
-    /** The row being moved. */
+
     var key by mutableStateOf<Any?>(null)
         private set
-    /** Moves queue entry [from] to [to] (the list's items are the queue, in order). Set by the sheet. */
+
     var move: (from: Int, to: Int) -> Unit = { _, _ -> }
-    /** Where the row was when it was picked up, and how far the finger has gone since. */
+
     private var startTop = 0
     private var travel by mutableFloatStateOf(0f)
-    /** The slot the row was just moved to: no further move until the list has laid it out there. */
+
     private var pendingIndex: Int? = null
-    /** The row let go of, gliding from where it was dropped into its slot ([settle]). */
+
     var settlingKey by mutableStateOf<Any?>(null)
         private set
     val settle = Animatable(0f)
 
     private fun held() = key?.let { k -> list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == k } }
 
-    /** How far the held row is drawn from its slot. */
     val offset: Float get() = held()?.let { startTop + travel - it.offset } ?: 0f
 
-    /** Picks up the row at [y] (px from the list's top); false when there's none there. */
     fun pickUp(y: Float): Boolean {
         val row = list.layoutInfo.visibleItemsInfo.firstOrNull { y >= it.offset && y < it.offset + it.size } ?: return false
         key = row.key
@@ -781,21 +748,18 @@ internal class QueueReorder(private val list: androidx.compose.foundation.lazy.L
         return true
     }
 
-    /** The finger moved [dy]; true when the row changed places (a tick). */
     fun dragBy(dy: Float): Boolean {
         travel += dy
         return reslot()
     }
 
-    /** Moves the held row into the slot its middle is over; true when it moved. */
     fun reslot(): Boolean {
         val row = held() ?: return false
         pendingIndex?.let { if (row.index != it) return false else pendingIndex = null }
         val middle = row.offset + offset + row.size / 2f
         val target = list.layoutInfo.visibleItemsInfo.firstOrNull { it.key != key && middle >= it.offset && middle < it.offset + it.size }
             ?: return false
-        // The list keeps its place by its first visible row's key: moving that row would scroll the list along
-        // with it (the row jumped away from the finger). Pin the place by index instead.
+
         if (row.index == list.firstVisibleItemIndex || target.index == list.firstVisibleItemIndex) {
             list.requestScrollToItem(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset)
         }
@@ -804,7 +768,6 @@ internal class QueueReorder(private val list: androidx.compose.foundation.lazy.L
         return true
     }
 
-    /** Px a frame to scroll the list while the held row is pushed against its top or bottom edge (the way it's going). */
     fun edgeScroll(zone: Float, maxSpeed: Float): Float {
         val row = held() ?: return 0f
         val top = row.offset + offset
@@ -819,7 +782,6 @@ internal class QueueReorder(private val list: androidx.compose.foundation.lazy.L
         }
     }
 
-    /** Lets go: the row glides from where it is into its slot. */
     suspend fun drop(reduced: Boolean) {
         val k = key ?: return
         val from = offset
@@ -833,11 +795,6 @@ internal class QueueReorder(private val list: androidx.compose.foundation.lazy.L
     }
 }
 
-/**
- * The queue list's reorder gesture: touching a row's handle (the first [handleZone] from the list's left edge)
- * picks it up at once, holding anywhere else on a row picks it up after the long-press timeout. Once held, every
- * move is taken on the Initial pass, before the list's scroll, the row's swipe or its click can see it.
- */
 internal fun Modifier.queueReorder(reorder: QueueReorder, enabled: Boolean, handleZone: Dp, onFeel: (Int) -> Unit): Modifier =
     if (!enabled) this else composed {
         val scope = rememberCoroutineScope()
@@ -859,7 +816,7 @@ internal fun Modifier.queueReorder(reorder: QueueReorder, enabled: Boolean, hand
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                         val dy = change.positionChangeIgnoreConsumed().y
-                        // Taken whole, the lift too: the row's click never fires when it's let go.
+
                         change.consume()
                         if (!change.pressed) break
                         if (dy != 0f && reorder.dragBy(dy)) feel(HapticFeedbackConstants.CLOCK_TICK)
@@ -875,17 +832,12 @@ private const val SlideAwayMs = 300
 private const val SlideAwayStaggerMs = 40
 private val QueueCloseSpec = spring(dampingRatio = 1f, stiffness = Spring.StiffnessMediumLow, visibilityThreshold = 0.0005f)
 
-/**
- * Clearing the queue: [content] slides right by [slide] (0..1, fully past the edge at 1)
- * and keeps [size] of its height, so the space it leaves can close smoothly. Both are read
- * per frame in layout only.
- */
 @Composable
 private fun SlideAway(slide: () -> Float, size: () -> Float = { 1f }, content: @Composable () -> Unit) {
     Layout(content) { measurables, constraints ->
         val placeable = measurables.single().measure(constraints)
         layout(placeable.width, (placeable.height * size()).roundToInt()) {
-            // Past the right edge entirely, padding and shadow included.
+
             placeable.placeRelativeWithLayer(0, 0) { translationX = slide() * (placeable.width + 24.dp.toPx()) }
         }
     }

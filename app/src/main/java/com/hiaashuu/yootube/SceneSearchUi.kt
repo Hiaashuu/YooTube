@@ -58,10 +58,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/**
- * One timestamped transcript match: actual saved caption excerpt, video card, source label and
- * the time playback starts at. Tapping opens the video exactly there.
- */
 @Composable
 fun SceneMatchRow(
     result: SceneSearchResult,
@@ -132,11 +128,6 @@ fun SceneMatchRow(
     }
 }
 
-/**
- * The dedicated local Scene Search sheet: query saved caption lines, see indexing progress,
- * open any match at its exact timestamp, and delete individual videos or the whole index.
- * Nothing leaves the phone; searching works offline.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SceneSearchSheet(
@@ -156,11 +147,10 @@ fun SceneSearchSheet(
     val generation = SceneIndex.generation
     val guest = GuestMode.active
 
-    // Reload the saved-caption list whenever the index changes (indexing finished, delete, clear).
     LaunchedEffect(generation) {
         videos = runCatching { SceneIndex.videos() }.getOrDefault(emptyList())
     }
-    // Debounced local FTS search; cancellation is expected while typing.
+
     LaunchedEffect(query, generation, retry) {
         val q = query.trim()
         failed = false

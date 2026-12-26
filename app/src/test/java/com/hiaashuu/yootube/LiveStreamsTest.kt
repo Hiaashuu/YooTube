@@ -8,13 +8,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * Live streams (0.6.8, Live.kt / LiveChat.kt) on real anonymous captures of 2026-11-26/27: a live search
- * (live_search.json), YouTube's Live channel's streams tab with scheduled streams (live_upcoming.json), the
- * `player` answer for one of them (live_player_upcoming.json), a live watch page with chat (live_next.json, CNN)
- * and one with chat off (live_next_chat_off.json, FOX), a chat page (live_chat.json) and a chat replay page
- * (live_chat_replay.json, Ludwig's past stream at 10:00).
- */
 class LiveStreamsTest {
     private fun fixture(name: String) = JSONObject(javaClass.classLoader!!.getResource("$name.json")!!.readText())
 
@@ -28,7 +21,7 @@ class LiveStreamsTest {
             assertTrue("watching count for ${v.id}", v.views > 0)
             assertTrue("channel for ${v.id}", v.channel.isNotBlank())
         }
-        // Turned off: left out, as before.
+
         LiveSetting.set(false)
         try {
             val off = InnerTube.parseSearch(fixture("live_search")).hits.filterIsInstance<SearchHit.Video>().map { it.video }
@@ -54,12 +47,12 @@ class LiveStreamsTest {
         assertEquals("DashieGames", status.channel)
         assertEquals("UCERUmrDh9hmqEXBsnYFNTIA", status.channelId)
         assertTrue(status.title.startsWith("CRASHING CARS"))
-        // An ordinary playable answer: begun.
+
         val ok = JSONObject().put("playabilityStatus", JSONObject().put("status", "OK")).put("videoDetails", JSONObject().put("isLive", true))
         assertEquals(LiveStatus.Started, LiveSchedule.parseStatus(ok))
-        // Gone: deleted / private / cancelled.
+
         assertEquals(LiveStatus.Gone, LiveSchedule.parseStatus(JSONObject().put("playabilityStatus", JSONObject().put("status", "ERROR"))))
-        // The bot check's LOGIN_REQUIRED with no video details says nothing: no answer (asked again later), never "begun".
+
         val botCheck = runCatching { LiveSchedule.parseStatus(JSONObject().put("playabilityStatus", JSONObject().put("status", "LOGIN_REQUIRED"))) }
         assertTrue(botCheck.exceptionOrNull() is java.io.IOException)
         assertTrue(LiveSchedule.isOffline(RuntimeException("x", Exception("Got error LIVE_STREAM_OFFLINE: \"This live event will begin in 14 hours.\""))))
@@ -75,7 +68,7 @@ class LiveStreamsTest {
         val off = LiveChatFeed.entryFrom(fixture("live_next_chat_off"))!!
         assertTrue(off.off)
         assertNull(off.token)
-        // A plain video's page (no conversation bar): no chat at all.
+
         assertNull(LiveChatFeed.entryFrom(fixture("next")))
     }
 
@@ -95,7 +88,7 @@ class LiveStreamsTest {
             assertEquals(-1L, m.offsetMs)
         }
         assertTrue(page.added.any { it.photo != null })
-        // Emoji: YouTube's own (a picture) and plain Unicode ones (text).
+
         val emoji = page.added.flatMap { it.runs }.filterIsInstance<ChatRun.Emoji>()
         assertTrue(emoji.any { it.image != null })
         assertTrue(emoji.any { it.image == null && it.text == "🔨" })
@@ -125,7 +118,7 @@ class LiveStreamsTest {
     }
 
     @Test fun lockupCounts() {
-        // A lockup's parts: the channel, then counts. A channel whose name has "view" / "watching" in it stays the channel.
+
         fun lockup(vararg parts: String) = JSONObject().put("contentId", "abcdefghijk").put("contentType", "LOCKUP_CONTENT_TYPE_VIDEO")
             .put("metadata", JSONObject().put("lockupMetadataViewModel", JSONObject()
                 .put("title", JSONObject().put("content", "A stream"))

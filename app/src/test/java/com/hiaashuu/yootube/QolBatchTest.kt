@@ -5,7 +5,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-/** 0.5.117's quick batch: links from other apps, comment timestamps, sharper thumbnails, word-by-word captions. */
 class QolBatchTest {
     private val current = "dQw4w9WgXcQ"
 
@@ -20,7 +19,7 @@ class QolBatchTest {
     }
 
     @Test fun commentTimesThatAreNotTimestamps() {
-        // 4:75 isn't a time; with no video there's nothing to seek.
+
         assertEquals(emptyList<DescriptionLink>(), commentLinks("ratio 4:75", current).links)
         assertEquals(emptyList<DescriptionLink>(), commentLinks("at 4:21", null).links)
     }
@@ -59,7 +58,7 @@ class QolBatchTest {
         assertEquals(listOf("hello"), at(1_100))
         assertEquals(listOf("hello there"), at(1_500))
         assertEquals(listOf("hello there world", "second"), at(3_300))
-        // Off: both whole lines from the page's start.
+
         assertEquals(listOf("hello there world", "second line"), captionPageAt(pages, 1_100).map { it.text })
     }
 

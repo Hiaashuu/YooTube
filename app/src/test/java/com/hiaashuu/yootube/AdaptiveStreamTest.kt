@@ -5,7 +5,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Adaptive Stream (P2): quality caps from device conditions, manual lock and hysteresis. */
 class AdaptiveStreamTest {
     private val fastWifi = StreamConditions(
         transport = StreamTransport.Wifi,
@@ -37,7 +36,7 @@ class AdaptiveStreamTest {
         assertEquals(1080, locked.height)
         assertEquals(AdaptiveReason.ManualLock, locked.reason)
         assertTrue(locked.locked)
-        // Auto under the same conditions would be much lower.
+
         assertTrue(AdaptiveStreamPolicy.choose(constrained).height <= 360)
     }
 
@@ -55,7 +54,7 @@ class AdaptiveStreamTest {
             AdaptiveReason.LowBattery to 360,
             AdaptiveStreamPolicy.choose(fastWifi.copy(batteryPercent = 15)).let { it.reason to it.height },
         )
-        // Low battery combined with Data Saver keeps the tighter (360p) limit.
+
         val both = AdaptiveStreamPolicy.choose(fastWifi.copy(dataSaver = true, batteryPercent = 10))
         assertEquals(360, both.height)
         assertEquals(AdaptiveReason.LowBattery, both.reason)
@@ -88,14 +87,14 @@ class AdaptiveStreamTest {
 
     @Test
     fun hysteresisLowersImmediatelyButDelaysUpgrades() {
-        val low = AdaptiveStreamPolicy.choose(fastWifi.copy(dataSaver = true)) // 480
-        val high = AdaptiveStreamPolicy.choose(fastWifi) // 1080
+        val low = AdaptiveStreamPolicy.choose(fastWifi.copy(dataSaver = true))
+        val high = AdaptiveStreamPolicy.choose(fastWifi)
         assertEquals(high, AdaptiveStreamPolicy.applyHysteresis(null, high, 0))
         assertEquals(low, AdaptiveStreamPolicy.applyHysteresis(high, low, 0))
-        // An upgrade waits out the hold window even if the target is higher.
+
         assertEquals(low, AdaptiveStreamPolicy.applyHysteresis(low, high, AdaptiveStreamPolicy.UPGRADE_HOLD_MS - 1))
         assertEquals(high, AdaptiveStreamPolicy.applyHysteresis(low, high, AdaptiveStreamPolicy.UPGRADE_HOLD_MS))
-        // A manual lock replaces the state at once.
+
         val manual = AdaptiveStreamPolicy.choose(fastWifi, manualHeight = 360)
         assertEquals(manual, AdaptiveStreamPolicy.applyHysteresis(high, manual, 0))
         assertEquals(high, AdaptiveStreamPolicy.applyHysteresis(manual, high, 0))

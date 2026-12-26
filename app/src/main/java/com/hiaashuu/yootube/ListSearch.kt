@@ -47,32 +47,18 @@ import androidx.compose.ui.unit.sp
 import java.text.Normalizer
 import java.util.Locale
 
-/*
- * Search inside Watch later, Liked videos and History (2026-11-20, the author picked variation A "Field under the title":
- * the field is the list's first item and scrolls away with it). Watch later / Liked are searched on the phone over
- * EVERY video (FeedState.loadAll pages to the end; both lists were paged to their ends on the author's account). History
- * uses YouTube's own history search, which only covers recent history, and says so.
- */
-
 private val Marks = Regex("\\p{Mn}+")
 private val Spaces = Regex("\\s+")
 
-/** Lower case, accents dropped: "Café" matches "cafe". */
 internal fun foldForSearch(s: String): String =
     Normalizer.normalize(s, Normalizer.Form.NFD).replace(Marks, "").lowercase(Locale.ROOT)
 
-/** The query's words, folded; empty = not searching. */
 internal fun queryWords(query: String): List<String> =
     foldForSearch(query).split(Spaces).filter { it.isNotEmpty() }
 
-/** Every word appears in the video's title or channel name. */
 internal fun matchesQuery(video: VideoItem, words: List<String>): Boolean =
     words.isEmpty() || foldForSearch(video.title + " " + video.channel).let { hay -> words.all { it in hay } }
 
-/**
- * Each video's title + channel folded ONCE: re-folding 3,671 liked videos on every keystroke (and every page
- * landing) kept the main thread busy enough that typed letters were dropped ("apple" came out "appl").
- */
 class ListSearchIndex {
     private val folded = HashMap<String, String>()
 
@@ -84,11 +70,6 @@ class ListSearchIndex {
         }
 }
 
-/**
- * The search field over a list (Settings' search field look): Search on the keyboard closes it (rule 4). It keeps its
- * own [TextFieldState] (the IME edits that buffer directly) and reports changes: a String-valued field dropped letters
- * typed in a burst while the list was busy (pages landing, filtering), "iphone" came out "iphon".
- */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ListSearchField(query: String, onQuery: (String) -> Unit, placeholder: String, onSubmit: () -> Unit = {}) {
@@ -98,8 +79,7 @@ fun ListSearchField(query: String, onQuery: (String) -> Unit, placeholder: Strin
     val view = LocalView.current
     val text = rememberTextFieldState(query)
     val report by rememberUpdatedState(onQuery)
-    // One way only: [query] is just the starting text (the state is saved with the page). Pushing [query] back into
-    // the buffer would race the IME — a report of "a" arriving after "ab" was typed would undo the "b".
+
     LaunchedEffect(text) { snapshotFlow { text.text.toString() }.collect { report(it) } }
     fun done() {
         onSubmit()
@@ -144,7 +124,6 @@ fun ListSearchField(query: String, onQuery: (String) -> Unit, placeholder: Strin
     }
 }
 
-/** The line under the field while searching ("3 of 1,667", "YouTube searches your recent history"). */
 @Composable
 fun ListSearchNote(text: String) {
     Text(
@@ -157,7 +136,6 @@ fun ListSearchNote(text: String) {
     )
 }
 
-/** Nothing matched (the designed empty state, rule 5). */
 @Composable
 fun ListSearchEmpty(body: String) {
     EmptyState(Icons.Rounded.SearchOff, stringResource(R.string.ui_search_no_matches), body)

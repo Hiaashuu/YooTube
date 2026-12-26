@@ -88,14 +88,14 @@
     <string name="settings_chapters_open_line">اختيار فصل يُبقي القائمة مفتوحة لتنتقل من فصل إلى آخر</string>
     <string name="settings_auto_pip_title">صورة داخل صورة عند المغادرة</string>
     <string name="settings_auto_pip_line">عند الذهاب إلى الشاشة الرئيسية أثناء تشغيل فيديو، يستمر في نافذة صغيرة</string>
-    <!-- Settings › Playback: playback controls as a live activity (Android's Live Updates) while the app is off screen. -->
+
     <string name="settings_live_title">نشاط مباشر</string>
     <string name="settings_live_line">عند مغادرة YooTube أثناء تشغيل فيديو، تظهر عناصر التحكم في شريط الحالة وعلى شاشة القفل</string>
     <string name="settings_live_needs">يتطلب Android 16 QPR1 أو أحدث</string>
     <string name="settings_live_refused">يعرضه هذا الهاتف كإشعار عادي فقط، لذا تبقى عناصر التحكم في الوسائط وحدها</string>
     <string name="settings_live_allow_title">السماح بالتحديثات المباشرة</string>
     <string name="settings_live_allow_line">التحديثات المباشرة متوقفة لـ YooTube في إعدادات Android</string>
-    <!-- Only for Settings' search: other words people use for it. -->
+
     <string name="settings_live_words">تحديث مباشر، Now Bar، شريط الحالة، شاشة القفل</string>
     <string name="settings_swipe_brightness_title">السحب لضبط السطوع</string>
     <string name="settings_swipe_brightness_line">في وضع ملء الشاشة، اسحب لأعلى أو لأسفل على الجانب الأيسر من الفيديو.</string>
@@ -103,7 +103,7 @@
     <string name="settings_swipe_volume_line">في وضع ملء الشاشة، اسحب لأعلى أو لأسفل على الجانب الأيمن من الفيديو.</string>
     <string name="settings_pinch_zoom_title">القرص للتكبير في ملء الشاشة</string>
     <string name="settings_pinch_zoom_line">القرص للخارج لملء الشاشة وللداخل لرؤية الفيديو كاملاً. إيقافه يبقي نسبة العرض أعلاه.</string>
-    <!-- Only for Settings' search: other words people use for them. -->
+
     <string name="settings_swipe_words">إيماءة، إيماءات، سحب، تمرير، السطوع، مستوى الصوت، الصوت</string>
     <string name="settings_background_play_title">التشغيل في الخلفية</string>
     <string name="settings_background_play_on">يستمر التشغيل عند مغادرة YooTube أو انطفاء الشاشة</string>
@@ -116,7 +116,7 @@
     <string name="settings_open_links_step1_line">الفتح تلقائيًا › في المتصفّح، أو أوقِف فتح الروابط المتوافقة</string>
     <string name="settings_open_links_step2_title">2. دع YooTube يفتحها</string>
     <string name="settings_open_links_step2_line">الفتح تلقائيًا › إضافة روابط › حدّدها كلها</string>
-    <!-- The problem report (GitHub #102): the player's button and the note under a video that won't start. -->
+
     <string name="report_send">إرسال تقرير</string>
     <string name="report_email_prompt">ماذا حدث؟ (اختياري، بأي لغة)</string>
     <string name="report_stuck">يستغرق هذا الفيديو وقتًا طويلًا ليبدأ.</string>

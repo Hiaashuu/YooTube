@@ -86,14 +86,14 @@
     <string name="settings_chapters_open_line">После выбора главы список остаётся открытым, чтобы переходить от одной к другой</string>
     <string name="settings_auto_pip_title">Картинка в картинке при выходе</string>
     <string name="settings_auto_pip_line">Если выйти на главный экран во время видео, оно продолжит играть в маленьком окне</string>
-    <!-- Settings › Playback: playback controls as a live activity (Android's Live Updates) while the app is off screen. -->
+
     <string name="settings_live_title">Живая активность</string>
     <string name="settings_live_line">Если выйти из YooTube во время видео, управление останется в строке состояния и на экране блокировки</string>
     <string name="settings_live_needs">Нужен Android 16 QPR1 или новее</string>
     <string name="settings_live_refused">Этот телефон показывает её как обычное уведомление, поэтому остаются только элементы управления медиа</string>
     <string name="settings_live_allow_title">Разрешить живые обновления</string>
     <string name="settings_live_allow_line">Живые обновления для YooTube отключены в настройках Android</string>
-    <!-- Only for Settings' search: other words people use for it. -->
+
     <string name="settings_live_words">Живое обновление, Now Bar, строка состояния, экран блокировки</string>
     <string name="settings_swipe_brightness_title">Яркость жестом</string>
     <string name="settings_swipe_brightness_line">В полноэкранном режиме проведите вверх или вниз по левой стороне видео.</string>
@@ -101,7 +101,7 @@
     <string name="settings_swipe_volume_line">В полноэкранном режиме проведите вверх или вниз по правой стороне видео.</string>
     <string name="settings_pinch_zoom_title">Щипок для масштаба в полноэкранном режиме</string>
     <string name="settings_pinch_zoom_line">Разведите пальцы, чтобы заполнить экран, сведите — чтобы увидеть видео целиком. Выключено оставляет соотношение сторон выше.</string>
-    <!-- Only for Settings' search: other words people use for them. -->
+
     <string name="settings_swipe_words">жест, жесты, свайп, провести, яркость, громкость, звук</string>
     <string name="settings_background_play_title">Фоновое воспроизведение</string>
     <string name="settings_background_play_on">Играет дальше, когда вы выходите из YooTube или экран гаснет</string>
@@ -114,7 +114,7 @@
     <string name="settings_open_links_step1_line">Открывать по умолчанию › «В браузере» или выключите «Открывать поддерживаемые ссылки»</string>
     <string name="settings_open_links_step2_title">2. Разрешить YooTube открывать их</string>
     <string name="settings_open_links_step2_line">Открывать по умолчанию › Добавить ссылки › отметьте все</string>
-    <!-- The problem report (GitHub #102): the player's button and the note under a video that won't start. -->
+
     <string name="report_send">Отправить отчёт</string>
     <string name="report_email_prompt">Что произошло? (необязательно, на любом языке)</string>
     <string name="report_stuck">Это видео слишком долго запускается.</string>

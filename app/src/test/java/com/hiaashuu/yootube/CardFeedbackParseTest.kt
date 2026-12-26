@@ -7,16 +7,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * "Not interested" / "Don't recommend channel" (#16). There's no signed-in capture yet: the cards are
- * REAL anonymous captures (Home lockups, search videoRenderers), whose menus hold only Add to queue and
- * Share; the signed-in items are added in the shape those menus already use (YouTube.js documents the
- * feedbackEndpoint they carry). Replace with a signed-in capture once there is one.
- */
 class CardFeedbackParseTest {
     private fun fixture(name: String) = JSONObject(javaClass.classLoader!!.getResource("$name.json")!!.readText())
 
-    /** Every object under [key] in the tree (including ones directly in arrays). */
     private fun JSONObject.all(key: String): List<JSONObject> {
         val out = mutableListOf<JSONObject>()
         fun visit(v: Any?) {
@@ -65,7 +58,7 @@ class CardFeedbackParseTest {
         items.put(sheetItem("Don’t recommend channel", "REMOVE", "tokDR"))
         val video = InnerTube.parseFeed(root).videos.first { it.id == first.getString("contentId") }
         assertEquals(CardFeedback("tokNI", "tokDR"), video.feedback)
-        // The other cards are untouched.
+
         assertEquals(1, InnerTube.parseFeed(root).videos.count { it.feedback != null })
     }
 

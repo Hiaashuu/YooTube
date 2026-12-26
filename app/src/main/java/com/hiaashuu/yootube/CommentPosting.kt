@@ -8,21 +8,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 
-/**
- * Posting comments and replies (signed in). Comments are *read* by [CommentFeed]; posting
- * needs per-video and per-thread parameters that only the signed-in web
- * response carries:
- *  - `createCommentParams` in the comments header, for a new top-level comment;
- *  - `createReplyParams` inside each thread's toolbar entity, which the thread's
- *    commentViewModel points to by `toolbarSurfaceKey` (signed out, the same slot holds a
- *    "Sign in to continue" prompt).
- * Pages are walked lazily and cached per video until a reply target is found.
- */
 object CommentPosting {
     private class VideoParams(
         var createComment: String? = null,
         val reply: MutableMap<String, String> = HashMap(),
-        /** commentId → (like action, unlike action), from each thread's toolbar. */
+
         val like: MutableMap<String, Pair<String?, String?>> = HashMap(),
         var next: String? = null,
         var started: Boolean = false,
@@ -34,7 +24,6 @@ object CommentPosting {
 
     fun forget(videoId: String) { cache.remove(videoId) }
 
-    /** Stores like/unlike/reply actions already fetched by [CommentFeed] (any sort or reply page). */
     internal fun absorbPage(videoId: String, page: JSONObject) {
         val parsed = runCatching { parsePage(page) }.getOrNull() ?: return
         synchronized(cache) {
@@ -72,7 +61,6 @@ object CommentPosting {
         )
     }
 
-    /** Likes or unlikes a comment. Uses actions absorbed by [CommentFeed] first, then searches thread pages. */
     suspend fun setLiked(videoId: String, commentId: String, liked: Boolean) = withContext(Dispatchers.IO) {
         val action = lock.withLock {
             val vp = synchronized(cache) { cache.getOrPut(videoId) { VideoParams() } }
@@ -116,16 +104,16 @@ object CommentPosting {
     internal class ParsedPage(
         val createComment: String?,
         val replyParams: Map<String, String>,
-        /** Every thread id whose toolbar entity was found (reply params present only signed in). */
+
         val threadsWithToolbar: Set<String>,
         val likeActions: Map<String, Pair<String?, String?>> = emptyMap(),
         val next: String?,
     )
 
     internal fun parsePage(page: JSONObject): ParsedPage {
-        // Entity payloads by key, then each thread's toolbar → its reply/like params.
+
         val entities = HashMap<String, JSONObject>()
-        // Mutations are array elements, so this needs forEachObject (walk skips those).
+
         page.forEachObject { obj ->
             val key = obj.optString("entityKey")
             val payload = obj.optJSONObject("payload")
@@ -147,8 +135,7 @@ object CommentPosting {
                 val toolbar = entities[obj.optString("toolbarSurfaceKey")] ?: return@walk
                 toolbars += id
                 toolbar.collectStrings("createReplyParams").firstOrNull()?.let { replies[id] = it }
-                // Signed in, likeCommand/unlikeCommand live inside engagementToolbarSurfaceEntityPayload
-                // (or directly on the payload in older shapes) and hold performCommentActionEndpoint.action.
+
                 val surface = toolbar.optJSONObject("engagementToolbarSurfaceEntityPayload") ?: toolbar
                 val likeAction = (surface.findObject("likeCommand") ?: toolbar.findObject("likeCommand"))
                     ?.collectStrings("action")?.firstOrNull()
@@ -160,8 +147,7 @@ object CommentPosting {
                 }
             }
         }
-        // The page's own "more comments" token: the trailing item of the list that holds
-        // the comment threads (thread-level reply loaders also use continuationItemRenderer).
+
         var next: String? = null
         page.walk { key, obj ->
             if (key == "reloadContinuationItemsCommand" || key == "appendContinuationItemsAction") {

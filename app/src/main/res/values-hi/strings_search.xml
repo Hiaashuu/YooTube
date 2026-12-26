@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- ── Search (0.6.0) ─────────────────────────────────────────────────── -->
+
     <string name="search_type_all">सभी</string>
     <string name="search_type_videos">वीडियो</string>
     <string name="search_type_channels">चैनल</string>
@@ -25,7 +25,7 @@
     <string name="search_videos_only_note">अपलोड की तारीख, लंबाई और क्रम वीडियो पर लागू होते हैं.</string>
     <string name="search_channel">चैनल</string>
     <string name="search_playlist">प्लेलिस्ट</string>
-    <!-- The arrow on a suggestion that copies it into the field (for screen readers). -->
+
     <string name="search_fill">“%1$s” भरें</string>
     <string name="search_more_failed">और नतीजे लोड नहीं हो सके</string>
     <string name="search_clear_filters">फ़िल्टर साफ़ करें</string>

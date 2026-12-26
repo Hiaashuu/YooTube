@@ -6,49 +6,21 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * "Sign in to confirm you're not a bot": on some networks (mobile carriers share addresses)
- * YouTube refuses the extractor's anonymous ANDROID player request, and the extractor gives
- * up. The check is per client as well as per address, and that ANDROID answer only ever
- * supplies the video's details: its formats are SABR-only (no URLs), so every stream nbtube
- * plays comes from the extractor's second request, as VISIONOS.
- *
- * So when ANDROID is refused, VISIONOS is asked for the same details and its answer stands
- * in, minus its stream URLs, leaving the ANDROID slot exactly as it normally is. The streams
- * still come from the extractor's own VISIONOS request, as on any other network. (Its links
- * also serve whole files; ANDROID_VR and IOS links 403 past the first chunk without a
- * proof-of-origin token, so they're no use here.) Client values mirror NewPipeExtractor's
- * ClientsConstants; update them together.
- *
- * When VISIONOS is refused as well there is no third client to try (probed 2026-10-27):
- * TVHTML5_SIMPLY and MWEB still answer, but only with signed links whose n parameter needs
- * YouTube's player JavaScript, which extractor 0.26.5 can no longer run (dev neither, without
- * an external JS engine); WEB is SABR-only and ANDROID_VR links 403 past the first chunk.
- * [BotCheck] waits it out instead; the check comes and goes within minutes.
- */
 object PlayerFallback {
     private const val CLIENT_NAME = "VISIONOS"
     private const val CLIENT_ID = "101"
     private const val CLIENT_VERSION = "1.02"
     private const val USER_AGENT = "com.google.ios.youtube/1.02 (RealityDevice14,1; U; CPU visionOS 25_6_0 like Mac OS X)"
 
-    /** The extractor's ANDROID player request (it goes through the shorts "reel" endpoint). */
     private fun isReel(url: String) = "/youtubei/v1/reel/reel_item_watch" in url
 
-    /** The extractor's own VISIONOS player request, the one every stream link comes from. */
     private fun isVisionOs(url: String) = "youtubei.googleapis.com/youtubei/v1/player" in url
 
     fun handles(url: String) = isReel(url) || isVisionOs(url)
 
-    /** [responseBody] is YouTube's answer to [url] (one that [handles]); returns what the extractor gets. */
     fun substitute(url: String, requestBody: ByteArray?, responseBody: String?): String? =
         if (isReel(url)) substituteReel(requestBody, responseBody) else substituteVisionOs(url, requestBody, responseBody)
 
-    /**
-     * When YouTube refuses the extractor's VISIONOS stream request with a bot check, immediately
-     * retry once with a fresh visitorData token on a clean connection. Only if that also fails
-     * do we note the refusal so [BotCheck] can retry or fall back cleanly.
-     */
     private fun substituteVisionOs(url: String, requestBody: ByteArray?, responseBody: String?): String? {
         val status = runCatching { JSONObject(responseBody.orEmpty()) }.getOrNull()?.optJSONObject("playabilityStatus")
         if (!isBotCheck(status)) return responseBody
@@ -77,11 +49,6 @@ object PlayerFallback {
         return responseBody
     }
 
-    /**
-     * [responseBody] is YouTube's answer to the reel request [requestBody]. Returns it as is
-     * unless it's a bot check; then a stand-in `{"playerResponse": …}` from VISIONOS (trying
-     * signed-in session / fresh visitorData if the forwarded client context is refused too).
-     */
     private fun substituteReel(requestBody: ByteArray?, responseBody: String?): String? {
         val reelStatus = runCatching { JSONObject(responseBody.orEmpty()) }.getOrNull()
             ?.optJSONObject("playerResponse")?.optJSONObject("playabilityStatus")
@@ -118,24 +85,16 @@ object PlayerFallback {
         return JSONObject().put("playerResponse", answer).toString()
     }
 
-    /** [status] is a player answer's playabilityStatus. Same test as the extractor's checkPlayabilityStatus. */
     private fun isBotCheck(status: JSONObject?): Boolean =
         status != null && status.optString("status").equals("LOGIN_REQUIRED", ignoreCase = true) &&
             "a bot" in status.optString("reason")
 
-    /** Leaves each format as ANDROID's are: described, but with nothing to fetch. */
     private fun dropUrls(formats: JSONArray) {
         for (i in 0 until formats.length()) {
             formats.optJSONObject(i)?.run { remove("url"); remove("signatureCipher"); remove("cipher") }
         }
     }
 
-    /**
-     * A fresh player answer for [videoId] from this client on its own (captions' second try, GitHub #64: a caption
-     * link that came back empty or expired). It needs a visitor id, else it may answer with a bot check.
-     * When [authenticated] is true and a non-guest account is signed in, attaches session cookies + auth
-     * so YouTube clears "confirm you're not a bot" for logged-in users.
-     */
     internal fun freshAnswer(videoId: String, authenticated: Boolean = false): JSONObject {
         val useAuth = authenticated && Account.signedIn && !GuestMode.active
         val authVisitor = if (useAuth) runCatching { Account.visitorData() }.getOrNull().orEmpty() else ""

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- ── Home-screen widgets (0.6.0) ───────────────────────────────────── -->
+
     <string name="widget_player_name">YooTube प्लेयर</string>
     <string name="widget_player_desc">क्या चल रहा है, उसके कंट्रोल और आगे क्या देखना है</string>
     <string name="widget_upnext_name">इसके बाद</string>

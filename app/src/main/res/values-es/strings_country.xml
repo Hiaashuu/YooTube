@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Country Experience (Issue #3): regional discovery setting and Creator Audience Guide. -->
+
 <resources>
     <string name="country_setting_title">Country</string>
     <string name="country_tile_summary">Country: %1$s</string>
-    <!-- %1$s = country name, %2$s = ISO 3166-1 alpha-2 code. -->
+
     <string name="country_active">%1$s · %2$s</string>
     <string name="country_automatic">Automatic</string>
     <string name="country_automatic_line">Default behavior (United States)</string>
     <string name="country_automatic_summary">Automatic (current default)</string>
     <string name="country_pick_title">Choose country</string>
     <string name="country_search">Search countries</string>
-    <!-- %1$s = what was typed in the country search. -->
+
     <string name="country_no_results">No countries match “%1$s”</string>
     <string name="country_setting_note">Changes regional discovery in Home, Search and Shorts only where YouTube supports it. It doesn\'t change the app language, your account, GPS, or where YouTube recommends your uploads.</string>
     <string name="country_audience_title">Creator Audience Guide</string>

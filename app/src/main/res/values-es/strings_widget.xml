@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- ── Home-screen widgets (0.6.0) ───────────────────────────────────── -->
+
     <string name="widget_player_name">Reproductor de YooTube</string>
     <string name="widget_player_desc">Qué se está reproduciendo con sus controles, y qué seguir viendo</string>
     <string name="widget_upnext_name">A continuación</string>

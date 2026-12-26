@@ -1,10 +1,5 @@
 package com.hiaashuu.yootube
 
-/**
- * Decides when scrolling a page hides the floating tab bar and when scrolling back brings it out.
- * [onScroll] takes the consumed vertical scroll in px (negative = moving down the list, finger up)
- * and returns true when the bar should be hidden. Small back-and-forth scrolls do nothing.
- */
 class NavAutoHide(private val hideAfter: Float, private val showAfter: Float) {
     var hidden = false
         private set

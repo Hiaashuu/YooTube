@@ -12,15 +12,10 @@ import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.CacheWriter
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 
-/**
- * DEBUG BUILDS ONLY. `adb shell am broadcast -n com.hiaashuu.yootube/com.hiaashuu.yootube.DebugSeed` stores two ready downloads made from
- * Google's public "Tears of Steel" DASH sample (video 240p + sound, and sound only), exactly as Downloads keeps a real one:
- * bytes under stable keys, manifests whose BaseURL is the key. Lets offline playback be checked where YouTube refuses streams.
- */
 @OptIn(UnstableApi::class)
 class DebugSeed : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        // `--es live_reminder <id>`: a reminder for <id> due now, so its notification can be checked without waiting.
+
         intent.getStringExtra("live_reminder")?.let { id ->
             val item = VideoItem(id, intent.getStringExtra("title") ?: "Test stream", intent.getStringExtra("channel") ?: "Test channel", null, null, null, 0, 0, null, upcoming = true)
             if (!LiveReminders.isSet(id)) LiveReminders.toggle(context.applicationContext, item, System.currentTimeMillis() / 1000)
@@ -54,10 +49,10 @@ class DebugSeed : BroadcastReceiver() {
         val vBytes = 70579096L
         fetch("tears_audio_eng.mp4", aKey, aBytes)
         fetch("tears_h264_baseline_240p_800.mp4", vKey, vBytes)
-        // The sound-only one has its own copy (as real downloads: keys are per video), so deleting one never breaks the other.
+
         val auKey = "skipjack-dl://TESTSTEELAU/140"
         fetch("tears_audio_eng.mp4", auKey, aBytes)
-        // A kept caption file, linked the way YouTube's are (checks the offline caption lookup on Android's JSON).
+
         val captionUrl = "https://www.youtube.com/api/timedtext?v=TESTSTEEL01&caps=asr&lang=en&fmt=srv3"
         java.io.File(context.filesDir, "downloads/captions").apply { mkdirs() }.resolve("TESTSTEEL01_0.srv3").writeText(
             """<?xml version="1.0" encoding="utf-8" ?><timedtext format="3"><body><p t="0" d="734000">Kept caption from the download</p></body></timedtext>""",

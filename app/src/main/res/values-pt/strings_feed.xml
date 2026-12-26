@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ── Your feed: filters for Home and Subscriptions (0.6.0) ─────────────── -->
+    <string name="feed_title">Seu feed</string>
+    <!-- The header's filter button (for screen readers). -->
+    <string name="feed_filters">Filtros do feed</string>
+    <plurals name="feed_hiding">
+        <item quantity="one">Ocultando %1$s vídeo agora</item>
+        <item quantity="other">Ocultando %1$s vídeos agora</item>
+    </plurals>
+    <string name="feed_hiding_none">Nada oculto agora</string>
+    <string name="feed_hide_watched">Ocultar vídeos que já assisti</string>
+    <string name="feed_hide_watched_line">Assistidos até o fim no YooTube, ou quase</string>
+    <string name="feed_shorter_than">Ocultar vídeos mais curtos que</string>
+    <string name="feed_off">Desativado</string>
+    <!-- "3 min" -->
+    <string name="feed_minutes">%1$s min</string>
+    <string name="feed_muted_words">Palavras silenciadas</string>
+    <string name="feed_add">Adicionar</string>
+    <string name="feed_word_hint">Uma palavra ou frase</string>
+    <string name="feed_add_word">Adicionar palavra</string>
+    <!-- Remove a muted word or channel (for screen readers). -->
+    <string name="feed_unmute">Desbloquear %1$s</string>
+    <string name="feed_muted_channels">Canais bloqueados</string>
+    <string name="feed_muted_channels_none">Segure qualquer vídeo para bloquear o canal</string>
+    <string name="feed_subscription_shorts">Shorts das inscrições</string>
+    <string name="feed_subscription_shorts_line">Uma fileira com os Shorts das suas inscrições no Início e em Inscrições, mesmo com a aba Shorts desativada</string>
+    <!-- Long-press menu row, and its note. -->
+    <string name="feed_mute_channel">Bloquear este canal</string>
+    <string name="feed_muted">%1$s bloqueado</string>
+    <string name="feed_filtered_out_title">Tudo aqui foi filtrado</string>
+    <string name="feed_filtered_out_body">Seus filtros ocultam todos os vídeos carregados até agora.</string>
+    <string name="feed_edit_filters">Editar filtros</string>
+    <string name="feed_load_more">Carregar mais</string>
+    <!-- ── Subscription groups ── -->
+    <string name="feed_group_all">Todos</string>
+    <string name="feed_group_add">Grupo</string>
+    <string name="feed_group_new">Novo grupo</string>
+    <string name="feed_group_edit">Editar grupo</string>
+    <string name="feed_group_name_hint">Nome do grupo</string>
+    <string name="feed_group_search_hint">Encontrar um canal</string>
+    <plurals name="feed_group_picked">
+        <item quantity="one">%1$s canal</item>
+        <item quantity="other">%1$s canais</item>
+    </plurals>
+    <string name="feed_group_no_channels">Suas inscrições aparecem aqui assim que carregarem.</string>
+    <string name="feed_group_delete">Excluir</string>
+    <string name="feed_group_save">Salvar</string>
+    <string name="feed_unwatched_only">Somente não assistidos</string>
+    <string name="feed_group_empty_title">Nada novo em %1$s</string>
+    <string name="feed_group_empty_body">Nada destes canais nos vídeos carregados até agora.</string>
+    <!-- ── Watch later by length ── -->
+    <string name="feed_wl_any">Qualquer duração</string>
+    <string name="feed_wl_under10">Menos de 10 min</string>
+    <string name="feed_wl_10to30">10–30 min</string>
+    <string name="feed_wl_over30">Mais de 30 min</string>
+    <string name="feed_hide_watched_chip">Ocultar assistidos</string>
+    <string name="feed_pick_one">Escolha um para mim</string>
+    <plurals name="feed_count">
+        <item quantity="one">%1$s vídeo</item>
+        <item quantity="other">%1$s vídeos</item>
+    </plurals>
+    <plurals name="feed_count_so_far">
+        <item quantity="one">%1$s até agora…</item>
+        <item quantity="other">%1$s até agora…</item>
+    </plurals>
+    <string name="feed_none_match">Nada nesta lista corresponde a essas escolhas.</string>
+    <string name="feed_snooze">Silenciar este canal por uma semana</string>
+    <string name="feed_snoozed">%1$s silenciado por uma semana</string>
+    <string name="feed_unsnooze">Mostrar %1$s novamente</string>
+    <string name="spoiler_title">Desfocar miniaturas</string>
+    <string name="spoiler_line">As miniaturas ficam desfocadas até reproduzir o vídeo.</string>
+    <string name="spoiler_card">Vídeo oculto</string>
+    <string name="spoiler_choose">Canais a ocultar</string>
+    <string name="spoiler_all">Todos os canais</string>
+    <string name="spoiler_count">%1$s canais</string>
+    <string name="timefit_action">Ajustar vídeos ao tempo</string>
+    <string name="timefit_title">Ajustar a fila ao seu tempo</string>
+    <string name="timefit_line">Adicione o máximo de vídeos não vistos que caibam, começando pelos mais curtos.</string>
+    <string name="timefit_minutes">%1$s min</string>
+    <string name="timefit_minute_unit">minutos</string>
+    <string name="timefit_go">Adicionar</string>
+    <string name="timefit_queued">%1$s vídeos na fila para %2$s min</string>
+    <string name="timefit_none">Nenhum vídeo não visto cabe nesse tempo</string>
+    <string name="timefit_custom">Ou escolha o seu tempo</string>
+</resources>

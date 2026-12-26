@@ -10,19 +10,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-/**
- * The launcher icon and header brand (Settings › Appearance): one activity-alias per style in the manifest,
- * only the chosen one enabled. The four red-themed styles are YooTube Red, YooTube Dark,
- * YooTube Classic and YooTube Crimson; the header's brand mark follows this pick too.
- */
 object AppIcon {
     enum class Choice(
         val key: String,
-        /** The activity-alias in AndroidManifest.xml. */
+
         val alias: String,
         @StringRes val labelRes: Int,
         @DrawableRes val previewRes: Int,
-        /** Glyph only, tinted in the header (no tile behind it). */
+
         @DrawableRes val markRes: Int,
     ) {
         Red("red", "MainActivityRed", R.string.settings_icon_red, R.drawable.ic_icon_red, R.drawable.ic_mark_yootube),
@@ -41,11 +36,10 @@ object AppIcon {
         val stored = p.getString("icon", null)
         val choice = Choice.entries.firstOrNull { it.key == stored } ?: Choice.Red
         selected = choice
-        // Querying/syncing the launcher activity-alias is PackageManager binder work: do it after startup
-        // instead of during Application.onCreate. The selected alias is already the one the launcher started.
+
         val needsPersist = stored != choice.key
         StartupIo.write("app icon") {
-            // A removed icon ("original"/"original_light") falls back to Red; force-sync so its alias is enabled.
+
             if (needsPersist) p.edit().putString("icon", choice.key).apply()
             sync(app, choice, onlyIfNeeded = !needsPersist)
         }
@@ -58,10 +52,6 @@ object AppIcon {
         sync(context.applicationContext, choice, onlyIfNeeded = false)
     }
 
-    /**
-     * Enables the chosen alias before disabling the others, so the app never has no launcher entry.
-     * DONT_KILL_APP: changing the icon must not close the Settings page it was picked from.
-     */
     private fun sync(context: Context, chosen: Choice, onlyIfNeeded: Boolean) {
         val pm = context.packageManager
         val pkg = context.packageName

@@ -6,11 +6,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * Subscriptions in upload order (#50). No signed-in capture of FEsubscriptions exists: the page is built in
- * its web shape (a richGridRenderer whose first item is the "Most relevant" richShelfRenderer, then the
- * uploads as richItemRenderers) around REAL captured lockups. Replace with a capture once there is one.
- */
 class SubscriptionsOrderTest {
     private fun fixture(name: String) = JSONObject(javaClass.classLoader!!.getResource("$name.json")!!.readText())
 
@@ -57,7 +52,7 @@ class SubscriptionsOrderTest {
         val all = lockups()
         assertTrue("need cards to build with, got ${all.size}", all.size >= 6)
         val shelf = all.take(2)
-        // Uploads in a scrambled order: the page comes back newest first.
+
         val uploads = all.drop(2).take(6).reversed()
         val result = InnerTube.parseSubscriptionsFeed(page(shelf, uploads))
         val ids = result.videos.map { it.id }

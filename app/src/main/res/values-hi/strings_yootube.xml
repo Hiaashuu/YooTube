@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Discovery modes, Shorts guest prompts/errors and Settings group labels. -->
+
 <resources>
     <string name="home_mode_explore">एक्सप्लोर करें</string>
     <string name="home_mode_for_you">आपके लिए</string>

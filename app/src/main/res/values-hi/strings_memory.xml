@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- NBTUBE Video Memory (P1): local moments, personal notes, export and deletion. -->
+
     <string name="memory_title">Video Memory</string>
     <string name="memory_tile_subtitle">Bookmarks and personal notes</string>
     <string name="memory_subtitle">Moments and notes stay on this phone.</string>

@@ -46,17 +46,9 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
 
-/**
- * nbtube's own notebook (GitHub #102, 2026-11-24: "the red play button stays, it never plays", and nothing
- * on the phone to tell us why). Every line the app logs (tags "MyTube" / "MyTubeTime") goes through here
- * too: kept in memory and in filesDir/diagnostics/log.txt (it outlives a force stop, so the run before the
- * report is still there), the newest [KeptLines]. Lines are cleaned as they're written ([clean]): links lose
- * their query (googlevideo links carry the phone's address), e-mail addresses and cookies are blanked.
- * Read only by [ProblemReport], which the person shares themselves.
- */
 object AppLog {
     private const val KeptLines = 2_500
-    /** The file is rewritten from memory once it grows past this. */
+
     private const val FileMaxBytes = 700_000L
     private const val LineMax = 1_200
 
@@ -66,11 +58,6 @@ object AppLog {
     private val writer = Executors.newSingleThreadExecutor { r -> Thread(r, "yootube-log").apply { isDaemon = true } }
     private val stampFormat = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US)
 
-    /**
-     * Loads what the last runs noted, then appends from here on. Right after [CrashLog.install].
-     * The previous log is read on the writer thread, so startup never blocks on disk I/O; lines
-     * logged in the meantime are queued behind this job on the same single writer.
-     */
     fun init(context: Context) {
         val f = File(File(context.filesDir, "diagnostics").apply { mkdirs() }, "log.txt")
         synchronized(lock) {
@@ -112,7 +99,6 @@ object AppLog {
         add("D", tag, message, null)
     }
 
-    /** What's kept, oldest first. */
     fun snapshot(): List<String> = synchronized(lock) { lines.toList() }
 
     private fun add(level: String, tag: String, message: String, error: Throwable?) {
@@ -148,7 +134,6 @@ object AppLog {
 
     private fun stamp(): String = synchronized(stampFormat) { stampFormat.format(Date()) }
 
-    /** An error and its causes on one line, with where it was thrown from (a few frames). */
     fun describe(error: Throwable): String = buildString {
         var t: Throwable? = error
         var depth = 0
@@ -171,7 +156,6 @@ object AppLog {
     private val Cookie = Regex("\\b(SAPISID|__Secure-[0-9A-Za-z-]+|SID|HSID|SSID|APISID|LOGIN_INFO|VISITOR_INFO1_LIVE)=[^;\\s\"']+")
     private val Ipv4 = Regex("\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b")
 
-    /** Nothing that points at the person: no link queries (addresses, tokens), e-mails, cookies or IP addresses. */
     internal fun clean(text: String): String = text
         .replace(UrlQuery, "$1?…")
         .replace(IpParam, "$1=…")
@@ -180,20 +164,13 @@ object AppLog {
         .replace(Ipv4, "<ip>")
 }
 
-/**
- * The player's side of the notebook: what the playback engine did that it otherwise keeps to itself. A load
- * that fails and is retried, a request that never finishes, which formats and decoders came up, and a line
- * every so often while it sits loading ([StallWatch]) — #102's spinner showed no error at all, so these are
- * the lines that would say why.
- */
 @OptIn(UnstableApi::class)
 internal class PlaybackDiagnostics(private val player: ExoPlayer) : AnalyticsListener {
     private companion object {
-        /** Longer than any real request: the read timeout is 30 s without a byte, and loads are a few MB. */
+
         const val StaleLoadMs = 5 * 60_000L
     }
 
-    /** [itemId]: the video the request is for. */
     private class OpenLoad(val startedAt: Long, val what: String, val itemId: String?)
     private val open = HashMap<Long, OpenLoad>()
     private var bytesLoaded = 0L
@@ -269,11 +246,6 @@ internal class PlaybackDiagnostics(private val player: ExoPlayer) : AnalyticsLis
         open[info.loadTaskId] = OpenLoad(SystemClock.elapsedRealtime(), what(info, data), forId)
     }
 
-    /**
-     * A source that's replaced (another video, a quality switch) stops its requests without the player hearing of
-     * it, so their entries stayed: "13 request(s) open (oldest 857 s …)" in problem reports, every one from a video
-     * played minutes before. Only the current video's requests count, and none older than [StaleLoadMs].
-     */
     private fun dropStale() {
         val now = SystemClock.elapsedRealtime()
         val current = player.currentMediaItem?.mediaId
@@ -283,7 +255,7 @@ internal class PlaybackDiagnostics(private val player: ExoPlayer) : AnalyticsLis
     override fun onLoadCompleted(eventTime: AnalyticsListener.EventTime, info: LoadEventInfo, data: MediaLoadData) {
         open.remove(info.loadTaskId)
         bytesLoaded += info.bytesLoaded
-        // A request that took this long is worth a line even though it finished (a crawl, not a failure).
+
         if (info.loadDurationMs > 8_000) {
             AppLog.w("MyTube", "player: slow load ${what(info, data)}: ${info.bytesLoaded / 1024} KB in ${info.loadDurationMs / 1000.0} s")
         }
@@ -301,7 +273,7 @@ internal class PlaybackDiagnostics(private val player: ExoPlayer) : AnalyticsLis
             ?: generateSequence<Throwable>(error) { it.cause }.filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()?.responseCode
         lastLoadError = "${http?.let { "HTTP $it " } ?: ""}${error.javaClass.simpleName}"
         loadErrors++
-        // Retried quietly by the player; only the first few per video, the stall line counts the rest.
+
         if (loadErrors <= 6) {
             AppLog.w("MyTube", "player: load error #$loadErrors ${what(info, data)} after ${info.loadDurationMs} ms, ${info.bytesLoaded / 1024} KB${if (wasCanceled) ", canceled" else ""}", error)
         }
@@ -341,7 +313,7 @@ internal class PlaybackDiagnostics(private val player: ExoPlayer) : AnalyticsLis
 
     override fun onPlayerError(eventTime: AnalyticsListener.EventTime, error: PlaybackException) {
         main.removeCallbacks(stallWatch)
-        // An error ends every request of that source; a rebuilt one starts its own.
+
         open.clear()
         AppLog.w("MyTube", "player: error ${error.errorCodeName} for ${player.currentMediaItem?.mediaId} at ${player.currentPosition / 1000}s", error)
     }
@@ -378,18 +350,10 @@ internal class PlaybackDiagnostics(private val player: ExoPlayer) : AnalyticsLis
     }.trim()
 }
 
-/**
- * The report a person e-mails to the developer (Settings › About › Problem report, the player's error panel, and the note under
- * a video that won't start): the phone, nbtube's settings, the connection, what the player is doing right
- * now, the recent notebook ([AppLog]) and the crash record ([CrashLog]). Markdown, under GitHub's 65,536
- * characters for a comment. Never the account (no name, e-mail or cookies); videos appear only as their
- * IDs in the recent lines, which is what makes a stuck one reproducible.
- */
 object ProblemReport {
-    /** GitHub refuses a comment longer than 65,536 characters; leave room for the person's own words. */
+
     private const val MaxChars = 60_000
 
-    /** The player's side, read on the main thread (the MediaController insists). */
     fun playerSummary(player: PlayerState?): String = buildString {
         if (player == null) { appendLine("No player."); return@buildString }
         val item = player.current
@@ -416,7 +380,6 @@ object ProblemReport {
         if (downloaded != null) appendLine("- Downloaded: ${if (downloaded.ready) "yes" else "not finished"}")
     }
 
-    /** Everything else; reads files and Android's records, so off the main thread. */
     fun build(context: Context, playerPart: String): String {
         val head = buildString {
             appendLine("**YooTube problem report** · ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.US).format(Date())}")
@@ -434,7 +397,7 @@ object ProblemReport {
             appendLine()
             append(CrashLog.sections(context))
         }
-        // The notebook gets what's left, newest lines kept.
+
         val room = (MaxChars - head.length - tail.length - 200).coerceAtLeast(4_000)
         val kept = ArrayList<String>()
         var used = 0
@@ -458,21 +421,15 @@ object ProblemReport {
     private val Digits = Regex("\\d+")
     private val OpenedId = Regex("(?:MyTubeTime: open|media source) ([A-Za-z0-9_-]{11})\\b")
 
-    /**
-     * Background work that keeps failing the same way (the Shorts bank under a bot check: three lines every
-     * 1.5 s) would fill the report and push out what matters. A line saying what one of the last few lines
-     * already said, but for another video or another number, is counted instead: "… 40 similar lines".
- * Lines are "MM-dd HH:mm:ss.SSS L message"; the key drops the stamp.
-     */
     internal fun fold(lines: List<String>): List<String> {
         val out = ArrayList<String>(lines.size)
         val recent = ArrayDeque<String>()
         var skipped = 0
-        // Videos the person opened (or the player started): every line about them stays.
+
         val opened = lines.mapNotNullTo(HashSet()) { OpenedId.find(it)?.groupValues?.get(1) }
         for (line in lines) {
             val key = line.substringAfter(' ').substringAfter(' ').replace(VideoId, "#").replace(Digits, "#")
-            // The player's own lines always stay too: a stall's numbers changing over time are the point.
+
             val keep = line.contains(" player: ") || VideoId.findAll(line).any { it.value in opened }
             if (key in recent && !keep) { skipped++; continue }
             if (skipped > 0) { out += "        … $skipped similar lines"; skipped = 0 }
@@ -511,13 +468,6 @@ object ProblemReport {
     private fun onOff(on: Boolean) = if (on) "on" else "off"
 }
 
-/**
- * One tap → the person's e-mail app, addressed to the developer ([DeveloperEmail]) with the report filled in under
- * a line for their own words (the author, 2026-11-24: reports have to reach him, and the share sheet let them go
- * anywhere). SEND with a mailto: selector so only e-mail apps answer and they read the subject and body (several
- * ignore EXTRA_TEXT on a plain SENDTO). No e-mail app: the share sheet, so the report can still go somewhere.
- * The player's part is read here, on the main thread; the rest is built on IO.
- */
 @Composable
 fun rememberProblemReportSender(player: PlayerState?): () -> Unit {
     val context = LocalContext.current
@@ -530,7 +480,7 @@ fun rememberProblemReportSender(player: PlayerState?): () -> Unit {
             scope.launch {
                 val report = withContext(Dispatchers.IO) {
                     ProblemReport.build(context, playerPart).also {
-                        // Debug builds keep the last one where adb can read it (run-as, cache/last-report.md).
+
                         if (BuildConfig.DEBUG) runCatching { File(context.cacheDir, "last-report.md").writeText(it) }
                     }
                 }
@@ -541,11 +491,6 @@ fun rememberProblemReportSender(player: PlayerState?): () -> Unit {
     }
 }
 
-/**
- * The report goes to [DeveloperEmail] when a fork sets one; with none (or no e-mail app) it goes to the
- * share sheet, so it can still go somewhere. SEND with a mailto: selector so only e-mail apps answer and
- * they read the subject and body (several ignore EXTRA_TEXT on a plain SENDTO).
- */
 private fun deliverReport(context: Context, player: PlayerState?, title: String, subject: String, prompt: String, report: String) {
     val onMessage: (String) -> Unit = { player?.actionMessage = it }
     if (DeveloperEmail.isNotEmpty()) {
@@ -566,19 +511,14 @@ private fun deliverReport(context: Context, player: PlayerState?, title: String,
     val share = Intent(Intent.ACTION_SEND).setType("text/plain")
         .putExtra(Intent.EXTRA_SUBJECT, subject)
         .putExtra(Intent.EXTRA_TEXT, report)
-    // Not this app itself (it takes shared text for YouTube links).
+
     val chooser = Intent.createChooser(share, title)
         .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(android.content.ComponentName(context, MainActivity::class.java)))
     context.openOrSay(chooser, onMessage)
 }
 
-/** The developer's address for problem reports; empty in a fork = the share sheet. */
 internal const val DeveloperEmail = ""
 
-/**
- * Under a video that has shown the spinner for [StuckAfterMs] ([PlayerState.stuck]): it says so and offers
- * the report. Empty (no height) otherwise; it grows in and folds away once the video starts or fails.
- */
 @Composable
 fun StuckNote(state: PlayerState, modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier) {
     val c = androidx.compose.material3.MaterialTheme.colorScheme

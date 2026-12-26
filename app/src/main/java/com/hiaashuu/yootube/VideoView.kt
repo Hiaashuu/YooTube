@@ -166,16 +166,6 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/**
- * The video — shared by the portrait player and fullscreen. In fullscreen a tap toggles the
- * overlay controls; they auto-hide while playing. In portrait (0.5.34) the video normally has no
- * controls of its own: they all live in the player's bar (PlayerBar.kt); double-tap seek, the
- * loading spinner, the SponsorBlock Ask pill / skipped note and errors stay on the video.
- * With the controls on the video instead ([PlayerControls], 0.5.66) portrait gets the same
- * overlay as fullscreen, and its bottom edge is the playback head ([edge], drawn and grabbed by
- * VideoStage's [videoEdge]). The overlay's buttons are drawn like the playback pill's.
- * [controlsAlpha] lets the morph hold them back until the video has landed.
- */
 @Composable
 fun VideoContent(
     state: PlayerState,
@@ -184,23 +174,22 @@ fun VideoContent(
     onToggleFullscreen: () -> Unit,
     modifier: Modifier = Modifier,
     controlsAlpha: () -> Float = { 1f },
-    /** False while the player collapses: no controls, and a tap calls [onInactiveTap]. */
+
     interactive: Boolean = true,
     onInactiveTap: () -> Unit = {},
-    /** Portrait with the controls on the video: the scrub on the video's bottom edge. */
+
     edge: EdgeScrub? = null,
-    /** Fullscreen's screen lock (#63): the video takes no touches; a tap shows [LockPill], held it unlocks. */
+
     locked: Boolean = false,
     onLock: (() -> Unit)? = null,
     onUnlock: () -> Unit = {},
 ) {
     val overlay = fullscreen || !PlayerControls.inBar
-    // Hidden until the video is tapped: opening the player (from the mini-player too) and
-    // rotating in or out of fullscreen never pop the controls up.
+
     var controlsVisible by remember { mutableStateOf(false) }
     var touchedAt by remember { mutableLongStateOf(0L) }
     fun touched() { touchedAt = System.nanoTime() }
-    // Fullscreen's quality and speed pickers (OverlayDrop, GitHub #25 / #31): the controls stay up while one is open.
+
     var drop by remember { mutableStateOf<DropKind?>(null) }
     LaunchedEffect(controlsVisible, state.isPlaying, touchedAt, drop) {
         if (controlsVisible && state.isPlaying && drop == null) {
@@ -215,8 +204,6 @@ fun VideoContent(
         label = "controlsAlpha",
     )
 
-    // Double-tap seek: a double tap on the left/right 40% starts a burst of -/+10 s; each
-    // further tap on that side within SeekBurstWindowMs adds 10 s more (SeekBurstPill).
     var burstSide by remember { mutableIntStateOf(1) }
     var burstSeconds by remember { mutableIntStateOf(0) }
     var burstTaps by remember { mutableIntStateOf(0) }
@@ -226,7 +213,7 @@ fun VideoContent(
         delay(SeekBurstWindowMs)
         burstActive = false
     }
-    // Each tap nudges the picture a few dp the way it seeks (scaled up so no edge shows).
+
     val nudge = remember { Animatable(0f) }
     LaunchedEffect(burstTaps) {
         if (burstTaps > 0 && !reduced) nudge.animateTo(0f, keyframes { durationMillis = 440; 1f at 130 })
@@ -242,7 +229,7 @@ fun VideoContent(
     BackHandler(enabled = drop != null) { drop = null }
     val currentInteractive by androidx.compose.runtime.rememberUpdatedState(interactive)
     val currentLocked by androidx.compose.runtime.rememberUpdatedState(locked)
-    // Locked: when the unlock pill was last asked for (a tap anywhere, or the lock itself); it shows for a while.
+
     var lockHintAt by remember { mutableLongStateOf(0L) }
     LaunchedEffect(locked) {
         if (locked) { controlsVisible = false; burstActive = false; drop = null; lockHintAt = System.nanoTime() }
@@ -250,8 +237,7 @@ fun VideoContent(
     val currentInactiveTap by androidx.compose.runtime.rememberUpdatedState(onInactiveTap)
     fun toggleControls() { if (overlay) { controlsVisible = !controlsVisible; touched() } }
     SideEffect { edge?.controlsShown = controlsVisible && interactive }
-    // Scrubbing the bottom edge: the controls step aside for the landing frame, and the hide timer
-    // starts over once it's let go.
+
     val scrubbing = edge?.fraction != null
     LaunchedEffect(scrubbing) { if (!scrubbing) touched() }
     val scrubFade by animateFloatAsState(
@@ -263,10 +249,7 @@ fun VideoContent(
         burstSeconds += ((abs(moved) + 500) / 1000).toInt()
         burstTaps++
     }
-    // Fullscreen aspect (FullscreenAspectSetting): 0 = whole picture, 1 = zoom to fill (cropped), 2 = stretch to fill.
-    // The picture's own motion is the feedback (the author picked "Rubber band", 2026-11-02): a pinch drives it 1:1
-    // under the fingers, past either end it stretches on with resistance ([stretched]), and let go it springs
-    // to the side the pinch went with one bounce past it (below 0 = a moment smaller than the whole picture).
+
     val zoomTarget = if (!fullscreen) 0f else when (state.fullscreenAspect) {
         FullscreenAspect.Fit -> 0f
         FullscreenAspect.Zoom -> 1f
@@ -274,7 +257,7 @@ fun VideoContent(
     }
     val zoom = remember { Animatable(zoomTarget, visibilityThreshold = 0.0005f) }
     var pinching by remember { mutableStateOf(false) }
-    // How fast the pinch was moving the zoom as it let go, so the spring carries on from it.
+
     val zoomFling = remember { floatArrayOf(0f) }
     LaunchedEffect(zoomTarget, pinching) {
         if (pinching) return@LaunchedEffect
@@ -291,9 +274,7 @@ fun VideoContent(
             .then(if (fullscreen) Modifier.clipToBounds() else Modifier)
             .onSizeChanged { stage = it }
             .then(if (!fullscreen || !FullscreenAspectSetting.pinchOn) Modifier else Modifier.pointerInput(state) {
-                // Initial pass: once two fingers have pinched past touch slop, every change is the pinch's
-                // (the tap handler, the brightness / volume slides and swipe down all see them consumed and back off).
-                // One finger is never taken.
+
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     var event = awaitPointerEvent(PointerEventPass.Initial)
@@ -327,8 +308,7 @@ fun VideoContent(
                             event = awaitPointerEvent(PointerEventPass.Initial)
                         } while (event.changes.count { it.pressed } >= 2)
                         if (!started) return@awaitEachGesture
-                        // As YouTube: out = zoom to fill, in = the whole picture (Fill steps back to Zoom);
-                        // a pinch that came back to where it began changes nothing.
+
                         val picked = when {
                             total > 1f + ZoomDecide && state.fullscreenAspect != FullscreenAspect.Fill -> FullscreenAspect.Zoom
                             total < 1f - ZoomDecide -> if (state.fullscreenAspect == FullscreenAspect.Fill) FullscreenAspect.Zoom else FullscreenAspect.Fit
@@ -340,7 +320,7 @@ fun VideoContent(
                     } finally {
                         pinching = false
                     }
-                    // The finger left behind is the pinch's too, until it lifts.
+
                     while (event.changes.any { it.pressed }) {
                         event.changes.forEach { it.consume() }
                         event = awaitPointerEvent(PointerEventPass.Initial)
@@ -350,7 +330,7 @@ fun VideoContent(
             .pointerInput(state) {
         val doubleTapMs = viewConfiguration.doubleTapTimeoutMillis
         coroutineScope {
-            // A lone tap on a side waits out the double-tap timeout before toggling the controls.
+
             var pendingTap: Job? = null
             var pendingSide = 0
             var pendingAt = 0L
@@ -358,7 +338,7 @@ fun VideoContent(
                 val down = awaitFirstDown()
                 if (state.error != null && state.botCheck) return@awaitEachGesture
                 if (currentLocked) {
-                    // Every touch is the lock's (nothing seeks, slides or pinches); a tap brings up the unlock pill.
+
                     down.consume()
                     do {
                         val event = awaitPointerEvent()
@@ -367,8 +347,7 @@ fun VideoContent(
                     lockHintAt = System.nanoTime()
                     return@awaitEachGesture
                 }
-                // Held still anywhere on the video: plays at PlaybackSpeed.hold until it lifts;
-                // sliding down slightly while holding locks it hands-free until you tap the pill to unlock.
+
                 val holdable = currentInteractive && state.error == null && !burstActive && !state.fastHoldLocked
                 val up = (if (!holdable) waitForUpOrCancellation() else try {
                     withTimeout(viewConfiguration.longPressTimeoutMillis) { waitForUpOrCancellation() }
@@ -382,7 +361,7 @@ fun VideoContent(
                     val lockThresholdPx = 38.dp.toPx()
                     var didLock = false
                     try {
-                        // Every move and the lift are the hold's: nothing slides, swipes or scrubs under it.
+
                         do {
                             val event = awaitPointerEvent()
                             event.changes.forEach { ch ->
@@ -428,14 +407,12 @@ fun VideoContent(
     }) {
         Box(
             Modifier
-                // As large as fits in whatever box we're given. The portrait stage already has
-                // the video's shape, so bars appear only past its limits (and in fullscreen).
+
                 .fillMaxSize()
                 .aspectFit(state.videoAspect)
                 .onGloballyPositioned { pip?.updateVideoBounds(it.boundsInWindow()) },
         ) {
-            // Zoomed, the picture (and its clip) grows past this box to cover the stage; the captions
-            // and the burst line below stay on the unzoomed box.
+
             Box(
                 Modifier
                     .fillMaxSize()
@@ -456,13 +433,12 @@ fun VideoContent(
                         scaleY = 1f + 0.03f * n
                     },
                 ) {
-                    // Under the (transparent until it has a frame) TextureView, so opening or
-                    // re-attaching never shows a black void.
+
                     Thumbnail(state.current?.thumbnail, Modifier.fillMaxSize(), radius = 0)
                     LocalVideoSurface.current(Modifier.fillMaxSize().hideStaleVideo(state))
                 }
             }
-            // Captions on the picture, stepping up out of the controls' way while they show (and the Ask pill's).
+
             if (state.error == null) {
                 val captionLift by androidx.compose.animation.core.animateDpAsState(
                     when {
@@ -475,12 +451,11 @@ fun VideoContent(
                 )
                 CaptionLayer(state, bottom = captionLift, alpha = controlsAlpha)
             }
-            // Fullscreen live chat (the author: yes): a see-through column over the picture's right edge; touches pass through.
+
             if (fullscreen && state.fullscreenChat && state.liveChat.entry?.off == false) {
                 LiveChatColumn(state.liveChat, Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.34f))
             }
-            // Where the burst has got to, while the controls (and their scrubber) are hidden. The
-            // playback head on the edge (on-video controls) already shows it.
+
             if (edge == null) Canvas(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(3.dp).graphicsLayer { alpha = peekAlpha }) {
                 drawRect(Color.White.copy(alpha = 0.28f))
                 val played = if (state.durationMs > 0) (state.positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
@@ -508,7 +483,7 @@ fun VideoContent(
         }
 
         val enabled = controlsVisible && interactive
-        // With the controls hidden, loading still shows: a small spinner in the middle.
+
         if (!controlsVisible && !state.isPlaying && (state.isBuffering || state.hidesStaleVideo || (state.loading && state.details == null))) {
             CircularProgressIndicator(color = Color.White, strokeWidth = 3.dp, modifier = Modifier.align(Alignment.Center).size(36.dp))
         }
@@ -525,7 +500,7 @@ fun VideoContent(
             )
         }
         SkippedNote(state, Modifier.align(Alignment.TopCenter).padding(top = 12.dp).graphicsLayer { alpha = controlsAlpha() })
-        // The Ask pill stays reachable while the controls are hidden.
+
         if (!controlsVisible && !locked) {
             state.askSegment?.let { segment ->
                 SkipSegmentPill(segment, enabled = true, modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp)) {
@@ -544,15 +519,14 @@ fun VideoContent(
                     ),
                 ),
             )
-            // Drawn like the playback pill's buttons (0.5.67): the bar's tone for the round ones, a
-            // full-primary circle, a size up, for play.
+
             val tool = if (fullscreen) 40.dp else 36.dp
             val inset = if (fullscreen) Modifier.windowInsetsPadding(WindowInsets.displayCutout).padding(horizontal = 12.dp, vertical = 8.dp) else Modifier
-            // Fullscreen's quality, speed, captions and audio cards hang from their pills: measured where the tap happens.
+
             val dropAnchors = remember { arrayOfNulls<LayoutCoordinates>(2) }
             var dropAnchor by remember { mutableStateOf(Rect.Zero) }
             var dropRoom by remember { mutableFloatStateOf(0f) }
-            /** Opens (or closes) [kind]'s card under the pill at [slot]; false if there's no card here (portrait). */
+
             fun toggleDrop(kind: DropKind, slot: Int): Boolean {
                 val box = dropAnchors[0]
                 val pill = dropAnchors[slot]
@@ -563,13 +537,13 @@ fun VideoContent(
                 return true
             }
             Box(Modifier.fillMaxSize().then(inset).onGloballyPositioned { dropAnchors[0] = it }) {
-                // Top row: the title (fullscreen); audio only (portrait), speed, quality, picture-in-picture.
+
                 Row(
                     Modifier.align(Alignment.TopStart).fillMaxWidth().padding(10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // No minimize button: swipe the player down (or Back) instead.
+
                     if (fullscreen) {
                         if (onLock != null) {
                             OverlayTile(stringResource(R.string.video_lock), enabled, tool, onClick = { onLock() }) { ink ->
@@ -585,7 +559,7 @@ fun VideoContent(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
-                        // The video's comments beside the picture (a normal video's chat pane).
+
                         OverlayTile(
                             stringResource(R.string.comments_title), enabled, tool, filled = state.fullscreenComments,
                             onClick = {
@@ -594,7 +568,7 @@ fun VideoContent(
                                 if (state.fullscreenComments) state.fullscreenChat = false
                             },
                         ) { ink -> Icon(Icons.Rounded.Comment, null, tint = ink, modifier = Modifier.size(tool * 0.46f)) }
-                        // A stream's chat (live or replay) over the right edge, on and off.
+
                         if (state.liveChat.entry?.off == false) {
                             OverlayTile(
                                 stringResource(if (state.fullscreenChat) R.string.live_chat_hide else R.string.live_chat_show), enabled, tool, filled = state.fullscreenChat,
@@ -606,7 +580,7 @@ fun VideoContent(
                             ) { ink -> Icon(Icons.Rounded.ChatBubble, null, tint = ink, modifier = Modifier.size(tool * 0.46f)) }
                         }
                     } else {
-                        // Portrait: spacer on the left, then optional locked-speed chip, Captions (CC), Quality, Audio only, PiP (or comments) and ⋮.
+
                         Spacer(Modifier.weight(1f))
                         if (state.fastHoldLocked) {
                             LockedSpeedTile(
@@ -628,11 +602,11 @@ fun VideoContent(
                             stringResource(R.string.video_quality), enabled, tool,
                             onClick = { touched(); controlsVisible = false; state.sheet = PlayerSheet.Quality },
                         ) { ink -> Icon(Icons.Rounded.HighQuality, null, tint = ink, modifier = Modifier.size(tool * 0.52f)) }
-                        // Audio only has no fullscreen, so it's offered in portrait only.
+
                         OverlayTile(stringResource(R.string.video_audio_only), enabled, tool, filled = AudioOnly.enabled, onClick = { touched(); state.setAudioOnly(!AudioOnly.enabled) }) { ink ->
                             Icon(Icons.Outlined.Headphones, null, tint = ink, modifier = Modifier.size(tool * 0.5f))
                         }
-                        // Portrait: PiP replaces the comments button (comments stay one card below).
+
                         if (pip?.supported == true && !state.audioOnlyDownload) {
                             OverlayTile(stringResource(R.string.video_pip), enabled, tool, onClick = {
                                 touched()
@@ -646,7 +620,7 @@ fun VideoContent(
                         }
                     }
                     if (fullscreen) {
-                        // Direct optional locked-speed chip, Captions (CC), and Quality buttons alongside PiP and the Settings gear.
+
                         if (state.fastHoldLocked) {
                             LockedSpeedTile(
                                 speed = state.speed,
@@ -685,7 +659,7 @@ fun VideoContent(
                             )
                         }
                     } else {
-                        // Portrait keeps the ⋮ for remaining video settings (speed, audio track, sleep timer, aspect ratio).
+
                         val changed = !PlaybackSpeed.isNormal(state.speed) || state.isDubbedAudio || AudioOnly.enabled
                         Box {
                             OverlayTile(
@@ -699,7 +673,7 @@ fun VideoContent(
                         }
                     }
                 }
-                // −10 · play · +10, as on the pill; play a circle a size up from the skips.
+
                 val seek = if (fullscreen) 60.dp else 51.dp
                 Row(
                     modifier = Modifier.align(Alignment.Center),
@@ -713,14 +687,13 @@ fun VideoContent(
                         size = if (fullscreen) 78.dp else 66.dp,
                         enabled = enabled,
                     ) { touched(); state.togglePlay() }
-                    // Live at the edge: nothing ahead yet (dimmed).
+
                     val atEdge = state.isLive && state.atLiveEdge
                     Box(Modifier.graphicsLayer { alpha = if (atEdge) 0.4f else 1f }) {
                         OverlaySeek(1, enabled && !atEdge, seek) { touched(); state.seekBy(SeekStep.ms) }
                     }
                 }
-                // Times, the Ask pill, Next and fullscreen; under them the scrubber in fullscreen. In portrait
-                // the video's own bottom edge is the scrubber (VideoStage), so the row sits just clear of it.
+
                 Column(
                     Modifier.align(Alignment.BottomStart).fillMaxWidth()
                         .padding(start = 14.dp, end = 8.dp, bottom = if (fullscreen) 6.dp else 14.dp),
@@ -728,7 +701,7 @@ fun VideoContent(
                     var scrubPreview by remember { mutableStateOf<Long?>(null) }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (state.isLive) Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                            // LIVE (red at the edge, tap = go live), then how far behind and, scrubbing, when that aired.
+
                             LiveChip(state, enabled = enabled, onTap = { touched() })
                             val landing = scrubPreview
                             val behind = if (landing != null) (state.liveEdgeMs - landing).coerceAtLeast(0L) else state.liveBehindMs
@@ -775,12 +748,12 @@ fun VideoContent(
                             segments = if (SponsorBlock.enabled) state.segments.filter { it.action != SponsorBlock.Action.Off } else emptyList(),
                             positionMs = state.shownPositionMs,
                             bufferedMs = state.bufferedMs.coerceAtMost(state.seekSpanMs),
-                            // Live: the span ends at the live edge.
+
                             durationMs = state.seekSpanMs,
                             enabled = enabled,
                             onPreview = { scrubPreview = it; touched() },
                             onSeek = { scrubPreview = null; state.seekTo(it); touched() },
-                            // As the portrait playback head draws it.
+
                             track = Color.White.copy(alpha = 0.32f),
                             buffered = Color.White.copy(alpha = 0.45f),
                             played = MaterialTheme.colorScheme.primary,
@@ -788,7 +761,7 @@ fun VideoContent(
                             chapters = state.details?.chapters.orEmpty().map { it.startMs },
                             moments = Moments.marks(state.current?.id),
                         )
-                        // Live: the window's two ends (screen 5): how long ago it reaches back, and now.
+
                         if (state.isLive && state.durationMs > 0) Row(Modifier.fillMaxWidth().padding(top = 2.dp, end = 6.dp)) {
                             Text(windowStartText(state.durationMs), color = Color.White.copy(alpha = 0.7f), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                             Text(stringResource(R.string.live_now), color = Color.White.copy(alpha = 0.7f), fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -799,7 +772,7 @@ fun VideoContent(
                     state, drop == DropKind.Settings || drop == DropKind.Quality || drop == DropKind.Captions, dropAnchor, dropRoom,
                     onClose = { drop = null },
                     onMoment = { ms -> state.actionMessage = str(R.string.moment_saved, formatDuration(ms)) },
-                    // Portrait only: audio only rides in the same card (no fullscreen to leave).
+
                     onAudioOnly = if (fullscreen) null else ({ touched(); state.setAudioOnly(!AudioOnly.enabled); drop = null }),
                     initialPage = drop.takeIf { it == DropKind.Quality || it == DropKind.Captions },
                 )
@@ -810,11 +783,6 @@ fun VideoContent(
     }
 }
 
-/**
- * Fullscreen's screen lock (#63, mockup docs/design/qol-batch.html): while locked, a tap anywhere shows this
- * pill for [LockHintMs]; holding it fills its ring over [UnlockHoldMs] and unlocks (Back unlocks too). Hidden,
- * it has no pointer input at all, so it never catches a touch meant for the lock.
- */
 @Composable
 private fun LockPill(locked: Boolean, hintAt: Long, onUnlock: () -> Unit, modifier: Modifier) {
     val reduced = rememberReducedMotion()
@@ -824,7 +792,7 @@ private fun LockPill(locked: Boolean, hintAt: Long, onUnlock: () -> Unit, modifi
         shown = locked && hintAt != 0L
         if (!shown) return@LaunchedEffect
         delay(LockHintMs)
-        // Not while a finger is still filling the ring.
+
         while (fill.value > 0f) delay(200)
         shown = false
     }
@@ -886,22 +854,6 @@ private fun LockPill(locked: Boolean, hintAt: Long, onUnlock: () -> Unit, modifi
 private const val LockHintMs = 2_500L
 private const val UnlockHoldMs = 900
 
-/**
- * The stage in audio only (the author, 2026-10-13): no picture, just the playback controls, always
- * shown, on a tonal container the video's own shape. Every control sits exactly where the
- * video's overlay puts it (the author, 2026-10-14): skips and play centred at the same sizes, the
- * times row and scrubber along the bottom, the skipped note at the top; only the look changes
- * (tonal buttons, primary play, thicker scrubber). The thumbnail sits underneath at the
- * stage's centred 16:9 window and shows through as it shrinks, so it lands as the mini-player,
- * which shows the thumbnail in audio only.
- *
- * Switching from or to video happens in place: [cover] fades the whole stage over the picture,
- * and [gather] brings the controls together (skips slide out from behind the play button,
- * the bottom row rises in), with a soft overshoot.
- *
- * With the playback pill the open player folds this stage away (the pill has the controls); with
- * the controls on the video ([PlayerControls]) it stays, and its top row turns audio only off again.
- */
 @Composable
 fun AudioOnlyStage(
     state: PlayerState,
@@ -916,7 +868,7 @@ fun AudioOnlyStage(
     val c = MaterialTheme.colorScheme
     val currentInteractive by androidx.compose.runtime.rememberUpdatedState(interactive)
     val currentInactiveTap by androidx.compose.runtime.rememberUpdatedState(onInactiveTap)
-    // While collapsing the controls are off (their taps fall through): a tap re-expands.
+
     Box(
         modifier
             .graphicsLayer { alpha = cover().coerceIn(0f, 1f) }
@@ -933,7 +885,7 @@ fun AudioOnlyStage(
         }
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = controlsAlpha() * gather().coerceIn(0f, 1f) }) {
             SkippedNote(state, Modifier.align(Alignment.TopCenter).padding(top = 12.dp))
-            // Where the video's overlay has them (on-video controls): audio only (on) and speed.
+
             if (!PlayerControls.inBar) {
                 Row(
                     Modifier.align(Alignment.TopEnd).padding(10.dp),
@@ -948,7 +900,7 @@ fun AudioOnlyStage(
                     OverlayPill(PlaybackSpeed.label(state.speed) + "×", stringResource(R.string.video_playback_speed), interactive, 36.dp, filled = stickySpeed, tile = tile) {
                         state.sheet = PlayerSheet.Speed
                     }
-                    // Audio only is where a dub matters most (podcasts, talks): the track picker stays here too.
+
                     if (state.audioTracks.size > 1) {
                         val dubbed = state.isDubbedAudio
                         OverlayAudioButton(
@@ -962,7 +914,7 @@ fun AudioOnlyStage(
                     }
                 }
             }
-            // Same row as the video's: 51 dp skips beside a 66 dp play, 18 dp apart.
+
             val gap = 18.dp
             val skip = 51.dp
             val play = 66.dp
@@ -971,7 +923,7 @@ fun AudioOnlyStage(
                 horizontalArrangement = Arrangement.spacedBy(gap),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Each skip starts tucked behind the play button and slides out to its place.
+
                 fun Modifier.slide(side: Int) = graphicsLayer {
                     translationX = -side * (1f - gather()) * (gap + (play + skip) / 2).toPx()
                 }
@@ -987,7 +939,7 @@ fun AudioOnlyStage(
                 }
                 Box(Modifier.slide(1)) { OverlaySeek(1, interactive, skip, tile) { state.seekBy(SeekStep.ms) } }
             }
-            // Same place and padding as the video's bottom bar (its row is the fullscreen button's 34 dp).
+
             Column(
                 Modifier
                     .align(Alignment.BottomStart)
@@ -1027,10 +979,6 @@ fun AudioOnlyStage(
     }
 }
 
-/**
- * A round control on the video, in the playback pill's look: the bar's tone ([tile]), or full
- * primary while [filled] (a mode that's on). [content] draws the glyph in the ink it's given.
- */
 @Composable
 private fun OverlayTile(
     description: String,
@@ -1056,7 +1004,6 @@ private fun OverlayTile(
     ) { content(if (filled) c.onPrimary else c.onSurface) }
 }
 
-/** A worded control on the video (speed, quality): a capsule [height] tall, otherwise [OverlayTile]'s look. */
 @Composable
 private fun OverlayPill(
     label: String,
@@ -1086,7 +1033,6 @@ private fun OverlayPill(
     }
 }
 
-/** Shown left of the Captions icon while hold-speed is locked; tapping restores normal speed and hides it. */
 @Composable
 private fun LockedSpeedTile(
     speed: Float,
@@ -1115,7 +1061,6 @@ private fun LockedSpeedTile(
     }
 }
 
-/** Audio track button on the video: round voice tile on original audio, filled capsule with language code while dubbed. */
 @Composable
 private fun OverlayAudioButton(
     code: String?,
@@ -1151,7 +1096,6 @@ private fun OverlayAudioButton(
     }
 }
 
-/** −10 / +10 on the video, as on the pill: the arrow kicks the way it seeks. */
 @Composable
 private fun OverlaySeek(side: Int, enabled: Boolean, size: Dp, tile: Color = MaterialTheme.colorScheme.surfaceVariant, onSeek: () -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -1180,7 +1124,6 @@ private fun OverlaySeek(side: Int, enabled: Boolean, size: Dp, tile: Color = Mat
     }
 }
 
-/** Play / pause on the video: a full-primary circle [size] across (the author, 2026-10-31); a spinner while loading. */
 @Composable
 private fun OverlayPlay(playing: Boolean, buffering: Boolean, size: Dp, enabled: Boolean, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
@@ -1206,11 +1149,6 @@ private fun OverlayPlay(playing: Boolean, buffering: Boolean, size: Dp, enabled:
     }
 }
 
-/**
- * Hides the picture while the shared surface still holds the frame from before audio only
- * after video is turned back on ([PlayerState.hidesStaleVideo]); the thumbnail underneath shows
- * instead, and the fresh frame fades in.
- */
 @Composable
 fun Modifier.hideStaleVideo(state: PlayerState): Modifier {
     val hide = state.hidesStaleVideo || state.audioOnlyDownload
@@ -1222,34 +1160,24 @@ fun Modifier.hideStaleVideo(state: PlayerState): Modifier {
     return graphicsLayer { this.alpha = alpha }
 }
 
-/** The playback head on the portrait video's bottom edge (on-video controls, [PlayerControls]). */
 private val EdgeLineHeight = 3.dp
 private val EdgeLineScrubbing = 5.dp
 private val EdgeKnob = 5.dp
 private val EdgeKnobShown = 7.dp
 private val EdgeKnobScrubbing = 9.dp
-/** A grab starts from this strip along the video's bottom edge. */
+
 private val EdgeGrabHeight = 36.dp
-/** Within this of the knob a grab scrubs whichever way the finger first moves (elsewhere only sideways). */
+
 private val EdgeKnobReach = 28.dp
-/** The gap left in the line where a chapter starts. */
+
 private val EdgeChapterGap = 2.dp
 
-/** Where a scrub on the video's bottom edge would land (0..1 of the video), or null; and whether the controls show. */
 @Stable
 class EdgeScrub {
     var fraction by mutableStateOf<Float?>(null)
     var controlsShown by mutableStateOf(false)
 }
 
-/**
- * The portrait video's bottom edge as its playback head (the author, 2026-10-31; on-video controls): a line
- * flush with the edge — played in primary, buffered paler, SponsorBlock marks in their colours, a gap at
- * each chapter — and a primary knob centred on it, which overhangs the edge (this sits outside the
- * stage's clip). Grabbed from the strip along the edge: sideways anywhere, any way on the knob; the knob
- * follows the finger, the video seeks on release, and each chapter edge crossed ticks. [shown] fades it
- * with the morph; [scale] is the stage's rubber-band swell (grows down from the top edge).
- */
 @Composable
 fun Modifier.videoEdge(state: PlayerState, edge: EdgeScrub, enabled: Boolean, shown: () -> Float, scale: () -> Float): Modifier {
     val c = MaterialTheme.colorScheme
@@ -1264,7 +1192,7 @@ fun Modifier.videoEdge(state: PlayerState, edge: EdgeScrub, enabled: Boolean, sh
     val segments = if (SponsorBlock.enabled) state.segments.filter { it.action != SponsorBlock.Action.Off } else emptyList()
     val chapters = state.details?.chapters.orEmpty()
     val gestures = if (!enabled) Modifier else Modifier.pointerInput(state, edge) {
-        // Seen first (Initial pass): once this takes a gesture, the stage's drag and the video's taps see it consumed.
+
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             val duration = state.seekSpanMs
@@ -1283,11 +1211,11 @@ fun Modifier.videoEdge(state: PlayerState, edge: EdgeScrub, enabled: Boolean, sh
                 while (true) {
                     val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
                     if (edge.fraction == null) {
-                        // Held at 2× (VideoContent): the finger belongs to the hold, even sliding along the edge.
+
                         if (!change.pressed || state.holdingFast) break
                         moved += change.position - change.previousPosition
                         if (hypot(moved.x, moved.y) <= viewConfiguration.touchSlop) continue
-                        // Not ours: a swipe up / down on the video (minimize, fullscreen) carries on.
+
                         if (!onKnob && abs(moved.x) <= abs(moved.y)) break
                         chapter = state.chapterAt(state.positionMs)
                         view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
@@ -1301,7 +1229,7 @@ fun Modifier.videoEdge(state: PlayerState, edge: EdgeScrub, enabled: Boolean, sh
                     follow(change.position.x)
                 }
             } finally {
-                // A grab whose pointer vanished (the page went away mid-scrub) is dropped, no seek.
+
                 edge.fraction = null
             }
         }
@@ -1320,7 +1248,7 @@ fun Modifier.videoEdge(state: PlayerState, edge: EdgeScrub, enabled: Boolean, sh
             val played = edge.fraction?.let { it * w } ?: at(state.shownPositionMs)
             val cuts = chapters.map { at(it.startMs) }.filter { it > 0f && it < w }.sorted()
             val gap = EdgeChapterGap.toPx()
-            // One stretch of the line, from x0 to x1, with the chapter gaps left open.
+
             fun span(color: Color, x0: Float, x1: Float) {
                 var from = x0
                 for (cut in cuts) {
@@ -1343,10 +1271,6 @@ fun Modifier.videoEdge(state: PlayerState, edge: EdgeScrub, enabled: Boolean, sh
     }
 }
 
-/**
- * While the bottom edge is scrubbed: the frame it would land on (YouTube's storyboard) over a time pill,
- * centred over the knob and kept inside the video. Without a storyboard just the time.
- */
 @Composable
 private fun EdgeScrubPreview(state: PlayerState, edge: EdgeScrub) {
     val c = MaterialTheme.colorScheme
@@ -1371,7 +1295,7 @@ private fun EdgeScrubPreview(state: PlayerState, edge: EdgeScrub) {
             StoryboardThumb(
                 sheets, state.details?.storyboards.orEmpty(), ms, duration,
                 Modifier
-                    // Up to 160 × 90, smaller on a short stage; the time pill keeps its room under it.
+
                     .layout { measurable, constraints ->
                         val hMax = minOf(90.dp.toPx(), (constraints.maxHeight - 40.dp.toPx()) * 0.9f).coerceAtLeast(0f)
                         val w = minOf(160.dp.toPx(), hMax * aspect)
@@ -1398,14 +1322,10 @@ private fun EdgeScrubPreview(state: PlayerState, edge: EdgeScrub) {
     }
 }
 
-/**
- * Lays the content out at [aspect], centred: as large as fits inside the incoming box, or
- * with [cover] as small as covers it (the overflow is for the caller to clip).
- */
 fun Modifier.aspectFit(aspect: Float, cover: Boolean = false) = layout { measurable, constraints ->
     val boxW = constraints.maxWidth.toFloat()
     val boxH = if (constraints.hasBoundedHeight) constraints.maxHeight.toFloat() else boxW / aspect
-    // Height decides when the box is wider than the content (fit) or narrower (cover).
+
     val byHeight = (boxW / boxH > aspect) != cover
     val w = (if (byHeight) boxH * aspect else boxW).roundToInt()
     val h = (if (byHeight) boxH else boxW / aspect).roundToInt()
@@ -1415,25 +1335,19 @@ fun Modifier.aspectFit(aspect: Float, cover: Boolean = false) = layout { measura
     }
 }
 
-/**
- * Fullscreen (landscape, or upright for a vertical video or on a near-square phone). Swipe down (or Back, or the exit button) returns to portrait.
- * System bars are hidden by the caller while this is shown.
- */
 @Composable
 fun FullscreenPlayer(state: PlayerState, onExit: () -> Unit) {
     val reduced = rememberReducedMotion()
     val scope = rememberCoroutineScope()
-    // How far the middle swipe has pulled down (px). The picture shrinks in place over black as it
-    // grows (GitHub #94: it used to slide down and show the page behind, Home's header included) —
-    // the swipe-up swell into fullscreen played backwards.
+
     val pull = remember { Animatable(0f) }
     val shrinkRange = with(LocalDensity.current) { ExitShrinkRange.toPx() }
-    // Up/down on the left = brightness, on the right = volume; the middle swipes down to exit.
+
     val sliders = rememberFullscreenSliders()
-    // Screen lock (#63): for this stay in fullscreen only; Back unlocks before it leaves.
+
     var locked by remember { mutableStateOf(false) }
     BackHandler(enabled = locked) { locked = false }
-    // The swipe-up drawer (0.6.0): 0 hidden … 1 up. It follows the finger, then springs open or slides away.
+
     val drawer = remember { Animatable(0f, visibilityThreshold = 0.0005f) }
     var drawerOpen by remember { mutableStateOf(false) }
     var drawerPx by remember { mutableFloatStateOf(1f) }
@@ -1450,15 +1364,14 @@ fun FullscreenPlayer(state: PlayerState, onExit: () -> Unit) {
             )
         }
     }
-    // A video picked from it, or the player going elsewhere: the drawer goes too.
+
     LaunchedEffect(state.current?.id) { if (drawerOpen) settleDrawer(false) }
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
         val drawerHeight = minOf(196.dp, maxHeight * 0.56f)
         val commentsWidth = minOf(340.dp, maxWidth * 0.42f)
         val density = LocalDensity.current
         drawerPx = with(density) { drawerHeight.toPx() }
-        // Comments open: the picture shrinks to its own side and the comments get a column of their own, so
-        // nothing of the video is ever covered.
+
         Row(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxHeight()) {
         VideoContent(
@@ -1469,18 +1382,18 @@ fun FullscreenPlayer(state: PlayerState, onExit: () -> Unit) {
             locked = locked,
             onLock = { locked = true },
             onUnlock = { locked = false },
-            // The overlay fades as the drawer comes up.
+
             controlsAlpha = { 1f - drawer.value },
             modifier = Modifier
                 .fillMaxSize()
                 .then(
-                    // Off while the drawer is up: a drag there is the drawer's, never the exit's.
+
                     if (locked || drawerOpen) Modifier
                     else Modifier.fullscreenGestures(
                         sliders,
                         onPull = { px -> scope.launch(start = CoroutineStart.UNDISPATCHED) { pull.snapTo(px) } },
                         onRelease = { exit ->
-                            // Leaving keeps the shrunk picture while the screen turns (no grow-back first).
+
                             if (exit) onExit()
                             else scope.launch { pull.animateTo(0f, if (reduced) snap() else spring(dampingRatio = 0.8f, stiffness = 500f)) }
                         },
@@ -1489,7 +1402,7 @@ fun FullscreenPlayer(state: PlayerState, onExit: () -> Unit) {
                     ),
                 )
                 .graphicsLayer {
-                    // Rubber band: up to ExitShrink smaller, ever more slowly, around the middle.
+
                     val k = if (reduced) 1f else 1f - ExitShrink * (1f - exp(-pull.value / shrinkRange))
                     scaleX = k
                     scaleY = k
@@ -1506,7 +1419,7 @@ fun FullscreenPlayer(state: PlayerState, onExit: () -> Unit) {
         }
         LevelStack(sliders)
         if (drawerOpen || drawer.value > 0f) {
-            // Above the drawer: a tap on the picture closes it (and does nothing else).
+
             Box(
                 Modifier.fillMaxSize().pointerInput(Unit) {
                     awaitEachGesture {
@@ -1530,17 +1443,15 @@ fun FullscreenPlayer(state: PlayerState, onExit: () -> Unit) {
                     .graphicsLayer { translationY = (1f - drawer.value) * size.height },
             )
         }
-        // Registered after the video's own: Back closes the drawer first.
+
         BackHandler(enabled = drawerOpen) { settleDrawer(false) }
     }
 }
 
-/** Fullscreen's swipe down shrinks the picture by at most this much (#94)… */
 private const val ExitShrink = 0.12f
-/** …approaching it as the pull goes on: about two thirds of the way at this distance. */
+
 private val ExitShrinkRange = 140.dp
 
-/** "Skip sponsor ›" — shown while playback is inside a segment set to Ask. */
 @Composable
 internal fun SkipSegmentPill(segment: SponsorBlock.Segment, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Row(
@@ -1558,7 +1469,6 @@ internal fun SkipSegmentPill(segment: SponsorBlock.Segment, enabled: Boolean, mo
     }
 }
 
-/** "Skipped 1:12 sponsor · Undo" after an automatic skip; fades after a few seconds. */
 @Composable
 internal fun SkippedNote(state: PlayerState, modifier: Modifier) {
     val skip = SponsorBlock.lastSkip?.takeIf { it.videoId == state.current?.id } ?: return
@@ -1596,7 +1506,7 @@ fun QualitySheet(state: PlayerState, onDismiss: () -> Unit) {
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = c.surfaceContainerLow,
     ) {
-        // Scrolls: in fullscreen (landscape) only the first few rows fit (GitHub issue #1).
+
         Column(Modifier.verticalScroll(rememberScrollState())) {
         Text(
             stringResource(R.string.video_quality),
@@ -1622,7 +1532,6 @@ fun QualitySheet(state: PlayerState, onDismiss: () -> Unit) {
     }
 }
 
-/** Audio track picker sheet, for portrait "on the video" controls and Tabletop mode. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AudioSheet(state: PlayerState, onDismiss: () -> Unit) {
@@ -1656,16 +1565,8 @@ fun AudioSheet(state: PlayerState, onDismiss: () -> Unit) {
     }
 }
 
-/** Which of fullscreen's overlay cards is open. */
 private enum class DropKind { Settings, Quality, Speed, Audio, Captions, Sleep, Aspect }
 
-/**
- * Fullscreen's one card (0.6.0; Neon's spec): Quality, Speed, Captions and Audio track with what each is set to; a row
- * slides its list in, in the same card (shared axis X), with a back row on top. A pick lands its check and the card
- * folds after 420 ms (Speed's "Every video" stays). Back: a list goes back to the rows, then the card closes. Its
- * width is fixed per opening (wide enough for language names when the video has audio tracks), so its right edge
- * never moves under the gear.
- */
 @Composable
 private fun BoxScope.SettingsDrop(
     state: PlayerState,
@@ -1674,7 +1575,7 @@ private fun BoxScope.SettingsDrop(
     boxHeight: Float,
     onClose: () -> Unit,
     onMoment: (Long) -> Unit,
-    /** Portrait: audio only as a row of the card (null where it has its own button). */
+
     onAudioOnly: (() -> Unit)? = null,
     initialPage: DropKind? = null,
 ) {
@@ -1732,7 +1633,6 @@ private fun BoxScope.SettingsDrop(
     }
 }
 
-/** The row a list opens scrolled to (its chosen one, centred), or the top for the card's own rows. */
 private fun openRow(state: PlayerState, page: DropKind?): Int = when (page) {
     DropKind.Quality -> (listOf<Int?>(null) + state.details?.qualities.orEmpty()).indexOf(QualityPreference.height)
     DropKind.Audio -> state.audioTracks.indexOfFirst { it.id == state.activeAudioTrack?.id }
@@ -1848,7 +1748,6 @@ private fun MomentDialog(at: Long, existing: Moment?, onDismiss: () -> Unit, onS
     )
 }
 
-/** Off, then the minute counts, then "End of video" (pauses once instead of counting down). */
 private val SleepChoices = listOf(15, 30, 45, 60)
 
 @Composable
@@ -1877,7 +1776,6 @@ private fun SleepRows(open: Boolean, onPicked: () -> Unit) {
     }
 }
 
-/** A row of the card: its icon, what it is, what it's set to, a chevron. */
 @Composable
 private fun HubRow(icon: ImageVector, title: String, value: String, chevron: Boolean = true, onClick: () -> Unit) {
     Row(
@@ -1931,11 +1829,10 @@ private fun AudioRows(state: PlayerState, open: Boolean, onPicked: () -> Unit) {
     }
 }
 
-/** Off, every track, then the translations made on the phone; picking one that still has to download starts it. */
 @Composable
 private fun CaptionRows(state: PlayerState, open: Boolean, onPicked: () -> Unit) {
     val cap = state.captions
-    // Fixed while the list is up, so a pick never reshuffles the rows under the finger.
+
     val options = remember { captionOptions(cap, all = false).filterIsInstance<CaptionOption.Pick>() }
     DropRow(title = stringResource(R.string.video_captions_off), tag = null, selected = !cap.on) {
         if (!open) return@DropRow
@@ -1960,7 +1857,6 @@ private fun CaptionRows(state: PlayerState, open: Boolean, onPicked: () -> Unit)
     }
 }
 
-/** Auto, then every height with its tag (a download plays at its own). */
 @Composable
 private fun QualityRows(state: PlayerState, open: Boolean, onPicked: () -> Unit) {
     val details = state.details ?: return
@@ -1981,7 +1877,6 @@ private fun QualityRows(state: PlayerState, open: Boolean, onPicked: () -> Unit)
     }
 }
 
-/** Preset speeds (a ruler speed that isn't one gets its own Custom row), then "Every video" (it stays open on that one). */
 @Composable
 private fun SpeedRows(state: PlayerState, open: Boolean, onPicked: () -> Unit) {
     var picked by remember { mutableFloatStateOf(PlaybackSpeed.snap(state.speed)) }
@@ -2010,16 +1905,8 @@ private fun SpeedRows(state: PlayerState, open: Boolean, onPicked: () -> Unit) {
     DropRow(title = stringResource(R.string.video_speed_every_video), tag = null, selected = PlaybackSpeed.remember) { if (open) state.toggleRememberSpeed() }
 }
 
-/** 0.5–3×, the ruler's range. */
 internal val SpeedPresets = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 3f)
 
-/**
- * The card both pickers share ([shown] from [dropShown]): the overlay's glass, hanging 8 dp under its pill ([anchor], in this box's pixels;
- * [boxHeight] = that box's), right edges aligned, popping out of the pill. It scrolls when the rows are taller than the
- * room above the scrubber, opening scrolled to row [openAt] (centred). A tap anywhere else (a layer BEHIND the card,
- * which keeps its own touches) closes it; Back too (VideoContent).
- */
-/** How far a card is out (0 gone … 1 open); its state starts over each time it opens from 0. */
 @Composable
 private fun dropShown(open: Boolean): Float {
     val reduced = rememberReducedMotion()
@@ -2041,9 +1928,9 @@ private fun BoxScope.OverlayDrop(
     openAt: () -> Int,
     onClose: () -> Unit,
     cardWidth: Dp = DropWidth,
-    /** What's shown inside (the settings card's list): a change scrolls to [openAt] again. */
+
     page: Any? = null,
-    /** A list inside the card: the header is a back row. */
+
     onBack: (() -> Unit)? = null,
     rows: @Composable ColumnScope.(CoroutineScope) -> Unit,
 ) {
@@ -2052,7 +1939,7 @@ private fun BoxScope.OverlayDrop(
         Box(
             Modifier.fillMaxSize().pointerInput(Unit) {
                 awaitEachGesture {
-                    // Everything this touch does is taken, so a tap beside the card only closes it.
+
                     awaitFirstDown(requireUnconsumed = false).consume()
                     do {
                         val event = awaitPointerEvent()
@@ -2066,12 +1953,12 @@ private fun BoxScope.OverlayDrop(
     val density = LocalDensity.current
     val gap = with(density) { 8.dp.toPx() }
     val width = with(density) { cardWidth.toPx() }
-    // Never over the time row and scrubber.
+
     val room = with(density) { (boxHeight - anchor.bottom - gap).toDp() } - DropBottomReserve
     val scope = rememberCoroutineScope()
     val scroll = rememberScrollState()
     LaunchedEffect(page) {
-        // Open scrolled to the chosen row, centred when the list scrolls.
+
         withFrameNanos { }
         val index = openAt().coerceAtLeast(0)
         val row = with(density) { (DropRowHeight + DropRowGap).toPx() }
@@ -2088,7 +1975,7 @@ private fun BoxScope.OverlayDrop(
                 scaleX = s
                 scaleY = s
                 alpha = (shown * 3f).coerceIn(0f, 1f)
-                // Grows out of the pill, from under its middle.
+
                 transformOrigin = TransformOrigin(1f - anchor.width / 2f / size.width, -10.dp.toPx() / size.height)
                 shape = RoundedCornerShape(22.dp)
                 clip = true
@@ -2156,19 +2043,18 @@ private fun DropRow(title: String, tag: String?, selected: Boolean, onClick: () 
 }
 
 private val DropWidth = 184.dp
-/** The settings card: wide enough for "Quality  Auto · 1080p". */
+
 private val HubWidth = 240.dp
 private val HubRowHeight = 40.dp
-/** A list's back row in the settings card: a proper touch target, unlike the plain title. */
+
 private val BackRowHeight = 34.dp
 private val AudioDropWidth = 264.dp
 private val DropRowHeight = 38.dp
 private val DropRowGap = 1.dp
 private val DropHeaderHeight = 24.dp
-/** Kept clear under the card: the time row and the scrubber. */
+
 private val DropBottomReserve = 64.dp
 
-/** The speed ruler as a sheet, for the controls on the video and fullscreen (the playback pill shows it inside the bar). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SpeedSheet(state: PlayerState, onDismiss: () -> Unit) {
@@ -2178,7 +2064,7 @@ fun SpeedSheet(state: PlayerState, onDismiss: () -> Unit) {
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = c.surfaceContainerLow,
     ) {
-        // Scrolls: in fullscreen (landscape) the sheet is short.
+
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             Text(
                 stringResource(R.string.video_speed),
@@ -2225,13 +2111,6 @@ internal fun QualityRow(title: String, subtitle: String?, selected: Boolean, onC
 
 private enum class WebFallbackState { TryingEmbed, TryingMobile, Playing, NeedsLogin }
 
-/**
- * What went wrong, over the video, with Try again. When YouTube's anonymous bot check
- * ([PlayerState.botCheck]) refuses the native stream request on the current IP, YooTube first
- * tries in-app WebView playback silently (a properly originated IFrame API embed to avoid
- * Error 152-4, then `m.youtube.com/watch?v=`). If the video genuinely requires login on this IP,
- * it cleanly destroys the WebView and shows "Sign in to watch this video." with a Sign in button.
- */
 @Composable
 internal fun BoxScope.ErrorPanel(message: String, state: PlayerState, onCollapse: () -> Unit) {
     val videoId = state.current?.id?.takeIf { it.isNotBlank() }
@@ -2281,15 +2160,6 @@ internal fun BoxScope.ErrorPanel(message: String, state: PlayerState, onCollapse
     }
 }
 
-/**
- * Two-stage in-app YouTube WebView player used when InnerTube VISIONOS hits YouTube's IP bot check.
- * - Stage 1 (signed out): official YouTube IFrame API loaded with `loadDataWithBaseURL("https://<package>")`
- *   and `strict-origin-when-cross-origin` so it avoids WebView embed Error 152-4 and can run YouTube's
- *   JS player without requiring login whenever YouTube allows embedded playback.
- * - Stage 2 (fallback / signed in): `m.youtube.com/watch?v=` with synced account cookies when signed in.
- *   If YouTube still explicitly demands sign-in, calls [onNeedsLogin] so the WebView is torn down and
- *   replaced by YooTube's clean login prompt.
- */
 @android.annotation.SuppressLint("SetJavaScriptEnabled")
 @Composable
 private fun EmbeddedYouTubePlayer(
@@ -2564,15 +2434,8 @@ private fun EmbeddedYouTubePlayer(
     }
 }
 
-/** A burst stays open this long after its last tap; further taps on that side add to it. */
 private const val SeekBurstWindowMs = 600L
 
-/**
- * Double-tap seek feedback: a glass pill at 22% / 78% across the video with the rewind /
- * fast-forward glyph and the burst's running total. Springs in; every tap ([taps] changes)
- * squishes it, dashes the glyph the way it seeks and throws sparks (the like Pop's burst).
- * Reduced motion: fade only.
- */
 @Composable
 private fun SeekBurstPill(side: Int, seconds: Int, taps: Int, active: Boolean, fullscreen: Boolean) {
     val reduced = rememberReducedMotion()
@@ -2589,7 +2452,7 @@ private fun SeekBurstPill(side: Int, seconds: Int, taps: Int, active: Boolean, f
     val squishX = remember { Animatable(1f) }
     val squishY = remember { Animatable(1f) }
     val dash = remember { Animatable(0f) }
-    val sparks = remember { Animatable(1f) } // 0→1 = sparks flying; 1 = none
+    val sparks = remember { Animatable(1f) }
     LaunchedEffect(taps) {
         if (taps == 0 || reduced) return@LaunchedEffect
         launch { squishX.animateTo(1f, keyframes { durationMillis = 440; 1.14f at 120; 0.96f at 270 }) }
@@ -2616,7 +2479,7 @@ private fun SeekBurstPill(side: Int, seconds: Int, taps: Int, active: Boolean, f
             .drawBehind {
                 val t = sparks.value
                 if (t >= 1f) return@drawBehind
-                // Eight sparks, from just inside the pill out past its edge, fading.
+
                 val reach = size.width / 2f + 16.dp.toPx()
                 for (i in 0 until 8) {
                     val a = (i / 8f + 1f / 16f) * 2f * PI.toFloat()
@@ -2649,22 +2512,12 @@ private fun SeekBurstPill(side: Int, seconds: Int, taps: Int, active: Boolean, f
     }
 }
 
-/**
- * "2× ▸▸" at the top of the video while a finger holds it at [PlaybackSpeed.HOLD]: the double-tap
- * pill's glass, springing in; the glyph keeps dashing forward while held. Reduced motion: fade only.
- */
-/** How much the picture grows to cover a [w]×[h] stage when it's laid out to fit it at [aspect]. */
 private fun fillScale(w: Float, h: Float, aspect: Float): Float {
     if (w <= 0f || h <= 0f || aspect <= 0f) return 1f
     val stage = w / h
     return max(stage / aspect, aspect / stage)
 }
 
-/**
- * Fullscreen picture scale at [zoom] (0 fit, 1 zoom-to-fill, 2 stretch-to-fill), where [fillX]/[fillY]
- * are the stage ÷ picture-box shares: between 1 and 2 the cropped axis eases back to the box's own
- * (the other axis stays filled), so Fill stretches the picture to the screen's shape.
- */
 internal fun fullscreenScale(zoom: Float, fillX: Float, fillY: Float): Size {
     val cover = max(fillX, fillY)
     if (zoom <= 1f) {
@@ -2675,17 +2528,12 @@ internal fun fullscreenScale(zoom: Float, fillX: Float, fillY: Float): Size {
     return Size(cover + (fillX - cover) * t, cover + (fillY - cover) * t)
 }
 
-/** A pinch must change the span by this share to switch zoom (less springs back). */
 private const val ZoomDecide = 0.04f
-/** Past fill (or under the whole picture) a pinch stretches the picture at most this share further. */
+
 private const val ZoomStretch = 0.06f
-/** The release speed handed to the spring is capped (zoom fractions per second), so a wild flick still lands softly. */
+
 private const val ZoomFlingMax = 8f
 
-/**
- * A pinch's scale [raw] (1 = the whole picture, [fill] = filling the stage), with a rubber band past either end:
- * at half the fingers' rate at first, easing off toward [ZoomStretch] more.
- */
 private fun stretched(raw: Float, fill: Float): Float {
     fun give(over: Float) = ZoomStretch * (1f - exp(-over / (2f * ZoomStretch)))
     return when {
@@ -2766,10 +2614,6 @@ private fun FastHoldPill(
     }
 }
 
-/**
- * Play/pause that changes shape with state: a squircle while playing, a circle when
- * paused (Material 3 Expressive shape morph). Shows a spinner while buffering.
- */
 @Composable
 fun MorphPlayButton(
     playing: Boolean,
@@ -2809,11 +2653,6 @@ fun MorphPlayButton(
     }
 }
 
-/**
- * Scrubber: buffered and played tracks, a knob that grows while dragging. Thin and white on
- * the video; the audio-only stage passes its own colors and sizes. With [chapters] (start
- * times) the line has a gap at each chapter, as the portrait playback head does.
- */
 @Composable
 private fun Scrubber(
     segments: List<SponsorBlock.Segment>,
@@ -2842,7 +2681,7 @@ private fun Scrubber(
         modifier = Modifier
             .fillMaxWidth()
             .height(24.dp)
-            // Its own layer, so the chapter gaps can be cut out of the line.
+
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .pointerInput(enabled, durationMs) {
                 if (!enabled || durationMs <= 0) return@pointerInput
@@ -2873,13 +2712,13 @@ private fun Scrubber(
         drawRoundRect(track, Offset(0f, y), Size(size.width, trackH), r)
         drawRoundRect(buffered, Offset(0f, y), Size(size.width * bufferedFraction, trackH), r)
         drawRoundRect(played, Offset(0f, y), Size(size.width * playedFraction, trackH), r)
-        // SponsorBlock segments, in their category colors, over the track.
+
         segments.forEach { seg ->
             val x0 = size.width * (seg.startMs.toFloat() / duration).coerceIn(0f, 1f)
             val x1 = size.width * (seg.endMs.toFloat() / duration).coerceIn(0f, 1f)
             if (x1 > x0) drawRect(seg.category.color, Offset(x0, y), Size(x1 - x0, trackH))
         }
-        // Saved moments sit just above the line; a tap near one lands on it through the normal seek.
+
         moments.forEach { ms ->
             val x = size.width * (ms.toFloat() / duration)
             if (x in 0f..size.width) drawCircle(momentColor, radius = 3.dp.toPx(), center = Offset(x, y - 5.dp.toPx()))
@@ -2892,4 +2731,3 @@ private fun Scrubber(
         drawCircle(played, radius = knobRadius.toPx(), center = Offset(size.width * playedFraction, size.height / 2f))
     }
 }
-

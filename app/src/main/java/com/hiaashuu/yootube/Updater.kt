@@ -70,42 +70,21 @@ import java.io.File
 import java.security.MessageDigest
 import java.util.Locale
 
-/**
- * Self-update from the GitHub releases (issue #13). Once a day the newest release's nbtube.apk is
- * looked up; when it's newer than this build, Home shows an Update button next to the profile
- * picture. Tapping it downloads the APK (checked against GitHub's size and sha256) and hands it to
- * PackageInstaller. The first update asks the user (and Android may first ask to allow installs from
- * nbtube); after that nbtube is its own installer and Android 12+ updates it without a prompt, then a
- * notification says it's done. Nothing newer = nothing shown. On Wi-Fi the APK is fetched ahead, so
- * the tap goes straight to installing. Logs "update check: …" / "update: …".
- *
- * What's new (issue #30): the button opens a sheet with the notes of every release newer than this
- * build (scripts/publish-apk.sh posts each version's CHANGELOG.md section as its release notes), and
- * the sheet's own Update button installs.
- */
 object AppUpdate {
     private const val TAG = "MyTube"
-    /**
-     * Newest first; enough to cover the notes of every release a phone may have skipped.
-     * Empty in a private fork: the upstream releases are signed with another key and would not install.
-     */
-    // Update YOUR_USERNAME to your GitHub username when you publish YooTube.
+
     private const val RELEASES_URL = "https://api.github.com/repos/Hiaashuu/YooTube/releases"
     private const val APK_ASSET = "yootube.apk"
     private const val CHECK_EVERY_MS = 6 * 60 * 60 * 1000L
-    /** A check that failed (offline, rate limit) tries again after this, not a day later. */
+
     private const val RETRY_AFTER_MS = 60 * 60 * 1000L
     private const val KEY_NEXT_CHECK = "next_check"
     private const val KEY_RELEASE = "release"
-    /**
-     * The version that made the last check. A different one (just installed from GitHub, Drive or
-     * adb) checks at once: installing over the app keeps the daily timer, and an install from
-     * Drive showed no Update button until the next day (2026-10-29).
-     */
+
     private const val KEY_CHECKED_BY = "checked_by"
-    /** The version an install was started for: the next start of that version posts "updated". */
+
     private const val KEY_INSTALLING = "installing"
-    /** The install asked the user; Android's own dialog then offers Open, so no notification. */
+
     private const val KEY_PROMPTED = "prompted"
     private const val CHANNEL = "updates"
     internal const val ACTION_RESULT = "com.hiaashuu.yootube.UPDATE_RESULT"
@@ -115,35 +94,32 @@ object AppUpdate {
         val apkUrl: String,
         val size: Long,
         val sha256: String?,
-        /** Newest first: this release's notes and those of the releases between it and this build. */
+
         val notes: List<ReleaseNotes> = emptyList(),
     )
 
-    /** One release's notes as published (markdown); [sections] is what the sheet shows. */
     data class ReleaseNotes(val version: String, val body: String) {
         val sections by lazy { parseNotes(body) }
     }
 
-    /** "New" / "Fixed" / … (null before any heading) and its bullet points. */
     data class NoteSection(val title: String?, val items: List<String>)
 
     enum class Phase { Ready, Downloading, Installing, Failed }
 
-    /** The newer release, or null when this build is the newest (then nothing is shown). */
     var available by mutableStateOf<Release?>(null)
         private set
     var phase by mutableStateOf(Phase.Ready)
         private set
-    /** Download progress 0…1 (written from the download thread). */
+
     var progress by mutableFloatStateOf(0f)
         private set
-    /** A check is on its way (Settings › About shows it). */
+
     var checking by mutableStateOf(false)
         private set
-    /** A ready update installs by itself when the app is left (Settings › About). */
+
     var auto by mutableStateOf(true)
         private set
-    /** The button pops in only the first time it shows in this process. */
+
     internal var announced = false
 
     private lateinit var app: Context
@@ -151,17 +127,16 @@ object AppUpdate {
     private val scope = MainScope()
     private var download: Deferred<File?>? = null
     private var downloadVersion: String? = null
-    /** Sent to "Install unknown apps"; the install carries on when the window comes back. */
+
     private var awaitingPermission = false
 
     fun init(context: Context) {
         app = context.applicationContext
         prefs = app.getSharedPreferences("update", Context.MODE_PRIVATE)
         auto = prefs.getBoolean("auto", true)
-        // Shown straight away from the last check; the daily check corrects it.
+
         available = savedRelease()?.takeIf { isNewer(it.version) }
-        // An installed update leaves its APK behind; keep only the one still to install.
-        // Disk listing and deletion run off the main thread so startup stays light.
+
         scope.launch(Dispatchers.IO) {
             runCatching {
                 val keepName = available?.let { "yootube-${it.version}.apk" }
@@ -170,10 +145,8 @@ object AppUpdate {
         }
     }
 
-    /** Called whenever a window comes to the front; looks GitHub up at most once a day, and on a new version's first start. */
     fun checkIfDue() = check(force = false)
 
-    /** Settings › About's tap: looks GitHub up now, whenever the last check was. */
     fun checkNow() = check(force = true)
 
     private fun check(force: Boolean) {
@@ -208,11 +181,6 @@ object AppUpdate {
         prefs.edit().putBoolean("auto", value).apply()
     }
 
-    /**
-     * Called as the app is left (MainActivity.onStop): a newer release that's already there installs without a
-     * tap. Never while the engine is playing (the install would cut the sound off), never without the unknown-apps
-     * permission (that page would open over Home), and never on a metered connection (the download waits for Wi-Fi).
-     */
     fun installIfDue(context: Context) {
         if (!auto) return
         if (available == null || phase == Phase.Downloading || phase == Phase.Installing) return
@@ -222,7 +190,6 @@ object AppUpdate {
         install(context)
     }
 
-    /** The What's new sheet's Update button. */
     fun install(context: Context) {
         val release = available ?: return
         if (phase == Phase.Downloading || phase == Phase.Installing) return
@@ -246,14 +213,12 @@ object AppUpdate {
         }
     }
 
-    /** Back from "Install unknown apps": install if it was allowed, else the button waits again. */
     fun onWindowResumed(context: Context) {
         if (!awaitingPermission) return
         awaitingPermission = false
         if (app.packageManager.canRequestPackageInstalls()) install(context)
     }
 
-    /** PackageInstaller's answer to [commit] (via [UpdateReceiver]). */
     internal fun onInstallResult(context: Context, intent: Intent) {
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
         when (status) {
@@ -267,8 +232,8 @@ object AppUpdate {
                 prefs.edit().putBoolean(KEY_PROMPTED, true).apply()
                 context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
-            PackageInstaller.STATUS_SUCCESS -> Unit // this process is replaced; onUpdated runs in the new one
-            PackageInstaller.STATUS_FAILURE_ABORTED -> { // the user said no
+            PackageInstaller.STATUS_SUCCESS -> Unit
+            PackageInstaller.STATUS_FAILURE_ABORTED -> {
                 prefs.edit().remove(KEY_INSTALLING).remove(KEY_PROMPTED).apply()
                 phase = Phase.Ready
             }
@@ -280,13 +245,12 @@ object AppUpdate {
         }
     }
 
-    /** The new version's first start after [commit] installed it. */
     internal fun onUpdated(context: Context) {
         val version = prefs.getString(KEY_INSTALLING, null) ?: return
         val prompted = prefs.getBoolean(KEY_PROMPTED, false)
         prefs.edit().remove(KEY_INSTALLING).remove(KEY_PROMPTED).apply()
         AppLog.i(TAG, "update: now on ${BuildConfig.VERSION_NAME} (installed $version)")
-        // A silent update closed the app with no word; Android's own dialog already offered Open.
+
         if (prompted || !NotificationManagerCompat.from(context).areNotificationsEnabled()) return
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         manager.createNotificationChannel(NotificationChannel(CHANNEL, str(R.string.app_update_channel), NotificationManager.IMPORTANCE_DEFAULT))
@@ -314,10 +278,6 @@ object AppUpdate {
         }
     }
 
-    /**
-     * The releases list → the newest published release with a nbtube.apk, carrying the notes of every
-     * release newer than [current] up to it (a phone that skipped versions sees all of their changes).
-     */
     internal fun parseReleases(json: JSONArray, current: String): Release? {
         val published = (0 until json.length()).map { json.getJSONObject(it) }
             .filter { !it.optBoolean("draft") && !it.optBoolean("prerelease") }
@@ -331,7 +291,6 @@ object AppUpdate {
         return latest.copy(notes = notes)
     }
 
-    /** The latest-release JSON → its nbtube.apk, or null when it has none. */
     internal fun parseRelease(json: JSONObject): Release? {
         val version = json.optString("tag_name").removePrefix("v").ifBlank { return null }
         val assets = json.optJSONArray("assets") ?: return null
@@ -346,11 +305,6 @@ object AppUpdate {
         )
     }
 
-    /**
-     * A release body → its sections: "### New" headings and "- " bullets (a bullet's indented next lines
-     * join it). Everything after a "---" line is for the web page (install help), and so is any loose
-     * paragraph; bold, code and links keep only their text.
-     */
     internal fun parseNotes(body: String): List<NoteSection> {
         val sections = mutableListOf<NoteSection>()
         var title: String? = null
@@ -377,7 +331,6 @@ object AppUpdate {
         .replace(Regex("""\*\*(.+?)\*\*"""), "$1")
         .replace(Regex("""`([^`]+)`"""), "$1")
 
-    /** "0.5.55" vs "0.5.54" → positive; missing parts count as 0. */
     internal fun compareVersions(a: String, b: String): Int {
         val x = a.split('.').map { it.toIntOrNull() ?: 0 }
         val y = b.split('.').map { it.toIntOrNull() ?: 0 }
@@ -392,7 +345,6 @@ object AppUpdate {
 
     private fun metered() = app.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered != false
 
-    /** The APK on disk, downloading it once; a tap during a Wi-Fi prefetch waits for that one. */
     private fun apkFor(release: Release): Deferred<File?> {
         download?.takeIf { it.isActive && downloadVersion == release.version }?.let { return it }
         downloadVersion = release.version
@@ -444,7 +396,7 @@ object AppUpdate {
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(app.packageName)
             setSize(apk.length())
-            // Once nbtube installed itself, Android 12+ lets it update without asking.
+
             if (Build.VERSION.SDK_INT >= 31) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         }
         val id = installer.createSession(params)
@@ -456,7 +408,7 @@ object AppUpdate {
             }
             prefs.edit().putString(KEY_INSTALLING, release.version).putBoolean(KEY_PROMPTED, false).commit()
             val result = Intent(app, UpdateReceiver::class.java).setAction(ACTION_RESULT)
-            // Mutable: PackageInstaller fills in the status extras.
+
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
             AppLog.i(TAG, "update: installing ${release.version}")
             session.commit(PendingIntent.getBroadcast(app, id, result, flags).intentSender)
@@ -498,7 +450,6 @@ object AppUpdate {
     private fun ByteArray.hex() = joinToString("") { "%02x".format(it) }
 }
 
-/** PackageInstaller results, and the first start of a freshly installed version. */
 class UpdateReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
@@ -508,10 +459,6 @@ class UpdateReceiver : BroadcastReceiver() {
     }
 }
 
-/**
- * The header's Update pill, beside the profile picture; absent when there's nothing newer. A tap opens
- * [WhatsNewSheet]. While downloading it fills left to right with the percentage; "Retry" after a failure.
- */
 @Composable
 fun UpdateAction() {
     val release = AppUpdate.available ?: return
@@ -572,12 +519,6 @@ fun UpdateAction() {
     if (sheet) WhatsNewSheet(release, onDismiss = { sheet = false })
 }
 
-/**
- * What's new (issue #30): the notes of every release since this build, newest first (each under its
- * version when there are several), and the Update button under them, pinned while the notes scroll.
- * The button fills with the download and stays here through Installing; a silent update just closes
- * the app.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun WhatsNewSheet(release: AppUpdate.Release, onDismiss: () -> Unit) {
@@ -660,7 +601,7 @@ private fun NoteSectionBlock(section: AppUpdate.NoteSection) {
         section.title?.let { Text(it, color = c.onSurfaceVariant, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
         section.items.forEach { item ->
             Row {
-                // The dot sits on the first line's middle (15 sp text on 21 sp lines).
+
                 Box(Modifier.padding(top = 8.dp, end = 12.dp).size(5.dp).clip(CircleShape).background(c.primary))
                 Text(item, fontSize = 15.sp, lineHeight = 21.sp, modifier = Modifier.weight(1f))
             }

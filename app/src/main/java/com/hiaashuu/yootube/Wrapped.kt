@@ -107,10 +107,9 @@ import java.time.format.TextStyle
 import java.util.Date
 import java.util.Locale
 
-/** A video played on this phone, logged when it opens (not when it finishes). */
 data class Played(
     val id: String, val title: String, val channel: String, val seconds: Long, val day: Long,
-    /** Hour of day 0–23 when it opened; -1 when unknown. */
+
     val hour: Int = -1,
     val avatar: String? = null,
 )
@@ -131,9 +130,9 @@ data class YearSnapshot(
 
 data class WrappedSummary(
     val plays: Int, val minutes: Long, val days: Int, val top: List<TopChannel>,
-    /** Seconds watched in each hour of the day, 0–23 (from plays on this phone). */
+
     val hours: List<Long> = List(24) { 0L },
-    /** Longest run of consecutive active days on this phone. */
+
     val streak: Int = 0,
     val topDay: DayStat? = null,
     val topMonth: MonthStat? = null,
@@ -142,10 +141,6 @@ data class WrappedSummary(
     val youtubePlays: Int = 0,
 )
 
-/**
- * Private watching stats. Local plays are kept on the phone; when signed in the Recap also folds in the
- * account's YouTube watch history, whose latest fetch is cached on disk so the screen opens at once.
- */
 object Wrapped {
     private const val MAX = 1_500
     private var prefs: SharedPreferences? = null
@@ -209,7 +204,6 @@ object Wrapped {
         persist()
     }
 
-    /** The player's details carry the channel's photo after the play is logged; keep it for the ranking. */
     fun rememberAvatar(channel: String, avatar: String?) {
         if (GuestMode.active || channel.isBlank() || avatar.isNullOrBlank() || channelAvatars[channel] == avatar) return
         channelAvatars[channel] = avatar
@@ -220,7 +214,6 @@ object Wrapped {
         if (changed) persist() else persistAvatars()
     }
 
-    /** Dec 1–31: the yearly Recap is on offer. */
     fun recapAvailable(now: LocalDate = LocalDate.now()) = now.monthValue == 12
 
     fun recapYear(now: LocalDate = LocalDate.now()): Int? = if (recapAvailable(now)) now.year else null
@@ -232,7 +225,6 @@ object Wrapped {
         if (WatchedStore.watched(p.id)) p.seconds.coerceAtLeast(0L)
         else (ResumeStore.positions[p.id]?.first ?: 0L).let { ms -> (ms / 1000).coerceIn(0L, p.seconds.coerceAtLeast(0L)) }
 
-    /** Earlier years kept on this phone (YouTube history has no dates), newest first. */
     fun timeMachine(year: Int = LocalDate.now().year): List<YearSnapshot> =
         timeMachine(plays, year) { localWatchSeconds(it) }
 
@@ -253,7 +245,6 @@ object Wrapped {
             )
         }
 
-    /** Last YouTube history kept for [accountId], so the next open is instant while it refreshes behind. */
     fun cachedHistory(accountId: String?): List<Played> {
         if (accountId.isNullOrBlank()) return emptyList()
         return runCatching {
@@ -285,8 +276,7 @@ object Wrapped {
         local: List<Played>, year: Int, history: List<Played> = emptyList(),
         localSeconds: (Played) -> Long = { it.seconds },
     ): WrappedSummary {
-        // Every play on this phone counts (a rewatch is another view); YouTube history is folded in
-        // once per video, replacing the local estimate with YouTube's watched percentage when present.
+
         val localYear = local.filter { it.day >= 0 && LocalDate.ofEpochDay(it.day).year == year }
         val historyById = LinkedHashMap<String, Played>()
         history.filter { it.id.isNotBlank() }.forEach { h ->
@@ -341,7 +331,6 @@ object Wrapped {
         "parte","siguiente","nuevo","nueva","mejor","mejores","oficial","capitulo","capítulo","episodio","temporada",
     )
 
-    /** Topic-like words repeated across watched titles, weighted by watch time. */
     private fun topicsOf(entries: List<Played>): List<TopicStat> {
         val totals = HashMap<String, Long>()
         entries.filter { it.seconds > 0 && it.title.isNotBlank() }.forEach { p ->
@@ -362,7 +351,6 @@ object Wrapped {
         else duration
 }
 
-// Recap's palette: YouTube's black, white and red, the same on any theme.
 private val RecapBlack = Color(0xFF0F0F0F)
 private val RecapSurface = Color(0xFF1F1F1F)
 private val RecapRed = Color(0xFFFF0000)
@@ -374,7 +362,6 @@ private enum class RecapSlide { Cover, Minutes, Videos, Channels, Topics, TimeMa
 
 private const val BarDurationMs = 6_000
 
-/** December's Library banner: a bold black-and-red doorway into the yearly {year} Recap. */
 @Composable
 fun WrappedBanner(year: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
@@ -415,7 +402,6 @@ fun WrappedBanner(year: Int, onClick: () -> Unit, modifier: Modifier = Modifier)
     }
 }
 
-/** Full-screen story: one bold slide per page, swipe or tap Next; everything can be shared as an image. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun WrappedScreen(year: Int, onDismiss: () -> Unit) {
@@ -451,7 +437,7 @@ fun WrappedScreen(year: Int, onDismiss: () -> Unit) {
             if (page.isNotEmpty()) {
                 val converted = Wrapped.historyPlayed(page)
                 collected += converted
-                // Keep the cached full year on screen while refreshing: only a cache-less first fetch fills in pages.
+
                 if (!hadCache) history = history + converted
             }
             loading = false
@@ -1062,7 +1048,6 @@ private fun TimeMachineSlide(machine: List<YearSnapshot>, active: Boolean) {
     }
 }
 
-/** Entrance for rows and cards: fade and rise from below, staggered a little per [index]. */
 @Composable
 private fun riseIn(active: Boolean, index: Int): Modifier {
     val reduced = rememberReducedMotion()
@@ -1178,7 +1163,6 @@ private fun CountUp(value: Long, fontSize: Int, color: Color, active: Boolean = 
     )
 }
 
-/** Minutes-count fraction at [t] seconds into the 6 s slide: five 1 s rises, four 0.25 s mini-stops. */
 internal fun recapProgress(t: Float): Float {
     if (t <= 0f) return 0f
     if (t >= 6f) return 1f

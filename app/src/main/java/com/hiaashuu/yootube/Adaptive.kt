@@ -19,26 +19,18 @@ import androidx.compose.ui.unit.dp
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
 
-/**
- * Big screens (the author picked "Rail 3", with the Fold's pages swapped — option B — on 2026-11-02;
- * docs/design/large-screens-rail.html and large-screens-rail3-fold.html). A window [wide] enough
- * gets the tab rail on the left, grids, and the two-pane player. On an open book-style foldable
- * the player splits at the fold ([foldX]); half open on a table ([tabletopY]) the video takes the
- * top half and the controls the bottom half.
- */
 @Immutable
 data class WindowLayout(
-    /** At least [WideWindow] across: the rail, grids, the two-pane player. */
+
     val wide: Boolean = false,
-    /** A fold running top to bottom through a wide window, px from its left edge. */
+
     val foldX: Float? = null,
-    /** Half open with the fold running across the window (tabletop): the fold's top and bottom, px. */
+
     val tabletopY: ClosedFloatingPointRange<Float>? = null,
-    /** An Android TV / Google TV: driven by a remote's D-pad, never touched ([TvPlayer], Tv.kt). */
+
     val tv: Boolean = false,
 )
 
-/** Medium width and up (Material's window size classes): the phone layout stops here. */
 val WideWindow: Dp = 600.dp
 
 val LocalWindowLayout = compositionLocalOf { WindowLayout() }
@@ -64,12 +56,10 @@ fun rememberWindowLayout(activity: Activity): WindowLayout {
     }
 }
 
-/** A television (leanback): Android TV and Google TV both say so in their UI mode. */
 fun Context.isTv(): Boolean =
     (getSystemService(Context.UI_MODE_SERVICE) as UiModeManager).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
         packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
 
-/** The whole screen the window is on, (short side, long side) in px: the same either way round. */
 fun Activity.screenSides(): Pair<Int, Int> {
     val (w, h) = if (Build.VERSION.SDK_INT >= 30) {
         windowManager.maximumWindowMetrics.bounds.let { it.width() to it.height() }
@@ -79,23 +69,13 @@ fun Activity.screenSides(): Pair<Int, Int> {
     return minOf(w, h) to maxOf(w, h)
 }
 
-/** The screen is turned a quarter from its natural way up (the phone held sideways). */
 fun Activity.turnedSideways(): Boolean {
     val rotation = if (Build.VERSION.SDK_INT >= 30) display?.rotation else @Suppress("DEPRECATION") windowManager.defaultDisplay.rotation
     return rotation == Surface.ROTATION_90 || rotation == Surface.ROTATION_270
 }
 
-/**
- * A tablet or an open foldable (the screen's short side is wide-window size) or a TV (540 dp tall, but it
- * never turns): nothing is held portrait. A TV held portrait was pillarboxed to a phone-shaped strip.
- */
 fun Activity.onLargeScreen(): Boolean = isTv() || screenSides().first / resources.displayMetrics.density >= WideWindow.value
 
-/** No more than 4:3 either way round (the Titan 2 Elite is 1080 × 1200, the Ikko Mind One about 1.15): fullscreen keeps the phone upright. */
 val SquareScreenRatio = 4f / 3f
 
-/**
- * A near-square phone (Unihertz Titan, keyboard phones; GitHub #38): turning it sideways gains the
- * video almost nothing, so fullscreen stays upright. The whole screen, so the bars don't count.
- */
 fun Activity.onSquareScreen(): Boolean = screenSides().let { (short, long) -> short > 0 && long <= short * SquareScreenRatio + 0.5f }

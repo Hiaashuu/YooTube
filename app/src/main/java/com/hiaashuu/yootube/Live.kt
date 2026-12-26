@@ -341,7 +341,7 @@ object LiveReminders {
             .putExtra(NewVideos.EXTRA_TITLE, title)
             .putExtra(NewVideos.EXTRA_CHANNEL, channel)
         val notification = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_nbtube)
+            .setSmallIcon(R.drawable.ic_stat_yootube)
             .setContentTitle(str(if (live) R.string.live_reminder_live else R.string.live_reminder_starting, channel.ifBlank { title }))
             .setContentText(title)
             .setShowWhen(true)

@@ -7,10 +7,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONArray
 
-/**
- * What was searched in nbtube, newest first (local only, never sent to the account). A repeat
- * moves to the top; matching ignores case, the latest spelling wins.
- */
 object SearchHistory {
     private const val KEY = "queries"
     private const val MAX = 50
@@ -42,7 +38,6 @@ object SearchHistory {
 
     fun clear() = save(emptyList())
 
-    /** Entries containing [query] (all of them for a blank query). */
     fun matching(query: String): List<String> {
         val q = query.trim()
         return if (q.isEmpty()) entries else entries.filter { it.contains(q, ignoreCase = true) }

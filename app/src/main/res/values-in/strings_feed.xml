@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- ── Your feed: filters for Home and Subscriptions (0.6.0) ─────────────── -->
+
     <string name="feed_title">Feed Anda</string>
-    <!-- The header's filter button (for screen readers). -->
+
     <string name="feed_filters">Filter feed</string>
     <plurals name="feed_hiding">
         <item quantity="other">Menyembunyikan %1$s video saat ini</item>
@@ -12,26 +12,26 @@
     <string name="feed_hide_watched_line">Ditonton sampai selesai di YooTube, atau hampir selesai</string>
     <string name="feed_shorter_than">Sembunyikan video lebih pendek dari</string>
     <string name="feed_off">Nonaktif</string>
-    <!-- "3 min" -->
+
     <string name="feed_minutes">%1$s mnt</string>
     <string name="feed_muted_words">Kata yang dibisukan</string>
     <string name="feed_add">Tambah</string>
     <string name="feed_word_hint">Kata atau frasa</string>
     <string name="feed_add_word">Tambah kata</string>
-    <!-- Remove a muted word or channel (for screen readers). -->
+
     <string name="feed_unmute">Buka blokir %1$s</string>
     <string name="feed_muted_channels">Channel diblokir</string>
     <string name="feed_muted_channels_none">Tekan lama video mana pun untuk memblokir channel-nya</string>
     <string name="feed_subscription_shorts">Shorts dari langganan</string>
     <string name="feed_subscription_shorts_line">Baris Shorts dari langganan Anda di Beranda dan Langganan, meski tab Shorts nonaktif</string>
-    <!-- Long-press menu row, and its note. -->
+
     <string name="feed_mute_channel">Blokir channel ini</string>
     <string name="feed_muted">%1$s diblokir</string>
     <string name="feed_filtered_out_title">Semua di sini terfilter</string>
     <string name="feed_filtered_out_body">Filter Anda menyembunyikan semua video yang dimuat sejauh ini.</string>
     <string name="feed_edit_filters">Edit filter</string>
     <string name="feed_load_more">Muat lebih banyak</string>
-    <!-- ── Subscription groups ── -->
+
     <string name="feed_group_all">Semua</string>
     <string name="feed_group_add">Grup</string>
     <string name="feed_group_new">Grup baru</string>
@@ -47,7 +47,7 @@
     <string name="feed_unwatched_only">Belum ditonton saja</string>
     <string name="feed_group_empty_title">Tidak ada yang baru di %1$s</string>
     <string name="feed_group_empty_body">Belum ada video dari channel ini di unggahan yang dimuat sejauh ini.</string>
-    <!-- ── Watch later by length ── -->
+
     <string name="feed_wl_any">Durasi apa pun</string>
     <string name="feed_wl_under10">Di bawah 10 mnt</string>
     <string name="feed_wl_10to30">10–30 mnt</string>

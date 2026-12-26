@@ -66,7 +66,6 @@ private fun sharePlainText(context: Context, text: String, title: String) {
     context.startActivity(android.content.Intent.createChooser(send, title))
 }
 
-/** Library entry into local Focus Trails. */
 @Composable
 fun TrailsTile(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
@@ -117,11 +116,6 @@ internal fun trailLevelLabel(level: TrailLevel): String = stringResource(
 
 private data class StepEdit(val trailId: String, val videoId: String, val why: Boolean, val initial: String)
 
-/**
- * Focus Trails: create manual learning paths, add videos from any video menu, set level,
- * explain why each video is included, take notes, mark progress, reorder or remove steps,
- * export as text and delete trails. Stored only on this phone.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TrailsSheet(
@@ -481,10 +475,6 @@ private fun TrailField(value: String, onChange: (String) -> Unit, hint: String) 
     }
 }
 
-/**
- * Adds one video to an existing trail or creates a new trail with it. Opened from any video's
- * long-press menu. Never recommends or auto-classifies: the user writes the trail and reason.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TrailPickerSheet(

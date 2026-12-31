@@ -708,7 +708,7 @@ private fun Results(
             }
             state.loading || state.hasMore -> item {
                 Box(Modifier.fillMaxWidth().padding(28.dp), Alignment.Center) {
-                    CircularProgressIndicator(color = c.primary, strokeWidth = 4.dp, modifier = Modifier.size(32.dp))
+                    GoogleExpressiveLoadingIndicator(size = 52.dp, contained = true)
                 }
             }
         }

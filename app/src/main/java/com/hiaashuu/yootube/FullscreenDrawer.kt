@@ -107,10 +107,10 @@ fun FullscreenDrawer(state: PlayerState, onDrag: (Float) -> Unit, onDragEnd: (Fl
         if (videos.isEmpty()) {
             Box(Modifier.fillMaxWidth().height(120.dp), Alignment.Center) {
                 when {
-                    current == DrawerTab.More && state.relatedLoading -> androidx.compose.material3.CircularProgressIndicator(
+                    current == DrawerTab.More && state.relatedLoading -> GoogleExpressiveLoadingIndicator(
+                        size = 34.dp,
+                        contained = false,
                         color = MaterialTheme.colorScheme.primary,
-                        strokeWidth = 3.dp,
-                        modifier = Modifier.size(28.dp),
                     )
                     current == DrawerTab.More && state.relatedError != null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(

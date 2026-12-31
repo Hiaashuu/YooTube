@@ -507,7 +507,7 @@ private fun WrappedLoading(year: Int) {
                 fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(26.dp))
-            CircularProgressIndicator(color = RecapRed, strokeWidth = 4.dp, modifier = Modifier.size(30.dp))
+            GoogleExpressiveLoadingIndicator(size = 38.dp, contained = false, color = RecapRed)
         }
     }
 }

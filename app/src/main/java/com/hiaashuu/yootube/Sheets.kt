@@ -147,77 +147,114 @@ fun VideoOptionsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = c.surfaceContainerLow,
     ) {
-        Row(Modifier.padding(horizontal = 20.dp).padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Thumbnail(video.thumbnail, Modifier.width(112.dp).aspectRatio(16f / 9f), radius = 14)
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(video.title, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(video.channel, color = c.onSurfaceVariant, fontSize = 13.sp, maxLines = 1)
-            }
-        }
-
-        if (!video.upcoming) {
-            OptionRow(Icons.Rounded.PlaylistPlay, stringResource(R.string.ui_play_next)) { player.playNext(video); onDismiss() }
-            OptionRow(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(R.string.ui_add_to_queue)) { player.addToQueue(video); onDismiss() }
-        }
-        if (Account.signedIn && !GuestMode.active) {
-            OptionRow(Icons.Rounded.WatchLater, stringResource(R.string.ui_save_to_watch_later)) { player.saveToWatchLater(video); onDismiss() }
-        }
-        if (!GuestMode.active) OptionRow(Icons.Rounded.LibraryAdd, stringResource(R.string.ui_save_to_playlist)) { onDismiss(); player.openPlaylists(video) }
-        if (!GuestMode.active && onAddToTrail != null) OptionRow(Icons.Rounded.Toc, stringResource(R.string.trail_add_action)) { onAddToTrail(video) }
-        if (!video.live && !video.upcoming) OptionRow(Icons.Rounded.Download, stringResource(if (Downloads.isReady(video.id)) R.string.dl_action_done else R.string.dl_action)) {
-            onDismiss(); player.downloadTarget = video
-        }
-
         val watchedLabel = stringResource(if (WatchedStore.watched(video.id)) R.string.ui_mark_unwatched else R.string.ui_mark_watched)
-        OptionRow(if (WatchedStore.watched(video.id)) Icons.Rounded.VisibilityOff else Icons.Rounded.CheckCircle, watchedLabel) {
-            if (WatchedStore.watched(video.id)) {
-                WatchedStore.unmark(video.id)
-                ResumeStore.save(video.id, 0, 1)
-            } else {
-                WatchedStore.mark(video.id)
-                ResumeStore.save(video.id, Long.MAX_VALUE, Long.MAX_VALUE)
+        val actions = buildList<Triple<ImageVector, String, () -> Unit>> {
+            if (!video.upcoming) {
+                add(Triple(Icons.Rounded.PlaylistPlay, stringResource(R.string.ui_play_next)) { player.playNext(video); onDismiss() })
+                add(Triple(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(R.string.ui_add_to_queue)) { player.addToQueue(video); onDismiss() })
             }
-            player.actionMessage = watchedLabel
-            onDismiss()
-        }
-        remove?.let { (label, action) -> OptionRow(Icons.Rounded.Delete, label) { onDismiss(); action() } }
-        OptionRow(Icons.Rounded.Share, stringResource(R.string.ui_share)) {
-            shareLink(context, "https://youtu.be/${video.id}", video.title)
-            onDismiss()
-        }
-        OptionRow(Icons.Rounded.OpenInNew, stringResource(R.string.video_open_in_youtube)) {
-            onDismiss()
-            context.openOrSay(Intent(Intent.ACTION_VIEW, Uri.parse(YouTube.watchUrl(video.id)))) { player.actionMessage = it }
-        }
-
-        if (video.channelId() != null && FeedFilters.mutedChannels.none { it.id == video.channelId() }) {
-            OptionRow(Icons.Rounded.Block, stringResource(R.string.feed_mute_channel)) {
+            if (Account.signedIn && !GuestMode.active) {
+                add(Triple(Icons.Rounded.WatchLater, stringResource(R.string.ui_save_to_watch_later)) { player.saveToWatchLater(video); onDismiss() })
+            }
+            if (!GuestMode.active) add(Triple(Icons.Rounded.LibraryAdd, stringResource(R.string.ui_save_to_playlist)) { onDismiss(); player.openPlaylists(video) })
+            if (!GuestMode.active && onAddToTrail != null) add(Triple(Icons.Rounded.Toc, stringResource(R.string.trail_add_action)) { onAddToTrail(video) })
+            if (!video.live && !video.upcoming) {
+                add(Triple(Icons.Rounded.Download, stringResource(if (Downloads.isReady(video.id)) R.string.dl_action_done else R.string.dl_action)) {
+                    onDismiss(); player.downloadTarget = video
+                })
+            }
+            add(Triple(if (WatchedStore.watched(video.id)) Icons.Rounded.VisibilityOff else Icons.Rounded.CheckCircle, watchedLabel) {
+                if (WatchedStore.watched(video.id)) {
+                    WatchedStore.unmark(video.id)
+                    ResumeStore.save(video.id, 0, 1)
+                } else {
+                    WatchedStore.mark(video.id)
+                    ResumeStore.save(video.id, Long.MAX_VALUE, Long.MAX_VALUE)
+                }
+                player.actionMessage = watchedLabel
                 onDismiss()
-                FeedFilters.muteChannelOf(video)?.let { ref ->
-                    val message = str(R.string.feed_muted, ref.name.ifBlank { video.channel })
-                    player.actionMessage = message
-                    player.actionUndo = message to { FeedFilters.unmute(ref) }
+            })
+            remove?.let { (label, action) -> add(Triple(Icons.Rounded.Delete, label) { onDismiss(); action() }) }
+            add(Triple(Icons.Rounded.Share, stringResource(R.string.ui_share)) {
+                shareLink(context, "https://youtu.be/${video.id}", video.title)
+                onDismiss()
+            })
+            add(Triple(Icons.Rounded.OpenInNew, stringResource(R.string.video_open_in_youtube)) {
+                onDismiss()
+                context.openOrSay(Intent(Intent.ACTION_VIEW, Uri.parse(YouTube.watchUrl(video.id)))) { player.actionMessage = it }
+            })
+            if (video.channelId() != null && FeedFilters.mutedChannels.none { it.id == video.channelId() }) {
+                add(Triple(Icons.Rounded.Block, stringResource(R.string.feed_mute_channel)) {
+                    onDismiss()
+                    FeedFilters.muteChannelOf(video)?.let { ref ->
+                        val message = str(R.string.feed_muted, ref.name.ifBlank { video.channel })
+                        player.actionMessage = message
+                        player.actionUndo = message to { FeedFilters.unmute(ref) }
+                    }
+                })
+            }
+            val channelId = video.channelId()
+            if (channelId != null && FeedFilters.snoozedChannel(channelId) == null) {
+                add(Triple(Icons.Rounded.Schedule, stringResource(R.string.feed_snooze)) {
+                    onDismiss()
+                    FeedFilters.snoozeChannel(ChannelRef(channelId, video.channel, video.avatar))?.let { ref ->
+                        val message = str(R.string.feed_snoozed, ref.name.ifBlank { video.channel })
+                        player.actionMessage = message
+                        player.actionUndo = message to { FeedFilters.unsnooze(ref) }
+                    }
+                })
+            }
+            add(Triple(Icons.Rounded.DoNotDisturbOn, stringResource(R.string.ui_not_interested)) { player.notInterested(video); onDismiss() })
+            add(Triple(Icons.Rounded.RemoveCircleOutline, stringResource(R.string.ui_dont_recommend_channel)) { player.dontRecommendChannel(video); onDismiss() })
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 20.dp)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp)
+                    .padding(bottom = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Thumbnail(video.thumbnail, Modifier.width(112.dp).aspectRatio(16f / 9f), radius = 16)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        video.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        video.channel,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = c.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                actions.forEachIndexed { idx, (icon, label, onClick) ->
+                    OptionRow(
+                        icon = icon,
+                        label = label,
+                        position = cardPositionOf(idx, actions.size),
+                        onClick = onClick,
+                    )
                 }
             }
         }
-        val channelId = video.channelId()
-        if (channelId != null && FeedFilters.snoozedChannel(channelId) == null) {
-            OptionRow(Icons.Rounded.Schedule, stringResource(R.string.feed_snooze)) {
-                onDismiss()
-                FeedFilters.snoozeChannel(ChannelRef(channelId, video.channel, video.avatar))?.let { ref ->
-                    val message = str(R.string.feed_snoozed, ref.name.ifBlank { video.channel })
-                    player.actionMessage = message
-                    player.actionUndo = message to { FeedFilters.unsnooze(ref) }
-                }
-            }
-        }
-
-        OptionRow(Icons.Rounded.DoNotDisturbOn, stringResource(R.string.ui_not_interested)) { player.notInterested(video); onDismiss() }
-        OptionRow(Icons.Rounded.RemoveCircleOutline, stringResource(R.string.ui_dont_recommend_channel)) { player.dontRecommendChannel(video); onDismiss() }
-        Spacer(Modifier.height(24.dp))
     }
 }
 
@@ -256,7 +293,7 @@ fun SaveToPlaylistSheet(player: PlayerState, video: VideoItem, maxHeight: Dp) {
                     PillButton(stringResource(R.string.ui_try_again), { player.openPlaylists(video) })
                 }
                 choices == null -> Box(Modifier.fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = c.primary, strokeWidth = 4.dp, modifier = Modifier.size(28.dp))
+                    GoogleExpressiveLoadingIndicator(size = 38.dp, contained = true)
                 }
                 else -> {
                     choices.forEach { choice ->
@@ -433,15 +470,40 @@ private fun NewPlaylistRow(onCreate: (title: String, privacy: String) -> Unit) {
 }
 
 @Composable
-private fun OptionRow(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun OptionRow(
+    icon: ImageVector,
+    label: String,
+    position: CardPosition = CardPosition.Single,
+    destructive: Boolean = false,
+    onClick: () -> Unit,
+) {
     val c = MaterialTheme.colorScheme
-    Row(
-        Modifier.fillMaxWidth().pressable(pressedScale = 0.98f, onClick = onClick).padding(horizontal = 24.dp, vertical = 15.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    GroupedCard(
+        position = position,
+        containerColor = c.surfaceContainerHigh,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+        onClick = onClick,
     ) {
-        Icon(icon, null, tint = c.onSurface)
-        Spacer(Modifier.width(18.dp))
-        Text(label, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CircularIconWell(
+                icon = icon,
+                size = 40.dp,
+                iconSize = 20.dp,
+                containerColor = if (destructive) c.errorContainer else c.primaryContainer,
+                contentColor = if (destructive) c.onErrorContainer else c.onPrimaryContainer,
+            )
+            Spacer(Modifier.width(14.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleMedium,
+                color = if (destructive) c.error else c.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

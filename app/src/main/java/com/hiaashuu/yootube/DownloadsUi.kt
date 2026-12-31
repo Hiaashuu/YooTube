@@ -109,12 +109,13 @@ fun DownloadSheet(video: VideoItem, player: PlayerState, onDismiss: () -> Unit) 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = c.surfaceContainerLow,
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-            Text(stringResource(R.string.dl_sheet_title), fontFamily = RoundedHeavy, fontWeight = FontWeight.ExtraBold, fontSize = 21.sp, modifier = Modifier.padding(horizontal = 20.dp))
-            Text(video.title, color = c.onSurfaceVariant, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 2.dp))
-            Text(stringResource(R.string.dl_sheet_line), color = c.onSurfaceVariant, fontSize = 12.5.sp, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 8.dp))
+            Text(stringResource(R.string.dl_sheet_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 20.dp))
+            Text(video.title, color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 2.dp))
+            Text(stringResource(R.string.dl_sheet_line), color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 8.dp))
             if (entry != null) {
                 DownloadStatusCard(entry)
                 SheetButton(
@@ -126,9 +127,9 @@ fun DownloadSheet(video: VideoItem, player: PlayerState, onDismiss: () -> Unit) 
             when {
                 failed -> Text(stringResource(R.string.dl_sheet_unavailable), color = c.onSurfaceVariant, fontSize = 14.sp, modifier = Modifier.padding(20.dp))
                 list == null -> Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(color = c.primary, strokeWidth = 3.dp, modifier = Modifier.size(20.dp))
+                    GoogleExpressiveLoadingIndicator(size = 40.dp, contained = true)
                     Spacer(Modifier.width(12.dp))
-                    Text(stringResource(R.string.dl_sheet_loading), color = c.onSurfaceVariant, fontSize = 14.sp)
+                    Text(stringResource(R.string.dl_sheet_loading), color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                 }
                 else -> {
                     fun size(ch: Downloads.Choice) = ch.bytes.takeIf { it > 0 }

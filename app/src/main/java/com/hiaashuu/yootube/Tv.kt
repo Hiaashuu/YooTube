@@ -195,7 +195,7 @@ fun TvPlayer(state: PlayerState, onClose: () -> Unit, onOpen: (VideoItem) -> Uni
             return@Box
         }
         if (!shown && !state.isPlaying && (state.isBuffering || state.hidesStaleVideo || (state.loading && state.details == null))) {
-            CircularProgressIndicator(color = Color.White, strokeWidth = 4.dp, modifier = Modifier.align(Alignment.Center).size(48.dp))
+            GoogleExpressiveLoadingIndicator(size = 52.dp, contained = false, color = Color.White, modifier = Modifier.align(Alignment.Center))
         }
         SkippedNote(state, Modifier.align(Alignment.TopCenter).padding(top = 24.dp))
 
@@ -385,7 +385,7 @@ private fun BoxScope.TvControls(
             Row(Modifier.padding(horizontal = TvSide).height(MoreLabelHeight), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                 if (related.isNotEmpty()) TvHint("▼", stringResource(R.string.player_more_videos))
                 if (related.isEmpty() && state.relatedLoading && canRecommend) {
-                    CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                    GoogleExpressiveLoadingIndicator(size = 18.dp, contained = false, color = Color.White)
                     TvHint("…", stringResource(R.string.player_more_videos))
                 }
                 TvHint("◀ ▶", stringResource(R.string.tv_hint_seek))
@@ -560,7 +560,7 @@ private fun TvPlayKey(state: PlayerState, enabled: Boolean, modifier: Modifier) 
         contentAlignment = Alignment.Center,
     ) {
         if (state.isBuffering || (state.loading && state.details == null)) {
-            CircularProgressIndicator(color = c.onPrimary, strokeWidth = 3.dp, modifier = Modifier.size(30.dp))
+            GoogleExpressiveLoadingIndicator(size = 32.dp, contained = false, color = c.onPrimary)
         } else {
             Icon(
                 if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,

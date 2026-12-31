@@ -21,15 +21,27 @@ object PlayerFallback {
     fun substitute(url: String, requestBody: ByteArray?, responseBody: String?): String? =
         if (isReel(url)) substituteReel(requestBody, responseBody) else substituteVisionOs(url, requestBody, responseBody)
 
-    private fun substituteVisionOs(url: String, requestBody: ByteArray?, responseBody: String?): String? {
-        val status = runCatching { JSONObject(responseBody.orEmpty()) }.getOrNull()?.optJSONObject("playabilityStatus")
-        if (!isBotCheck(status)) return responseBody
-        val videoId = url.toHttpUrlOrNull()?.queryParameter("id")?.ifBlank { null }
-            ?: runCatching { requestBody?.let { JSONObject(String(it)).optString("videoId") } }.getOrNull()?.ifBlank { null }
-            ?: return responseBody
-        AppLog.w("MyTube", "bot check on VISIONOS for $videoId; retrying with fresh visitorData / session")
-        val fresh = runCatching {
-            Net.client.connectionPool.evictAll()
+    private fun isBotCheck(status: JSONObject?): Boolean {
+        if (status == null) return false
+        val st = status.optString("status")
+        if (st.equals("LOGIN_REQUIRED", ignoreCase = true)) return true
+        if (st.equals("UNPLAYABLE", ignoreCase = true)) {
+            val reason = status.optString("reason")
+            return "bot" in reason || "Sign in" in reason || "confirm" in reason
+        }
+        return false
+    }
+
+    private fun tryFallbackClients(videoId: String, original: JSONObject? = null): JSONObject? {
+        // 1. Try ANDROID_VR (rarely bot-checked, returns direct playable streams)
+        val vr = runCatching { askAndroidVr(videoId, original) }.getOrNull()
+        if (vr?.optJSONObject("playabilityStatus")?.optString("status") == "OK") {
+            AppLog.i("MyTube", "fallback ANDROID_VR succeeded for $videoId")
+            return vr
+        }
+        // 2. Try VISIONOS with fresh visitorData (authed -> unauthed)
+        Net.client.connectionPool.evictAll()
+        val vis = runCatching {
             if (Account.signedIn && !GuestMode.active) {
                 val authed = runCatching { freshAnswer(videoId, authenticated = true) }.getOrNull()
                 if (authed?.optJSONObject("playabilityStatus")?.optString("status") == "OK") authed
@@ -37,14 +49,30 @@ object PlayerFallback {
             } else {
                 freshAnswer(videoId, authenticated = false)
             }
-        }.onFailure { AppLog.w("MyTube", "bot check on VISIONOS for $videoId; fresh retry failed", it) }
-            .getOrNull()
-        val freshStatus = fresh?.optJSONObject("playabilityStatus")
-        if (fresh != null && freshStatus?.optString("status") == "OK") {
-            AppLog.i("MyTube", "bot check on VISIONOS for $videoId recovered")
-            return fresh.toString()
+        }.getOrNull()
+        if (vis?.optJSONObject("playabilityStatus")?.optString("status") == "OK") {
+            AppLog.i("MyTube", "fallback VISIONOS fresh session succeeded for $videoId")
+            return vis
         }
-        AppLog.w("MyTube", "bot check on VISIONOS for $videoId persisted (status=${freshStatus?.optString("status")}); no stream links this time")
+        // 3. Try TVHTML5_SIMPLY_EMBEDDED_PLAYER
+        val tv = runCatching { askTvEmbedded(videoId, original) }.getOrNull()
+        if (tv?.optJSONObject("playabilityStatus")?.optString("status") == "OK") {
+            AppLog.i("MyTube", "fallback TVHTML5_SIMPLY_EMBEDDED_PLAYER succeeded for $videoId")
+            return tv
+        }
+        return null
+    }
+
+    private fun substituteVisionOs(url: String, requestBody: ByteArray?, responseBody: String?): String? {
+        val status = runCatching { JSONObject(responseBody.orEmpty()) }.getOrNull()?.optJSONObject("playabilityStatus")
+        if (!isBotCheck(status)) return responseBody
+        val videoId = url.toHttpUrlOrNull()?.queryParameter("id")?.ifBlank { null }
+            ?: runCatching { requestBody?.let { JSONObject(String(it)).optString("videoId") } }.getOrNull()?.ifBlank { null }
+            ?: return responseBody
+        AppLog.w("MyTube", "playability blocked on VISIONOS for $videoId; trying fallback clients")
+        val fresh = tryFallbackClients(videoId)
+        if (fresh != null) return fresh.toString()
+        AppLog.w("MyTube", "all fallback clients refused $videoId")
         BotCheck.noteRefused(videoId)
         return responseBody
     }
@@ -56,38 +84,21 @@ object PlayerFallback {
         val request = runCatching { JSONObject(String(requestBody)) }.getOrNull() ?: return responseBody
         val player = request.optJSONObject("playerRequest") ?: return responseBody
         val videoId = player.optString("videoId").ifEmpty { return responseBody }
-        var answer = runCatching { ask(player, request.optJSONObject("context")?.optJSONObject("client")) }
-            .onFailure { AppLog.w("MyTube", "bot check on ANDROID for $videoId; VISIONOS request failed", it) }
-            .getOrNull()
-        var status = answer?.optJSONObject("playabilityStatus")?.optString("status")
-        if (status != "OK") {
-            answer = runCatching {
-                Net.client.connectionPool.evictAll()
-                if (Account.signedIn && !GuestMode.active) {
-                    val authed = runCatching { freshAnswer(videoId, authenticated = true) }.getOrNull()
-                    if (authed?.optJSONObject("playabilityStatus")?.optString("status") == "OK") authed
-                    else freshAnswer(videoId, authenticated = false)
-                } else {
-                    freshAnswer(videoId, authenticated = false)
-                }
-            }.onFailure { AppLog.w("MyTube", "bot check on ANDROID for $videoId; fresh VISIONOS request failed", it) }
-                .getOrNull() ?: answer
-            status = answer?.optJSONObject("playabilityStatus")?.optString("status")
+        val origClient = request.optJSONObject("context")?.optJSONObject("client")
+        var answer = runCatching { ask(player, origClient) }.getOrNull()
+        if (answer?.optJSONObject("playabilityStatus")?.optString("status") != "OK") {
+            answer = tryFallbackClients(videoId, origClient) ?: answer
         }
-        if (answer == null || status != "OK") {
-            AppLog.w("MyTube", "bot check on ANDROID for $videoId; VISIONOS said $status too")
+        if (answer == null || answer.optJSONObject("playabilityStatus")?.optString("status") != "OK") {
+            AppLog.w("MyTube", "bot check on ANDROID for $videoId; all fallback clients failed")
             return responseBody
         }
-        AppLog.i("MyTube", "bot check on ANDROID for $videoId; details from VISIONOS instead")
+        AppLog.i("MyTube", "bot check on ANDROID for $videoId; recovered via fallback client")
         answer.optJSONObject("streamingData")?.let { data ->
             listOf("formats", "adaptiveFormats").forEach { key -> data.optJSONArray(key)?.let(::dropUrls) }
         }
         return JSONObject().put("playerResponse", answer).toString()
     }
-
-    private fun isBotCheck(status: JSONObject?): Boolean =
-        status != null && status.optString("status").equals("LOGIN_REQUIRED", ignoreCase = true) &&
-            "a bot" in status.optString("reason")
 
     private fun dropUrls(formats: JSONArray) {
         for (i in 0 until formats.length()) {
@@ -120,6 +131,62 @@ object PlayerFallback {
             JSONObject().put("visitorData", visitorData).put("gl", CountryPreference.resolvedGl),
             authenticated = useAuth,
         )
+    }
+
+    private fun askAndroidVr(videoId: String, original: JSONObject?): JSONObject {
+        val vrVersion = "1.60.19"
+        val vrUa = "com.google.android.apps.youtube.vr.oculus/$vrVersion (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"
+        val client = JSONObject()
+            .put("clientName", "ANDROID_VR")
+            .put("clientVersion", vrVersion)
+            .put("deviceMake", "Oculus")
+            .put("deviceModel", "Quest 3")
+            .put("osName", "Android")
+            .put("osVersion", "12L")
+            .put("androidSdkVersion", 32)
+            .put("hl", original?.optString("hl")?.ifEmpty { null } ?: "en")
+            .put("gl", original?.optString("gl")?.ifEmpty { null } ?: CountryPreference.resolvedGl)
+        val body = JSONObject()
+            .put("context", JSONObject().put("client", client))
+            .put("videoId", videoId)
+            .put("contentCheckOk", true)
+            .put("racyCheckOk", true)
+        val request = okhttp3.Request.Builder()
+            .url("https://www.youtube.com/youtubei/v1/player?prettyPrint=false")
+            .post(body.toString().toRequestBody("application/json".toMediaType()))
+            .header("User-Agent", vrUa)
+            .header("X-YouTube-Client-Name", "28")
+            .header("X-YouTube-Client-Version", vrVersion)
+            .build()
+        Net.extractorClient.newCall(request).execute().use { response ->
+            check(response.isSuccessful) { "HTTP ${response.code}" }
+            return JSONObject(response.body!!.string())
+        }
+    }
+
+    private fun askTvEmbedded(videoId: String, original: JSONObject?): JSONObject {
+        val client = JSONObject()
+            .put("clientName", "TVHTML5_SIMPLY_EMBEDDED_PLAYER")
+            .put("clientVersion", "2.0")
+            .put("hl", original?.optString("hl")?.ifEmpty { null } ?: "en")
+            .put("gl", original?.optString("gl")?.ifEmpty { null } ?: CountryPreference.resolvedGl)
+        val thirdParty = JSONObject().put("embedUrl", "https://www.youtube.com/watch?v=$videoId")
+        val body = JSONObject()
+            .put("context", JSONObject().put("client", client).put("thirdParty", thirdParty))
+            .put("videoId", videoId)
+            .put("contentCheckOk", true)
+            .put("racyCheckOk", true)
+        val request = okhttp3.Request.Builder()
+            .url("https://www.youtube.com/youtubei/v1/player?prettyPrint=false")
+            .post(body.toString().toRequestBody("application/json".toMediaType()))
+            .header("User-Agent", Net.USER_AGENT)
+            .header("X-YouTube-Client-Name", "85")
+            .header("X-YouTube-Client-Version", "2.0")
+            .build()
+        Net.extractorClient.newCall(request).execute().use { response ->
+            check(response.isSuccessful) { "HTTP ${response.code}" }
+            return JSONObject(response.body!!.string())
+        }
     }
 
     private fun ask(player: JSONObject, original: JSONObject?, authenticated: Boolean = false): JSONObject {

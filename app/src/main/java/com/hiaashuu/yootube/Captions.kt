@@ -130,7 +130,8 @@ fun cueIndexAt(cues: List<CaptionCue>, t: Long): Int {
 object Srv3 {
     private val paragraph = Regex("""<p\b([^>]*?)(?:/>|>(.*?)</p>)""", RegexOption.DOT_MATCHES_ALL)
     private val segment = Regex("""<s\b([^>]*?)(?:/>|>(.*?)</s>)""", RegexOption.DOT_MATCHES_ALL)
-    private val attribute = Regex("""([\w:-]+)="([^"]*)"""")    private val lineBreak = Regex("""<br\s*/?>""")
+    private val attribute = Regex("""([\w:-]+)="([^"]*)"""")
+    private val lineBreak = Regex("""<br\s*/?>""")
     private val tag = Regex("<[^>]+>")
     private val entity = Regex("""&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);""")
 

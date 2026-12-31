@@ -605,7 +605,7 @@ fun LiveChatCard(state: LiveChatState, onOpen: () -> Unit) {
         when {
             entry.off -> Text(stringResource(R.string.live_chat_off), color = c.onSurfaceVariant, fontSize = 13.5.sp)
             state.messages.isNotEmpty() -> state.messages.takeLast(2).forEach { ChatLine(it, compact = true) }
-            state.loading -> CircularProgressIndicator(color = c.primary, strokeWidth = 3.dp, modifier = Modifier.size(22.dp))
+            state.loading -> GoogleExpressiveLoadingIndicator(size = 24.dp, contained = false, color = c.primary)
             state.error != null -> Text(state.error.orEmpty(), color = c.onSurfaceVariant, fontSize = 13.5.sp)
             else -> Text(stringResource(R.string.live_chat_waiting), color = c.onSurfaceVariant, fontSize = 13.5.sp)
         }
@@ -644,7 +644,7 @@ fun LiveChatPanel(state: LiveChatState, partialTop: Dp, onClose: () -> Unit) {
                 if (state.messages.isEmpty()) item {
                     Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) {
                         when {
-                            state.loading -> CircularProgressIndicator(color = c.primary, strokeWidth = 3.dp, modifier = Modifier.size(26.dp))
+                            state.loading -> GoogleExpressiveLoadingIndicator(size = 34.dp, contained = true)
                             else -> Text(state.error ?: stringResource(if (entry?.off == true) R.string.live_chat_off else R.string.live_chat_waiting), color = c.onSurfaceVariant, fontSize = 14.sp)
                         }
                     }
@@ -734,7 +734,7 @@ private fun ChatComposer(state: LiveChatState) {
                 Modifier.size(46.dp).pressable(enabled = can) { send() }.clip(CircleShape).background(if (can) c.primary else c.surfaceContainerHighest),
                 contentAlignment = Alignment.Center,
             ) {
-                if (state.sending) CircularProgressIndicator(color = c.onPrimary, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                if (state.sending) GoogleExpressiveLoadingIndicator(size = 20.dp, contained = false, color = c.onPrimary)
                 else Icon(Icons.AutoMirrored.Rounded.Send, stringResource(R.string.live_chat_send), tint = if (can) c.onPrimary else c.onSurfaceVariant, modifier = Modifier.size(20.dp))
             }
         }

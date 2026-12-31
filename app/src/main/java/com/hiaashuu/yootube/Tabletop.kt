@@ -86,7 +86,7 @@ fun TabletopPlayer(player: PlayerState, foldTop: Dp, foldBottom: Dp) {
                 }
                 CaptionLayer(player, bottom = 10.dp)
             }
-            if (player.isBuffering) CircularProgressIndicator(color = DeckInk, strokeWidth = 4.dp, modifier = Modifier.size(40.dp))
+            if (player.isBuffering) GoogleExpressiveLoadingIndicator(size = 46.dp, contained = false, color = DeckInk)
         }
 
         Column(

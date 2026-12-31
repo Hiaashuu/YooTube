@@ -1270,7 +1270,7 @@ private fun BarCaptionsList(bar: PlayerBarState, player: PlayerState, gate: () -
                                 )
                             }
                             Spacer(Modifier.weight(1f))
-                            if (option.busy) CircularProgressIndicator(color = c.primary, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                            if (option.busy) GoogleExpressiveLoadingIndicator(size = 18.dp, contained = false, color = c.primary)
                             else Icon(
                                 Icons.Rounded.Check, if (selected) stringResource(R.string.bar_selected) else null, tint = c.onPrimary,
                                 modifier = Modifier.size(20.dp).graphicsLayer { alpha = if (selected) 1f else 0f },

@@ -117,6 +117,15 @@ object AppUpdate {
     var checking by mutableStateOf(false)
         private set
 
+    var lastError by mutableStateOf<String?>(null)
+        private set
+
+    var latestVersion by mutableStateOf<String?>(null)
+        private set
+
+    var checkedOnce by mutableStateOf(false)
+        private set
+
     var auto by mutableStateOf(true)
         private set
 
@@ -154,16 +163,20 @@ object AppUpdate {
         val newInstall = prefs.getString(KEY_CHECKED_BY, null) != BuildConfig.VERSION_NAME
         if (checking || (!force && !newInstall && System.currentTimeMillis() < prefs.getLong(KEY_NEXT_CHECK, 0L))) return
         checking = true
+        lastError = null
         scope.launch {
             val result = runCatching { withContext(Dispatchers.IO) { fetchLatest() } }
             checking = false
+            checkedOnce = true
             val now = System.currentTimeMillis()
             result.onFailure {
+                lastError = it.message ?: "Failed to reach GitHub"
                 AppLog.w(TAG, "update check failed (${it.message}); trying again in an hour")
                 prefs.edit().putLong(KEY_NEXT_CHECK, now + RETRY_AFTER_MS).putString(KEY_CHECKED_BY, BuildConfig.VERSION_NAME).apply()
                 return@launch
             }
             val latest = result.getOrNull()
+            latestVersion = latest?.version
             prefs.edit().putLong(KEY_NEXT_CHECK, now + CHECK_EVERY_MS).putString(KEY_CHECKED_BY, BuildConfig.VERSION_NAME)
                 .apply { if (latest != null) putString(KEY_RELEASE, latest.toJson()) else remove(KEY_RELEASE) }
                 .apply()
@@ -292,10 +305,12 @@ object AppUpdate {
     }
 
     internal fun parseRelease(json: JSONObject): Release? {
-        val version = json.optString("tag_name").removePrefix("v").ifBlank { return null }
+        val version = json.optString("tag_name").trim().removePrefix("v").removePrefix("V").ifBlank { return null }
         val assets = json.optJSONArray("assets") ?: return null
-        val apk = (0 until assets.length()).map { assets.getJSONObject(it) }
-            .firstOrNull { it.optString("name") == APK_ASSET } ?: return null
+        val assetList = (0 until assets.length()).map { assets.getJSONObject(it) }
+        val apk = assetList.firstOrNull { it.optString("name").equals(APK_ASSET, ignoreCase = true) }
+            ?: assetList.firstOrNull { it.optString("name").endsWith(".apk", ignoreCase = true) }
+            ?: return null
         return Release(
             version = version,
             apkUrl = apk.optString("browser_download_url").ifBlank { return null },
@@ -332,8 +347,8 @@ object AppUpdate {
         .replace(Regex("""`([^`]+)`"""), "$1")
 
     internal fun compareVersions(a: String, b: String): Int {
-        val x = a.split('.').map { it.toIntOrNull() ?: 0 }
-        val y = b.split('.').map { it.toIntOrNull() ?: 0 }
+        val x = a.substringBefore("-").split('.').map { it.toIntOrNull() ?: 0 }
+        val y = b.substringBefore("-").split('.').map { it.toIntOrNull() ?: 0 }
         for (i in 0 until maxOf(x.size, y.size)) {
             val d = x.getOrElse(i) { 0 }.compareTo(y.getOrElse(i) { 0 })
             if (d != 0) return d
@@ -528,11 +543,12 @@ internal fun WhatsNewSheet(release: AppUpdate.Release, onDismiss: () -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = c.surfaceContainerLow,
     ) {
         Text(
             stringResource(R.string.app_update_whats_new),
-            fontFamily = RoundedHeavy, fontWeight = FontWeight.ExtraBold, fontSize = 21.sp,
+            style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.padding(horizontal = 24.dp),
         )
         Text(
@@ -540,7 +556,7 @@ internal fun WhatsNewSheet(release: AppUpdate.Release, onDismiss: () -> Unit) {
                 "YooTube ${release.version}",
                 release.size.takeIf { it > 0 }?.let { stringResource(R.string.app_update_size_mb, "%.1f".format(Locale.US, it / 1_048_576.0)) },
             ).joinDots(),
-            color = c.onSurfaceVariant, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 2.dp, bottom = 14.dp),
         )
         Column(
@@ -554,11 +570,18 @@ internal fun WhatsNewSheet(release: AppUpdate.Release, onDismiss: () -> Unit) {
             release.notes.forEach { notes ->
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (several) {
-                        Text(notes.version, color = c.primary, fontFamily = RoundedHeavy, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                        Text(notes.version, color = c.primary, style = MaterialTheme.typography.titleMedium)
                     }
                     notes.sections.forEach { NoteSectionBlock(it) }
                 }
             }
+        }
+        if (phase == AppUpdate.Phase.Downloading) {
+            Spacer(Modifier.height(14.dp))
+            WavyLinearProgressIndicator(
+                progress = AppUpdate.progress,
+                modifier = Modifier.padding(horizontal = 24.dp),
+            )
         }
         Spacer(Modifier.height(18.dp))
         Box(
@@ -584,9 +607,8 @@ internal fun WhatsNewSheet(release: AppUpdate.Release, onDismiss: () -> Unit) {
                     AppUpdate.Phase.Failed -> stringResource(R.string.app_update_try_again)
                 },
                 color = c.onPrimary,
-                fontFamily = RoundedHeavy,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 16.sp,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1,
             )
         }

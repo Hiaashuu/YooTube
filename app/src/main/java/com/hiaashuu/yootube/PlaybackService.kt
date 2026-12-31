@@ -15,6 +15,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.StreamKey
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.upstream.ParsingLoadable
+import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.Timeline
 import androidx.media3.common.Player
 import androidx.annotation.OptIn
@@ -131,7 +132,36 @@ class PlaybackService : MediaSessionService() {
         widgets = WidgetBridge(this, player)
         UpNextHold.bind(player)
         SleepTimer.bind(player)
-        session = MediaSession.Builder(this, player)
+        val sessionPlayer = object : ForwardingPlayer(player) {
+            private fun canSkipNext(): Boolean =
+                super.hasNextMediaItem() || SessionNextBridge.hasNext()
+
+            override fun getAvailableCommands(): Player.Commands {
+                val base = super.getAvailableCommands()
+                return if (!canSkipNext()) base
+                else base.buildUpon()
+                    .add(Player.COMMAND_SEEK_TO_NEXT)
+                    .add(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
+                    .build()
+            }
+
+            override fun isCommandAvailable(command: Int): Boolean =
+                if ((command == Player.COMMAND_SEEK_TO_NEXT || command == Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM) && canSkipNext()) true
+                else super.isCommandAvailable(command)
+
+            override fun hasNextMediaItem(): Boolean = canSkipNext()
+
+            override fun seekToNext() {
+                if (super.hasNextMediaItem()) super.seekToNext()
+                else SessionNextBridge.triggerNext()
+            }
+
+            override fun seekToNextMediaItem() {
+                if (super.hasNextMediaItem()) super.seekToNextMediaItem()
+                else SessionNextBridge.triggerNext()
+            }
+        }
+        session = MediaSession.Builder(this, sessionPlayer)
             .setSessionActivity(openApp)
             .setCallback(SessionCallback())
             .build()
@@ -234,6 +264,16 @@ object UpNextHold {
     fun setHold(hold: Boolean) {
         held = hold
         main.post { player?.pauseAtEndOfMediaItems = hold }
+    }
+}
+
+object SessionNextBridge {
+    private val main = Handler(Looper.getMainLooper())
+    @Volatile var hasNext: () -> Boolean = { false }
+    @Volatile var onNext: (() -> Unit)? = null
+
+    fun triggerNext() {
+        main.post { onNext?.invoke() }
     }
 }
 

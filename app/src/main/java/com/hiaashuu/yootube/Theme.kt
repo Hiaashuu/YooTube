@@ -10,8 +10,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.LocalRippleConfiguration
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -21,38 +21,144 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalView
-import androidx.core.view.WindowCompat
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.DeviceFontFamilyName
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import kotlin.math.abs
 
+// Semantic & Brand Constants (Part 3.3)
+val StatusRunningGreen = Color(0xFF2E7D32)
+val StatusRunningGreenDark = Color(0xFF81C784)
+val StatusWarningOrange = Color(0xFFED6C02)
+val GoogleBlue = Color(0xFF4285F4)
+val GoogleRed = Color(0xFFEA4335)
+val GoogleYellow = Color(0xFFFBBC04)
+val GoogleGreen = Color(0xFF34A853)
+
+// Theme Enums (Parts 2, 3, 4, 5)
+enum class ThemeMode(val key: String, val label: String) {
+    AUTO("system", "Follow system"),
+    LIGHT("light", "Light mode"),
+    DARK("dark", "Dark mode");
+
+    companion object {
+        fun fromKey(key: String?): ThemeMode = entries.firstOrNull { it.key == key } ?: AUTO
+    }
+}
+
+enum class DynamicPaletteStyle(val label: String, val swatch: Color) {
+    DEFAULT("Default", Color(0xFF6BA8A2)),
+    VIBRANT("Vibrant", Color(0xFF24B59A)),
+    EXPRESSIVE("Expressive", Color(0xFF00BFA5)),
+    MUTED("Muted", Color(0xFF7D9297)),
+    DEEP("Deep", Color(0xFF1565C0)),
+    SUNSET("Sunset", Color(0xFFFF6D3A)),
+    EMERALD("Emerald", Color(0xFF2E7D32)),
+    OCEAN("Ocean", Color(0xFF0288D1)),
+    LAVENDER("Lavender", Color(0xFF5C6BC0)),
+    AMBER("Amber", Color(0xFFFFA000)),
+}
+
+enum class PaletteStyle(
+    val label: String,
+    val primarySeed: Color,
+    val secondarySeed: Color,
+    val tertiarySeed: Color,
+) {
+    DEFAULT_TEAL("Default", Color(0xFF6BA8A2), Color(0xFF849CA8), Color(0xFFA08DBA)),
+    CRIMSON("Crimson", Color(0xFFD32F2F), Color(0xFFE57373), Color(0xFFF48FB1)),
+    RUBY_FLAME("Ruby Flame", Color(0xFFE53935), Color(0xFFFB8C00), Color(0xFFAB47BC)),
+    ROSEWOOD("Rosewood", Color(0xFFC25975), Color(0xFFB87368), Color(0xFF7E5782)),
+    OCEAN_BLUE("Ocean Blue", Color(0xFF1E88E5), Color(0xFF4FC3F7), Color(0xFF5C6BC0)),
+    AMETHYST("Amethyst", Color(0xFF7E57C2), Color(0xFFBA68C8), Color(0xFF5C6BC0)),
+    EMERALD("Emerald", Color(0xFF2E7D32), Color(0xFF66BB6A), Color(0xFF26A69A)),
+    SUNSET_GOLD("Sunset Gold", Color(0xFFF9A825), Color(0xFFD87A38), Color(0xFF8D9E4F)),
+    CYBER_NEON("Cyber Neon", Color(0xFF00BCD4), Color(0xFFFF4081), Color(0xFF7C4DFF)),
+    MONOCHROME("Monochrome", Color(0xFF8E9099), Color(0xFFB0B3BC), Color(0xFF61646B)),
+    TONAL_SPOT("Tonal Spot", Color(0xFF659B95), Color(0xFF7D9297), Color(0xFF8E9AA3)),
+    VIBRANT("Vibrant", Color(0xFF24B59A), Color(0xFF538B93), Color(0xFF7695A3)),
+    EXPRESSIVE("Expressive", Color(0xFFC29058), Color(0xFF669492), Color(0xFF7D949E)),
+    CONTENT("Content", Color(0xFF5BA398), Color(0xFF7F9196), Color(0xFF9B87BA)),
+    RAINBOW("Rainbow", Color(0xFF4CA59C), Color(0xFF7398B5), Color(0xFF938CB2)),
+    FRUIT_SALAD("Fruit Salad", Color(0xFF8FA658), Color(0xFF769D7E), Color(0xFF5F8D86)),
+    CLASSIC("Classic", Color(0xFF3FA398), Color(0xFF6B939D), Color(0xFF8896A3)),
+    CUSTOM("Custom", Color(0xFF6BA8A2), Color(0xFF849CA8), Color(0xFFA08DBA)),
+}
+
+enum class IconVisualStyle(val label: String) {
+    FILLED("Filled"),
+    OUTLINED("Outlined"),
+    TWO_TONE("Two-Tone"),
+}
+
+enum class TwoToneColorMode(val label: String) {
+    MONOCHROME("Monochrome"),
+    UNIFORM("Uniform"),
+    DYNAMIC("Dynamic"),
+}
+
+enum class TitleSizePreset(val label: String, val factor: Float) {
+    DEFAULT("Default", 1.0f),
+    LARGE("Large", 1.14f),
+    OVERSIZED("Oversized", 1.28f),
+}
+
+enum class TextScalePreset(val label: String, val factor: Float) {
+    SMALL("Small", 0.88f),
+    MEDIUM("Medium", 1.0f),
+    LARGE("Large", 1.13f),
+    EXTRA_LARGE("XL", 1.24f),
+}
+
+// Base Typography Tokens (Part 4.1)
+val ExpressiveTypography = Typography(
+    displaySmall = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Black, fontSize = 34.sp, lineHeight = 40.sp, letterSpacing = (-0.5).sp),
+    headlineLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 34.sp, letterSpacing = (-0.25).sp),
+    headlineMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 30.sp),
+    headlineSmall = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 26.sp),
+    titleLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 26.sp),
+    titleMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 22.sp, letterSpacing = 0.1.sp),
+    titleSmall = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.1.sp),
+    bodyLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Normal, fontSize = 15.sp, lineHeight = 22.sp),
+    bodyMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Normal, fontSize = 13.5.sp, lineHeight = 19.sp),
+    labelLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.1.sp),
+    labelMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold, fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 0.4.sp),
+    labelSmall = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold, fontSize = 10.sp, lineHeight = 12.sp, letterSpacing = 1.5.sp),
+)
+
+// Shapes Tokens (Part 4.3)
 val ExpressiveShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(20.dp),
-    large = RoundedCornerShape(28.dp),
-    extraLarge = RoundedCornerShape(32.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(28.dp),
 )
 
 val RoundedHeavy = FontFamily(
@@ -62,516 +168,563 @@ val RoundedHeavy = FontFamily(
     Font(DeviceFontFamilyName("sans-serif"), weight = FontWeight.Bold),
 )
 
-private fun hexToHsl(hex: String): Triple<Float, Float, Float> {
-    var h2 = hex.removePrefix("#")
-    if (h2.length == 3) h2 = h2.map { "$it$it" }.joinToString("")
-    val r = h2.substring(0, 2).toInt(16) / 255f
-    val g = h2.substring(2, 4).toInt(16) / 255f
-    val b = h2.substring(4, 6).toInt(16) / 255f
-    val mx = maxOf(r, g, b); val mn = minOf(r, g, b); val l = (mx + mn) / 2f
-    var h = 0f; var s = 0f; val d = mx - mn
-    if (d != 0f) {
-        s = d / (1 - abs(2 * l - 1))
-        h = when (mx) {
-            r -> (((g - b) / d) % 6)
-            g -> ((b - r) / d + 2)
-            else -> ((r - g) / d + 4)
-        } * 60f
-        if (h < 0) h += 360f
-    }
-    return Triple(h, s * 100f, l * 100f)
+// Typography Modifiers (Part 4.2)
+private fun Typography.withBoldHeaders(): Typography = copy(
+    displaySmall = displaySmall.copy(fontWeight = FontWeight.Black),
+    headlineLarge = headlineLarge.copy(fontWeight = FontWeight.Black),
+    headlineMedium = headlineMedium.copy(fontWeight = FontWeight.Black),
+    titleLarge = titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+    titleMedium = titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+    labelLarge = labelLarge.copy(fontWeight = FontWeight.Bold),
+)
+
+private fun Typography.withOneUiScale(): Typography = copy(
+    headlineLarge = headlineLarge.copy(fontWeight = FontWeight.Black, fontSize = 31.sp, letterSpacing = (-0.01).em),
+    headlineMedium = headlineMedium.copy(fontWeight = FontWeight.Black, fontSize = 27.sp),
+    titleLarge = titleLarge.copy(fontWeight = FontWeight.ExtraBold, fontSize = 22.sp),
+    titleMedium = titleMedium.copy(fontWeight = FontWeight.Bold, fontSize = 17.sp),
+)
+
+private fun Typography.withTitleScale(factor: Float): Typography {
+    if (factor == 1f) return this
+    val mediumFactor = 1f + (factor - 1f) * 0.5f
+    return copy(
+        displaySmall = displaySmall.copy(fontSize = displaySmall.fontSize * factor, lineHeight = displaySmall.lineHeight * factor),
+        headlineLarge = headlineLarge.copy(fontSize = headlineLarge.fontSize * factor, lineHeight = headlineLarge.lineHeight * factor),
+        headlineMedium = headlineMedium.copy(fontSize = headlineMedium.fontSize * factor, lineHeight = headlineMedium.lineHeight * factor),
+        titleLarge = titleLarge.copy(fontSize = titleLarge.fontSize * factor, lineHeight = titleLarge.lineHeight * factor),
+        titleMedium = titleMedium.copy(fontSize = titleMedium.fontSize * mediumFactor, lineHeight = titleMedium.lineHeight * mediumFactor),
+    )
 }
 
-private fun hsl(h: Float, s: Float, l: Float): Color {
-    val sN = s.coerceIn(0f, 100f) / 100f
-    val lN = l.coerceIn(0f, 100f) / 100f
-    val c = (1 - abs(2 * lN - 1)) * sN
-    val x = c * (1 - abs(((h / 60f) % 2) - 1))
-    val m = lN - c / 2
-    val (r, g, b) = when {
-        h < 60 -> Triple(c, x, 0f)
-        h < 120 -> Triple(x, c, 0f)
-        h < 180 -> Triple(0f, c, x)
-        h < 240 -> Triple(0f, x, c)
-        h < 300 -> Triple(x, 0f, c)
-        else -> Triple(c, 0f, x)
-    }
-    return Color((r + m).coerceIn(0f, 1f), (g + m).coerceIn(0f, 1f), (b + m).coerceIn(0f, 1f))
+private fun TextStyle.scaleAll(factor: Float): TextStyle = copy(
+    fontSize = fontSize * factor,
+    lineHeight = if (lineHeight.isSp) lineHeight * factor else lineHeight,
+)
+
+private fun Typography.withTextScale(factor: Float): Typography {
+    if (factor == 1f) return this
+    return copy(
+        displayLarge = displayLarge.scaleAll(factor),
+        displayMedium = displayMedium.scaleAll(factor),
+        displaySmall = displaySmall.scaleAll(factor),
+        headlineLarge = headlineLarge.scaleAll(factor),
+        headlineMedium = headlineMedium.scaleAll(factor),
+        headlineSmall = headlineSmall.scaleAll(factor),
+        titleLarge = titleLarge.scaleAll(factor),
+        titleMedium = titleMedium.scaleAll(factor),
+        titleSmall = titleSmall.scaleAll(factor),
+        bodyLarge = bodyLarge.scaleAll(factor),
+        bodyMedium = bodyMedium.scaleAll(factor),
+        bodySmall = bodySmall.scaleAll(factor),
+        labelLarge = labelLarge.scaleAll(factor),
+        labelMedium = labelMedium.scaleAll(factor),
+        labelSmall = labelSmall.scaleAll(factor),
+    )
 }
+
+fun buildExpressiveTypography(
+    boldHeaders: Boolean,
+    oneUiScale: Boolean,
+    titleScale: TitleSizePreset,
+    textScale: TextScalePreset,
+): Typography {
+    var t = ExpressiveTypography
+    if (boldHeaders) t = t.withBoldHeaders()
+    if (oneUiScale) t = t.withOneUiScale()
+    t = t.withTitleScale(titleScale.factor)
+    t = t.withTextScale(textScale.factor)
+    return t
+}
+
+// Color Conversion Helpers
+private fun colorToHsv(color: Color): FloatArray {
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(color.toArgb(), hsv)
+    return hsv
+}
+
+private fun hsvToColor(h: Float, s: Float, v: Float): Color {
+    val argb = android.graphics.Color.HSVToColor(
+        floatArrayOf(
+            ((h % 360f) + 360f) % 360f,
+            s.coerceIn(0f, 1f),
+            v.coerceIn(0f, 1f),
+        ),
+    )
+    return Color(argb)
+}
+
+private fun guardHue(hue: Float): Float {
+    val h = ((hue % 360f) + 360f) % 360f
+    return if (h in 265f..315f) 205f else h
+}
+
+private fun Color.tuneHsv(
+    fixedHue: Float? = null,
+    hueShift: Float = 0f,
+    satMul: Float = 1f,
+    valMul: Float = 1f,
+): Color {
+    val hsv = colorToHsv(this)
+    val baseHue = fixedHue ?: guardHue(hsv[0] + hueShift)
+    val s = (hsv[1] * satMul).coerceIn(0f, 1f)
+    val v = (hsv[2] * valMul).coerceIn(0f, 1f)
+    return hsvToColor(baseHue, s, v)
+}
+
+fun customPaletteTriple(hue: Float, saturation: Float): Triple<Color, Color, Color> {
+    val h = ((hue % 360f) + 360f) % 360f
+    val s = saturation.coerceIn(0.2f, 1f)
+    val p = Color.hsl(hue = h, saturation = s, lightness = 0.52f)
+    val sec = Color.hsl(hue = (h + 28f) % 360f, saturation = (s * 0.85f).coerceIn(0.05f, 1f), lightness = 0.56f)
+    val tert = Color.hsl(hue = (h + 325f) % 360f, saturation = (s * 0.9f).coerceIn(0.05f, 1f), lightness = 0.58f)
+    return Triple(p, sec, tert)
+}
+
+// Tonal ColorScheme Derivation Formula (Part 3.3)
+fun buildColorSchemeFromTriple(
+    p: Color,
+    s: Color,
+    t: Color,
+    dark: Boolean,
+    tintIntensity: Float = 1f,
+): ColorScheme {
+    val tint = tintIntensity.coerceIn(0f, 1f)
+    return if (dark) {
+        val primary = lerp(p, Color.White, 0.36f)
+        val onPrimary = lerp(p, Color.Black, 0.74f)
+        val primaryContainer = lerp(p, Color.Black, 0.50f)
+        val onPrimaryContainer = lerp(p, Color.White, 0.80f)
+        val secondary = lerp(s, Color.White, 0.34f)
+        val onSecondary = lerp(s, Color.Black, 0.72f)
+        val secondaryContainer = lerp(s, Color.Black, 0.54f)
+        val onSecondaryContainer = lerp(s, Color.White, 0.78f)
+        val tertiary = lerp(t, Color.White, 0.34f)
+        val onTertiary = lerp(t, Color.Black, 0.72f)
+        val tertiaryContainer = lerp(t, Color.Black, 0.52f)
+        val onTertiaryContainer = lerp(t, Color.White, 0.80f)
+        val bg = lerp(Color(0xFF111318), p, 0.04f * tint)
+        darkColorScheme(
+            primary = primary,
+            onPrimary = onPrimary,
+            primaryContainer = primaryContainer,
+            onPrimaryContainer = onPrimaryContainer,
+            inversePrimary = lerp(p, Color.Black, 0.25f),
+            secondary = secondary,
+            onSecondary = onSecondary,
+            secondaryContainer = secondaryContainer,
+            onSecondaryContainer = onSecondaryContainer,
+            tertiary = tertiary,
+            onTertiary = onTertiary,
+            tertiaryContainer = tertiaryContainer,
+            onTertiaryContainer = onTertiaryContainer,
+            background = bg,
+            onBackground = Color(0xFFE5E7EE),
+            surface = bg,
+            onSurface = Color(0xFFE5E7EE),
+            surfaceVariant = lerp(Color(0xFF282C34), p, 0.06f * tint),
+            onSurfaceVariant = Color(0xFFC2C6D2),
+            surfaceTint = primary,
+            inverseSurface = Color(0xFFE5E7EE),
+            inverseOnSurface = Color(0xFF1C1F26),
+            surfaceBright = lerp(Color(0xFF353942), p, 0.06f * tint),
+            surfaceDim = bg,
+            surfaceContainerLowest = lerp(Color(0xFF0C0E12), p, 0.03f * tint),
+            surfaceContainerLow = lerp(Color(0xFF15181C), p, 0.04f * tint),
+            surfaceContainer = lerp(Color(0xFF1B1E23), p, 0.05f * tint),
+            surfaceContainerHigh = lerp(Color(0xFF23272D), p, 0.06f * tint),
+            surfaceContainerHighest = lerp(Color(0xFF2E3238), p, 0.07f * tint),
+            outline = Color(0xFF8C909C),
+            outlineVariant = Color(0xFF424651),
+            error = Color(0xFFFFB4AB),
+            onError = Color(0xFF690005),
+            errorContainer = Color(0xFF93000A),
+            onErrorContainer = Color(0xFFFFDAD6),
+        )
+    } else {
+        val primary = lerp(p, Color.Black, 0.25f)
+        val onPrimary = Color.White
+        val primaryContainer = lerp(p, Color.White, 0.72f)
+        val onPrimaryContainer = lerp(p, Color.Black, 0.75f)
+        val secondary = lerp(s, Color.Black, 0.28f)
+        val onSecondary = Color.White
+        val secondaryContainer = lerp(s, Color.White, 0.74f)
+        val onSecondaryContainer = lerp(s, Color.Black, 0.75f)
+        val tertiary = lerp(t, Color.Black, 0.25f)
+        val onTertiary = Color.White
+        val tertiaryContainer = lerp(t, Color.White, 0.74f)
+        val onTertiaryContainer = lerp(t, Color.Black, 0.75f)
+        val bg = lerp(Color(0xFFF9F9FF), p, 0.04f * tint)
+        lightColorScheme(
+            primary = primary,
+            onPrimary = onPrimary,
+            primaryContainer = primaryContainer,
+            onPrimaryContainer = onPrimaryContainer,
+            inversePrimary = lerp(p, Color.White, 0.36f),
+            secondary = secondary,
+            onSecondary = onSecondary,
+            secondaryContainer = secondaryContainer,
+            onSecondaryContainer = onSecondaryContainer,
+            tertiary = tertiary,
+            onTertiary = onTertiary,
+            tertiaryContainer = tertiaryContainer,
+            onTertiaryContainer = onTertiaryContainer,
+            background = bg,
+            onBackground = Color(0xFF191B22),
+            surface = bg,
+            onSurface = Color(0xFF191B22),
+            surfaceVariant = lerp(Color(0xFFE1E3EC), p, 0.07f * tint),
+            onSurfaceVariant = Color(0xFF454854),
+            surfaceTint = primary,
+            inverseSurface = Color(0xFF2D3038),
+            inverseOnSurface = Color(0xFFF2F3FA),
+            surfaceBright = Color.White,
+            surfaceDim = lerp(Color(0xFFE0E2EB), p, 0.06f * tint),
+            surfaceContainerLowest = Color.White,
+            surfaceContainerLow = lerp(Color(0xFFF5F6FA), p, 0.04f * tint),
+            surfaceContainer = lerp(Color(0xFFEEEFF5), p, 0.05f * tint),
+            surfaceContainerHigh = lerp(Color(0xFFE7E9F0), p, 0.06f * tint),
+            surfaceContainerHighest = lerp(Color(0xFFDFE2EA), p, 0.08f * tint),
+            outline = Color(0xFF747885),
+            outlineVariant = Color(0xFFC4C7D4),
+            error = Color(0xFFB3261E),
+            onError = Color.White,
+            errorContainer = Color(0xFFFFDAD5),
+            onErrorContainer = Color(0xFF410E0B),
+        )
+    }
+}
+
+private fun applyDynamicPaletteStyle(base: ColorScheme, style: DynamicPaletteStyle, dark: Boolean): ColorScheme {
+    if (style == DynamicPaletteStyle.DEFAULT) return base
+    val p = base.primary
+    val s = base.secondary
+    val t = base.tertiary
+    val (np, ns, nt) = when (style) {
+        DynamicPaletteStyle.DEFAULT -> Triple(p, s, t)
+        DynamicPaletteStyle.VIBRANT -> Triple(
+            p.tuneHsv(satMul = 1.40f),
+            s.tuneHsv(satMul = 1.32f),
+            t.tuneHsv(satMul = 1.32f),
+        )
+        DynamicPaletteStyle.EXPRESSIVE -> Triple(
+            p.tuneHsv(fixedHue = 174f, satMul = 1.32f),
+            s.tuneHsv(fixedHue = 198f, satMul = 1.2f),
+            t.tuneHsv(fixedHue = 152f, satMul = 1.2f),
+        )
+        DynamicPaletteStyle.MUTED -> Triple(
+            p.tuneHsv(satMul = 0.60f),
+            s.tuneHsv(satMul = 0.60f),
+            t.tuneHsv(satMul = 0.60f),
+        )
+        DynamicPaletteStyle.DEEP -> Triple(
+            p.tuneHsv(fixedHue = 214f, satMul = 1.32f, valMul = 0.90f),
+            s.tuneHsv(fixedHue = 224f, satMul = 1.2f, valMul = 0.92f),
+            t.tuneHsv(fixedHue = 195f, satMul = 1.2f, valMul = 0.92f),
+        )
+        DynamicPaletteStyle.SUNSET -> Triple(
+            p.tuneHsv(fixedHue = 16f, satMul = 1.40f),
+            s.tuneHsv(fixedHue = 32f, satMul = 1.25f),
+            t.tuneHsv(fixedHue = 350f, satMul = 1.2f),
+        )
+        DynamicPaletteStyle.EMERALD -> Triple(
+            p.tuneHsv(fixedHue = 152f, satMul = 1.2f),
+            s.tuneHsv(fixedHue = 127f, satMul = 1.1f),
+            t.tuneHsv(fixedHue = 176f, satMul = 1.1f),
+        )
+        DynamicPaletteStyle.OCEAN -> Triple(
+            p.tuneHsv(fixedHue = 198f, satMul = 1.25f),
+            s.tuneHsv(fixedHue = 212f, satMul = 1.15f),
+            t.tuneHsv(fixedHue = 180f, satMul = 1.15f),
+        )
+        DynamicPaletteStyle.LAVENDER -> Triple(
+            p.tuneHsv(fixedHue = 232f, satMul = 1.18f),
+            s.tuneHsv(fixedHue = 212f, satMul = 1.10f),
+            t.tuneHsv(fixedHue = 250f, satMul = 1.10f),
+        )
+        DynamicPaletteStyle.AMBER -> Triple(
+            p.tuneHsv(fixedHue = 38f, satMul = 1.40f),
+            s.tuneHsv(fixedHue = 24f, satMul = 1.25f),
+            t.tuneHsv(fixedHue = 52f, satMul = 1.20f),
+        )
+    }
+    return buildColorSchemeFromTriple(np, ns, nt, dark)
+}
+
+// Legacy Brand Constants preserved for compatibility
+const val SEED_YOUTUBE = "#FF0033"
+const val SEED_NBTUBE = "#101010"
+const val SEED_LAGOON = "#00677A"
+const val SEED_CREAM_ROSE = "#833761"
 
 data class ThemeChoice(val name: String, val hex: String, val isNew: Boolean = false)
 
-const val SEED_CREAM_ROSE = "#833761"
-fun normalizedThemeSeed(seed: String): String =
-    if (seed.lowercase() in setOf("#1f8a70", "#2e7d32", "#b5651d")) SEED_CREAM_ROSE else seed
-
-const val SEED_AURORA = "#6C2BD9"
-const val SEED_LILAC_AIR = "#7454CE"
-const val SEED_JAI       = "#D6005C"
-const val SEED_PUMPKIN   = "#B0714A"
-const val SEED_MOONSTONE = "#8A8F98"
-
 val THEME_CHOICES = listOf(
-    ThemeChoice("Cream Rose", SEED_CREAM_ROSE, isNew = true),
-    ThemeChoice("Erica", SEED_AURORA, isNew = true),
-    ThemeChoice("Lilac Air", SEED_LILAC_AIR, isNew = true),
-    ThemeChoice("Jai",       SEED_JAI,       isNew = true),
-    ThemeChoice("Pumpkin",   SEED_PUMPKIN,   isNew = true),
-    ThemeChoice("Moonstone", SEED_MOONSTONE, isNew = true),
-    ThemeChoice("Iris",   "#6750A4"),
-    ThemeChoice("Harbor", "#3B5BDB"),
-
+    ThemeChoice("Default", "#6BA8A2", isNew = true),
+    ThemeChoice("Crimson", "#D32F2F"),
+    ThemeChoice("Ocean Blue", "#1E88E5"),
+    ThemeChoice("Amethyst", "#7E57C2"),
+    ThemeChoice("Emerald", "#2E7D32"),
+    ThemeChoice("Sunset Gold", "#F9A825"),
 )
 
-fun seedScheme(seedHex: String, dark: Boolean): ColorScheme {
-    if (normalizedThemeSeed(seedHex).equals(SEED_CREAM_ROSE, ignoreCase = true)) {
-        return if (!dark) lightColorScheme(
-            primary = Color(0xFF833761),
-            onPrimary = Color(0xFFFFF3FC),
-            primaryContainer = Color(0xFFEED6DF),
-            onPrimaryContainer = Color(0xFF54233F),
-            secondaryContainer = Color(0xFFE8DBEF),
-            onSecondaryContainer = Color(0xFF513568),
-            surface = Color(0xFFFCF4EE),
-            surfaceContainer = Color(0xFFFFF6F7),
-            surfaceContainerHigh = Color(0xFFEED6DF),
-            surfaceContainerHighest = Color(0xFFE8DBEF),
-            onSurface = Color(0xFF422334),
-            onSurfaceVariant = Color(0xFF735165),
-            outline = Color(0xFFA88098),
-            outlineVariant = Color.Transparent,
-            background = Color(0xFFFCF4EE),
-            onBackground = Color(0xFF422334)
-        ) else darkColorScheme(
+val BRAND_THEMES = listOf(
+    ThemeChoice("YouTube", SEED_YOUTUBE),
+    ThemeChoice("Midnight", SEED_NBTUBE),
+    ThemeChoice("Lagoon", SEED_LAGOON, isNew = true),
+) + THEME_CHOICES
 
-            primary = Color(0xFFF0B4CC),
-            onPrimary = Color(0xFF3A1628),
-            primaryContainer = Color(0xFF4A2A3C),
-            onPrimaryContainer = Color(0xFFFBE3EE),
-            secondaryContainer = Color(0xFF30242B),
-            onSecondaryContainer = Color(0xFFEDDEE6),
-            surface = Color(0xFF0E0A0D),
-            surfaceContainer = Color(0xFF1F181C),
-            surfaceContainerHigh = Color(0xFF2A2126),
-            surfaceContainerHighest = Color(0xFF3A2E35),
-            onSurface = Color(0xFFFBEFF2),
-            onSurfaceVariant = Color(0xFFCDB8C3),
-            outline = Color(0xFF9A858F),
-            outlineVariant = Color.Transparent,
-            background = Color(0xFF0E0A0D),
-            onBackground = Color(0xFFFBEFF2)
-        )
-    }
-
-    if (seedHex.equals(SEED_AURORA, ignoreCase = true)) {
-        return if (!dark) lightColorScheme(
-            primary = Color(0xFF6C2BD9),
-            onPrimary = Color(0xFFFFFFFF),
-            primaryContainer = Color(0xFFE7DCFF),
-            onPrimaryContainer = Color(0xFF2A1064),
-            secondaryContainer = Color(0xFFD5F0F6),
-            onSecondaryContainer = Color(0xFF0A3A45),
-            surface = Color(0xFFF6F4FE),
-            surfaceContainer = Color(0xFFFCFBFF),
-            surfaceContainerHigh = Color(0xFFEDE9FA),
-            surfaceContainerHighest = Color(0xFFE1DBF3),
-            onSurface = Color(0xFF191340),
-            onSurfaceVariant = Color(0xFF544D80),
-            outline = Color(0xFF8B84B0),
-            outlineVariant = Color(0xFFDCD5F1),
-            background = Color(0xFFF6F4FE),
-            onBackground = Color(0xFF191340)
-        ) else darkColorScheme(
-            primary = Color(0xFFD4C0FF),
-            onPrimary = Color(0xFF23104F),
-            primaryContainer = Color(0xFF33206B),
-            onPrimaryContainer = Color(0xFFE6DBFF),
-            secondaryContainer = Color(0xFF12303A),
-            onSecondaryContainer = Color(0xFFC9EDF5),
-            surface = Color(0xFF0A0817),
-            surfaceContainer = Color(0xFF1D1B29),
-            surfaceContainerHigh = Color(0xFF1F1A3B),
-            surfaceContainerHighest = Color(0xFF2A2350),
-            onSurface = Color(0xFFF1EDFF),
-            onSurfaceVariant = Color(0xFFC9C2E0),
-            outline = Color(0xFF7E76A8),
-            outlineVariant = Color(0xFF2D2B38),
-            background = Color(0xFF0A0817),
-            onBackground = Color(0xFFF1EDFF)
-        )
-    }
-
-    if (seedHex.equals(SEED_LILAC_AIR, ignoreCase = true)) {
-        return if (!dark) lightColorScheme(
-            primary = Color(0xFF7454CE),
-            onPrimary = Color(0xFFFFFFFF),
-            primaryContainer = Color(0xFFEFE7FB),
-            onPrimaryContainer = Color(0xFF59408C),
-            secondaryContainer = Color(0xFFF7EFF9),
-            onSecondaryContainer = Color(0xFF49345E),
-            surface = Color(0xFFF6F2FF),
-            surfaceContainer = Color(0xFFFAF7FF),
-            surfaceContainerHigh = Color(0xFFEEE5F8),
-            surfaceContainerHighest = Color(0xFFE6DAF4),
-            onSurface = Color(0xFF30224E),
-            onSurfaceVariant = Color(0xFF78648F),
-            outline = Color(0xFF9580AC),
-            outlineVariant = Color(0xFFE2D5EE),
-            background = Color(0xFFF6F2FF),
-            onBackground = Color(0xFF30224E)
-        ) else darkColorScheme(
-            primary = Color(0xFFC5B1F0),
-            onPrimary = Color(0xFF291744),
-            primaryContainer = Color(0xFF392954),
-            onPrimaryContainer = Color(0xFFEADDFB),
-            secondaryContainer = Color(0xFF292131),
-            onSecondaryContainer = Color(0xFFDFD0EA),
-            surface = Color(0xFF17121F),
-            surfaceContainer = Color(0xFF261E33),
-            surfaceContainerHigh = Color(0xFF322641),
-            surfaceContainerHighest = Color(0xFF40304F),
-            onSurface = Color(0xFFF1E9FA),
-            onSurfaceVariant = Color(0xFFC7B6D7),
-            outline = Color(0xFF9A85AE),
-            outlineVariant = Color(0xFF514060),
-            background = Color(0xFF17121F),
-            onBackground = Color(0xFFF1E9FA)
-        )
-    }
-
-    if (seedHex.equals(SEED_JAI, ignoreCase = true)) {
-
-        return if (!dark) lightColorScheme(
-            primary = Color(0xFFD6005C), onPrimary = Color(0xFFFFFFFF),
-            primaryContainer = Color(0xFFFFD3E4), onPrimaryContainer = Color(0xFF4D0020),
-            secondary = Color(0xFF8C5069), onSecondary = Color(0xFFFFFFFF),
-            secondaryContainer = Color(0xFFFBE4EC), onSecondaryContainer = Color(0xFF452029),
-            tertiary = Color(0xFF94304F),
-            background = Color(0xFFFFF7FA), onBackground = Color(0xFF2B0F1A),
-            surface = Color(0xFFFFF7FA), onSurface = Color(0xFF2B0F1A),
-            surfaceVariant = Color(0xFFF7D6E4), onSurfaceVariant = Color(0xFF77455A),
-            surfaceContainerLowest = Color(0xFFFFFFFF),
-            surfaceContainerLow = Color(0xFFFFFAFC),
-            surfaceContainer = Color(0xFFFFEDF4),
-            surfaceContainerHigh = Color(0xFFFCE3ED),
-            surfaceContainerHighest = Color(0xFFF7D6E4),
-            outline = Color(0xFFAC7189), outlineVariant = Color(0xFFEFCFDE),
-            error = Color(0xFFB3261E), onError = Color.White,
-            errorContainer = Color(0xFFFFDAD5), onErrorContainer = Color(0xFF410E0B)
-        ) else darkColorScheme(
-            primary = Color(0xFFFF6BA0), onPrimary = Color(0xFF3D0016),
-            primaryContainer = Color(0xFF8F0F45), onPrimaryContainer = Color(0xFFFFD8E7),
-            secondary = Color(0xFFE2BCC9), onSecondary = Color(0xFF332028),
-            secondaryContainer = Color(0xFF332028), onSecondaryContainer = Color(0xFFF2DCE4),
-            tertiary = Color(0xFFE7A0B8),
-            background = Color(0xFF150A10), onBackground = Color(0xFFF8EBF0),
-            surface = Color(0xFF150A10), onSurface = Color(0xFFF8EBF0),
-            surfaceVariant = Color(0xFF4A2E3B), onSurfaceVariant = Color(0xFFD5B3C1),
-            surfaceContainerLowest = Color(0xFF0D0509),
-            surfaceContainerLow = Color(0xFF1B0F15),
-            surfaceContainer = Color(0xFF22131A),
-            surfaceContainerHigh = Color(0xFF2F1B25),
-            surfaceContainerHighest = Color(0xFF3D2430),
-            outline = Color(0xFF9C7382), outlineVariant = Color(0xFF4C333D),
-            error = Color(0xFFFFB4AB), onError = Color(0xFF690005),
-            errorContainer = Color(0xFF93000A), onErrorContainer = Color(0xFFFFDAD6)
-        )
-    }
-    if (seedHex.equals(SEED_PUMPKIN, ignoreCase = true)) {
-        return if (!dark) lightColorScheme(
-            primary = Color(0xFFBC5628), onPrimary = Color(0xFFFFFFFF),
-            primaryContainer = Color(0xFFFBE2CE), onPrimaryContainer = Color(0xFF4A2110),
-            secondary = Color(0xFF7A6248), onSecondary = Color(0xFFFFFFFF),
-            secondaryContainer = Color(0xFFF2E7D6), onSecondaryContainer = Color(0xFF4A3A28),
-            tertiary = Color(0xFF9A6B2F),
-            background = Color(0xFFFDFAF6), onBackground = Color(0xFF2A211A),
-            surface = Color(0xFFFDFAF6), onSurface = Color(0xFF2A211A),
-            surfaceVariant = Color(0xFFEADCC9), onSurfaceVariant = Color(0xFF6F5F4F),
-            surfaceContainerLowest = Color(0xFFFFFFFF),
-            surfaceContainerLow = Color(0xFFFBF6EF),
-            surfaceContainer = Color(0xFFF8F1E7),
-            surfaceContainerHigh = Color(0xFFF3E9DB),
-            surfaceContainerHighest = Color(0xFFEADCC9),
-            outline = Color(0xFF97866F), outlineVariant = Color(0xFFE2D6C4),
-            error = Color(0xFFB3261E), onError = Color.White,
-            errorContainer = Color(0xFFFFDAD5), onErrorContainer = Color(0xFF410E0B)
-        ) else darkColorScheme(
-
-            primary = Color(0xFFE97A3A), onPrimary = Color(0xFF2A1200),
-            primaryContainer = Color(0xFF63300F), onPrimaryContainer = Color(0xFFFFD9BE),
-            secondary = Color(0xFFCFC4BB), onSecondary = Color(0xFF2E2A27),
-            secondaryContainer = Color(0xFF2E2A27), onSecondaryContainer = Color(0xFFE3DBD4),
-            tertiary = Color(0xFFE0A472),
-            background = Color(0xFF121110), onBackground = Color(0xFFF4F1EE),
-            surface = Color(0xFF121110), onSurface = Color(0xFFF4F1EE),
-            surfaceVariant = Color(0xFF3F3A36), onSurfaceVariant = Color(0xFFB4ABA4),
-            surfaceContainerLowest = Color(0xFF0B0A0A),
-            surfaceContainerLow = Color(0xFF171615),
-            surfaceContainer = Color(0xFF1C1A19),
-            surfaceContainerHigh = Color(0xFF262322),
-            surfaceContainerHighest = Color(0xFF322E2C),
-            outline = Color(0xFF7C736C), outlineVariant = Color(0xFF3A3532),
-            error = Color(0xFFFFB4AB), onError = Color(0xFF690005),
-            errorContainer = Color(0xFF93000A), onErrorContainer = Color(0xFFFFDAD6)
-        )
-    }
-    val (h, s, _) = hexToHsl(seedHex)
-
-    val isMoonstone = seedHex.equals(SEED_MOONSTONE, ignoreCase = true)
-    val isPumpkin = seedHex.equals(SEED_PUMPKIN, ignoreCase = true)
-    val accent = when {
-        isMoonstone -> 7f
-        isPumpkin -> 37f
-        else -> maxOf(s, 45f)
-    }
-
-    val surf = when {
-        isMoonstone -> 3f
-        isPumpkin -> 24f
-        else -> if (dark) 12f else 14f
-    }
-    return if (!dark) lightColorScheme(
-        primary = hsl(h, accent, 42f), onPrimary = Color.White,
-        primaryContainer = hsl(h, minOf(accent, 68f), 90f), onPrimaryContainer = hsl(h, accent, 16f),
-        secondary = hsl(h, 26f, 40f), onSecondary = Color.White,
-        secondaryContainer = hsl(h, 22f, 88f), onSecondaryContainer = hsl(h, 26f, 20f),
-        tertiary = hsl((h + 40f) % 360f, 40f, 45f),
-        background = hsl(h, surf, 98f), onBackground = hsl(h, 10f, 12f),
-        surface = hsl(h, surf, 98f), onSurface = hsl(h, 10f, 12f),
-        surfaceVariant = hsl(h, surf, 90f), onSurfaceVariant = hsl(h, minOf(12f, surf), 36f),
-        surfaceContainerLowest = hsl(h, surf, 100f),
-        surfaceContainerLow = hsl(h, surf, 96f),
-        surfaceContainer = hsl(h, surf, 95f),
-        surfaceContainerHigh = hsl(h, surf, 93f),
-        surfaceContainerHighest = hsl(h, surf, 90f),
-        outline = hsl(h, minOf(10f, surf), 54f), outlineVariant = hsl(h, minOf(10f, surf), 84f),
-        error = Color(0xFFB3261E), onError = Color.White, errorContainer = Color(0xFFFFDAD5), onErrorContainer = Color(0xFF410E0B)
-    ) else darkColorScheme(
-        primary = hsl(h, minOf(accent, 70f), 80f), onPrimary = hsl(h, accent, 18f),
-        primaryContainer = hsl(h, minOf(accent, 58f), 32f), onPrimaryContainer = hsl(h, 60f, 90f),
-        secondary = hsl(h, 18f, 80f), onSecondary = hsl(h, 20f, 20f),
-        secondaryContainer = hsl(h, 16f, 30f), onSecondaryContainer = hsl(h, 18f, 88f),
-        tertiary = hsl((h + 40f) % 360f, 35f, 80f),
-        background = hsl(h, surf, 7f), onBackground = hsl(h, 8f, 91f),
-        surface = hsl(h, surf, 7f), onSurface = hsl(h, 8f, 91f),
-        surfaceVariant = hsl(h, surf, 30f), onSurfaceVariant = hsl(h, minOf(10f, surf), 80f),
-        surfaceContainerLowest = hsl(h, surf, 4f),
-        surfaceContainerLow = hsl(h, surf, 10f),
-        surfaceContainer = hsl(h, surf, 12f),
-        surfaceContainerHigh = hsl(h, surf, 17f),
-        surfaceContainerHighest = hsl(h, surf, 22f),
-        outline = hsl(h, minOf(8f, surf), 60f), outlineVariant = hsl(h, minOf(8f, surf), 32f),
-        error = Color(0xFFFFB4AB), onError = Color(0xFF690005), errorContainer = Color(0xFF93000A), onErrorContainer = Color(0xFFFFDAD6)
-    )
-}
-
-private fun completeLedgiiScheme(seedHex: String, cs: ColorScheme): ColorScheme {
-    val sparse = seedHex.lowercase() in setOf(SEED_CREAM_ROSE.lowercase(), SEED_AURORA.lowercase(), SEED_LILAC_AIR.lowercase())
-    val filled = cs.copy(tertiaryContainer = cs.secondaryContainer, onTertiaryContainer = cs.onSecondaryContainer)
-    return if (!sparse) filled else filled.copy(
-        secondary = cs.primary, tertiary = cs.primary,
-        surfaceVariant = cs.surfaceContainerHigh,
-
-        surfaceContainerLow = androidx.compose.ui.graphics.lerp(cs.surface, cs.surfaceContainer, 0.5f),
-        surfaceContainerLowest = cs.surface,
-    )
-}
-
+// Reactive Theme Settings (Part 10.1)
 object ThemeSettings {
     private var prefs: SharedPreferences? = null
     val wallpaperAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
+    var themeMode by mutableStateOf(ThemeMode.AUTO)
+        private set
+    var amoledBlack by mutableStateOf(false)
+        private set
+    var amoledPlus by mutableStateOf(false)
+        private set
+    var dynamicColor by mutableStateOf(wallpaperAvailable)
+        private set
+    var dynamicPaletteStyle by mutableStateOf(DynamicPaletteStyle.DEFAULT)
+        private set
+    var paletteStyle by mutableStateOf(PaletteStyle.DEFAULT_TEAL)
+        private set
+    var customHue by mutableFloatStateOf(175f)
+        private set
+    var customSaturation by mutableFloatStateOf(0.68f)
+        private set
+    var customTint by mutableFloatStateOf(0.75f)
+        private set
+    var oneUiScale by mutableStateOf(false)
+        private set
+    var iconStyle by mutableStateOf(IconVisualStyle.TWO_TONE)
+        private set
+    var twoToneColorMode by mutableStateOf(TwoToneColorMode.DYNAMIC)
+        private set
+    var cardBorders by mutableStateOf(false)
+        private set
+    var boldHeaders by mutableStateOf(true)
+        private set
+    var titleScale by mutableStateOf(TitleSizePreset.LARGE)
+        private set
+    var textScale by mutableStateOf(TextScalePreset.MEDIUM)
+        private set
+
+    // Compatibility accessors
     var seed by mutableStateOf<String?>(null)
         private set
-
-    var mode by mutableStateOf("system")
-        private set
-
-    var amoled by mutableStateOf(false)
-        private set
+    val mode: String get() = themeMode.key
+    val amoled: Boolean get() = amoledBlack
 
     private const val WALLPAPER_SENTINEL = "__wallpaper__"
 
     fun init(context: Context) {
         val p = context.getSharedPreferences("appearance", Context.MODE_PRIVATE).also { prefs = it }
-        seed = when (val raw = p.getString("seed", null)) {
-            WALLPAPER_SENTINEL -> null
-            null -> SEED_YOUTUBE
-            else -> raw
-        }
-        val saved = p.getString("mode", "dark") ?: "dark"
-        amoled = p.getBoolean("amoled", saved == "amoled")
-        mode = if (saved == "amoled") "dark" else saved
-        if (saved == "amoled") p.edit().putString("mode", mode).putBoolean("amoled", true).apply()
+        val savedMode = p.getString("mode", ThemeMode.AUTO.key)
+        val wasAmoled = p.getBoolean("amoled", savedMode == "amoled")
+        themeMode = if (savedMode == "amoled") ThemeMode.DARK else ThemeMode.fromKey(savedMode)
+        amoledBlack = wasAmoled
+        amoledPlus = p.getBoolean("amoled_plus", false)
+
+        dynamicColor = p.getBoolean("dynamic_color", wallpaperAvailable) && wallpaperAvailable
+        dynamicPaletteStyle = enumValueOrDefault(p.getString("dynamic_palette_style", null), DynamicPaletteStyle.DEFAULT)
+        paletteStyle = enumValueOrDefault(p.getString("palette_style", null), PaletteStyle.DEFAULT_TEAL)
+        customHue = p.getFloat("custom_hue", 175f).coerceIn(0f, 360f)
+        customSaturation = p.getFloat("custom_saturation", 0.68f).coerceIn(0.2f, 1f)
+        customTint = p.getFloat("custom_tint", 0.75f).coerceIn(0f, 1f)
+        oneUiScale = p.getBoolean("one_ui_scale", false)
+        iconStyle = enumValueOrDefault(p.getString("icon_style", null), IconVisualStyle.TWO_TONE)
+        twoToneColorMode = enumValueOrDefault(p.getString("two_tone_color_mode", null), TwoToneColorMode.DYNAMIC)
+        cardBorders = p.getBoolean("card_borders", false)
+        boldHeaders = p.getBoolean("bold_headers", true)
+        titleScale = enumValueOrDefault(p.getString("title_scale", null), TitleSizePreset.LARGE)
+        textScale = enumValueOrDefault(p.getString("text_scale", null), TextScalePreset.MEDIUM)
+
+        seed = if (dynamicColor) null else p.getString("seed", null)?.takeIf { it != WALLPAPER_SENTINEL }
     }
 
+    private inline fun <reified T : Enum<T>> enumValueOrDefault(name: String?, fallback: T): T =
+        if (name == null) fallback else runCatching { enumValueOf<T>(name) }.getOrDefault(fallback)
+
+    fun chooseThemeMode(mode: ThemeMode) {
+        themeMode = mode
+        prefs?.edit()?.putString("mode", mode.key)?.apply()
+    }
+
+    fun chooseSurfaceMode(mode: ThemeMode, amoled: Boolean, plus: Boolean) {
+        themeMode = mode
+        amoledBlack = amoled
+        amoledPlus = plus
+        prefs?.edit()
+            ?.putString("mode", mode.key)
+            ?.putBoolean("amoled", amoled)
+            ?.putBoolean("amoled_plus", plus)
+            ?.apply()
+    }
+
+    fun chooseDynamicColor(on: Boolean) {
+        val enabled = on && wallpaperAvailable
+        dynamicColor = enabled
+        if (enabled) seed = null
+        prefs?.edit()?.putBoolean("dynamic_color", enabled)?.apply()
+    }
+
+    fun chooseDynamicPaletteStyle(style: DynamicPaletteStyle) {
+        dynamicPaletteStyle = style
+        prefs?.edit()?.putString("dynamic_palette_style", style.name)?.apply()
+    }
+
+    fun choosePaletteStyle(style: PaletteStyle) {
+        paletteStyle = style
+        dynamicColor = false
+        seed = null
+        prefs?.edit()
+            ?.putString("palette_style", style.name)
+            ?.putBoolean("dynamic_color", false)
+            ?.putString("seed", "palette:${style.name}")
+            ?.apply()
+    }
+
+    fun updateCustomColor(hue: Float, saturation: Float, tint: Float = customTint) {
+        customHue = hue.coerceIn(0f, 360f)
+        customSaturation = saturation.coerceIn(0.2f, 1f)
+        customTint = tint.coerceIn(0f, 1f)
+        paletteStyle = PaletteStyle.CUSTOM
+        dynamicColor = false
+        seed = null
+        prefs?.edit()
+            ?.putFloat("custom_hue", customHue)
+            ?.putFloat("custom_saturation", customSaturation)
+            ?.putFloat("custom_tint", customTint)
+            ?.putString("palette_style", PaletteStyle.CUSTOM.name)
+            ?.putBoolean("dynamic_color", false)
+            ?.apply()
+    }
+
+    fun chooseOneUiScale(on: Boolean) {
+        oneUiScale = on
+        prefs?.edit()?.putBoolean("one_ui_scale", on)?.apply()
+    }
+
+    fun chooseIconStyle(style: IconVisualStyle) {
+        iconStyle = style
+        prefs?.edit()?.putString("icon_style", style.name)?.apply()
+    }
+
+    fun chooseTwoToneColorMode(mode: TwoToneColorMode) {
+        twoToneColorMode = mode
+        prefs?.edit()?.putString("two_tone_color_mode", mode.name)?.apply()
+    }
+
+    fun chooseCardBorders(on: Boolean) {
+        cardBorders = on
+        prefs?.edit()?.putBoolean("card_borders", on)?.apply()
+    }
+
+    fun chooseBoldHeaders(on: Boolean) {
+        boldHeaders = on
+        prefs?.edit()?.putBoolean("bold_headers", on)?.apply()
+    }
+
+    fun chooseTitleScale(preset: TitleSizePreset) {
+        titleScale = preset
+        prefs?.edit()?.putString("title_scale", preset.name)?.apply()
+    }
+
+    fun chooseTextScale(preset: TextScalePreset) {
+        textScale = preset
+        prefs?.edit()?.putString("text_scale", preset.name)?.apply()
+    }
+
+    // Legacy compatibility methods
     fun choose(seedHex: String?) {
         seed = seedHex
-        prefs?.edit()?.putString("seed", seedHex ?: WALLPAPER_SENTINEL)?.apply()
+        if (seedHex == null && wallpaperAvailable) {
+            chooseDynamicColor(true)
+        } else {
+            dynamicColor = false
+            prefs?.edit()?.putBoolean("dynamic_color", false)?.putString("seed", seedHex ?: WALLPAPER_SENTINEL)?.apply()
+        }
     }
 
-    fun chooseMode(value: String) {
-        mode = value
-        prefs?.edit()?.putString("mode", value)?.apply()
-    }
+    fun chooseMode(value: String) = chooseThemeMode(ThemeMode.fromKey(value))
 
     fun chooseAmoled(on: Boolean) {
-        amoled = on
-        prefs?.edit()?.putBoolean("amoled", on)?.apply()
+        amoledBlack = on
+        if (!on) amoledPlus = false
+        prefs?.edit()?.putBoolean("amoled", on)?.putBoolean("amoled_plus", amoledPlus)?.apply()
     }
 }
 
-const val SEED_YOUTUBE = "#FF0033"
+val LocalAppThemeSettings = staticCompositionLocalOf { ThemeSettings }
 
-private fun youTubeScheme(dark: Boolean): ColorScheme = if (!dark) lightColorScheme(
-    primary = Color(0xFFE6002E), onPrimary = Color.White,
-    primaryContainer = Color(0xFFFFE3E8), onPrimaryContainer = Color(0xFF5C0012),
-    secondary = Color(0xFF606060), onSecondary = Color.White,
-    secondaryContainer = Color(0xFFE0E0E0), onSecondaryContainer = Color(0xFF0F0F0F),
-    tertiary = Color(0xFFE6002E), tertiaryContainer = Color(0xFFF2F2F2), onTertiaryContainer = Color(0xFF0F0F0F),
-    background = Color.White, onBackground = Color(0xFF0F0F0F),
-    surface = Color.White, onSurface = Color(0xFF0F0F0F),
-    surfaceVariant = Color(0xFFE5E5E5), onSurfaceVariant = Color(0xFF606060),
-    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFF9F9F9),
-    surfaceContainer = Color(0xFFF2F2F2), surfaceContainerHigh = Color(0xFFEAEAEA),
-    surfaceContainerHighest = Color(0xFFE0E0E0),
-    outline = Color(0xFF909090), outlineVariant = Color(0xFFE5E5E5),
-) else darkColorScheme(
-    primary = Color(0xFFFF0033), onPrimary = Color.White,
-    primaryContainer = Color(0xFF4A0010), onPrimaryContainer = Color(0xFFFFD9DF),
-    secondary = Color(0xFFAAAAAA), onSecondary = Color(0xFF0F0F0F),
-    secondaryContainer = Color(0xFF3F3F3F), onSecondaryContainer = Color(0xFFF1F1F1),
-    tertiary = Color(0xFFFF4E45), tertiaryContainer = Color(0xFF272727), onTertiaryContainer = Color(0xFFF1F1F1),
-    background = Color(0xFF0F0F0F), onBackground = Color(0xFFF1F1F1),
-    surface = Color(0xFF0F0F0F), onSurface = Color(0xFFF1F1F1),
-    surfaceVariant = Color(0xFF272727), onSurfaceVariant = Color(0xFFAAAAAA),
-    surfaceContainerLowest = Color(0xFF0A0A0A), surfaceContainerLow = Color(0xFF161616),
-    surfaceContainer = Color(0xFF212121), surfaceContainerHigh = Color(0xFF272727),
-    surfaceContainerHighest = Color(0xFF3F3F3F),
-    outline = Color(0xFF717171), outlineVariant = Color(0xFF303030),
-)
-
-const val SEED_LAGOON = "#00677A"
-
-private fun lagoonScheme(dark: Boolean): ColorScheme = if (!dark) lightColorScheme(
-    primary = Color(0xFF00677A), onPrimary = Color.White,
-    primaryContainer = Color(0xFFC6EEF5), onPrimaryContainer = Color(0xFF002A33),
-    secondary = Color(0xFF4A6268), onSecondary = Color.White,
-    secondaryContainer = Color(0xFFD6ECEF), onSecondaryContainer = Color(0xFF132B30),
-    tertiary = Color(0xFF2E6A5C), onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFD6ECEF), onTertiaryContainer = Color(0xFF132B30),
-    background = Color(0xFFF4FAFB), onBackground = Color(0xFF0E1D21),
-    surface = Color(0xFFF4FAFB), onSurface = Color(0xFF0E1D21),
-    surfaceVariant = Color(0xFFD3E5E9), onSurfaceVariant = Color(0xFF3D5960),
-    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFECF5F7),
-    surfaceContainer = Color(0xFFE6F1F3), surfaceContainerHigh = Color(0xFFDDEBEE),
-    surfaceContainerHighest = Color(0xFFD3E5E9),
-    outline = Color(0xFF6E8A90), outlineVariant = Color(0xFFC3D6DA),
-    error = Color(0xFFB3261E), onError = Color.White,
-    errorContainer = Color(0xFFFFDAD5), onErrorContainer = Color(0xFF410E0B),
-) else darkColorScheme(
-    primary = Color(0xFF5ED3E8), onPrimary = Color(0xFF00363F),
-    primaryContainer = Color(0xFF004E5C), onPrimaryContainer = Color(0xFFB8EEF7),
-    secondary = Color(0xFFB1CBD1), onSecondary = Color(0xFF1C3439),
-    secondaryContainer = Color(0xFF21373C), onSecondaryContainer = Color(0xFFCDE7EC),
-    tertiary = Color(0xFF8DD5C2), onTertiary = Color(0xFF00382D),
-    tertiaryContainer = Color(0xFF21373C), onTertiaryContainer = Color(0xFFCDE7EC),
-    background = Color(0xFF081316), onBackground = Color(0xFFE3F1F4),
-    surface = Color(0xFF081316), onSurface = Color(0xFFE3F1F4),
-    surfaceVariant = Color(0xFF22393E), onSurfaceVariant = Color(0xFFA9C3C9),
-    surfaceContainerLowest = Color(0xFF040C0E), surfaceContainerLow = Color(0xFF0E1B1F),
-    surfaceContainer = Color(0xFF132327), surfaceContainerHigh = Color(0xFF1B2E33),
-    surfaceContainerHighest = Color(0xFF253B40),
-    outline = Color(0xFF6F8B91), outlineVariant = Color(0xFF2A3E43),
-    error = Color(0xFFFFB4AB), onError = Color(0xFF690005),
-    errorContainer = Color(0xFF93000A), onErrorContainer = Color(0xFFFFDAD6),
-)
-
-val BRAND_THEMES = listOf(ThemeChoice("YouTube", SEED_YOUTUBE), ThemeChoice("Midnight", SEED_NBTUBE), ThemeChoice("Lagoon", SEED_LAGOON, isNew = true)) + THEME_CHOICES
-
-const val SEED_NBTUBE = "#101010"
-
-private fun nbTubeScheme(dark: Boolean): ColorScheme = if (!dark) lightColorScheme(
-    primary = Color(0xFF0369A1), onPrimary = Color.White,
-    primaryContainer = Color(0xFFD9F2FF), onPrimaryContainer = Color(0xFF052B3D),
-    inversePrimary = Color(0xFF7DD3FC),
-    secondary = Color(0xFF525252), onSecondary = Color.White,
-    secondaryContainer = Color(0xFFE4E4E4), onSecondaryContainer = Color(0xFF1A1A1A),
-    tertiary = Color(0xFF0369A1), onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFE4E4E4), onTertiaryContainer = Color(0xFF1A1A1A),
-    background = Color(0xFFFAFAFA), onBackground = Color(0xFF101010),
-    surface = Color(0xFFFAFAFA), onSurface = Color(0xFF101010),
-    surfaceVariant = Color(0xFFE4E4E4), onSurfaceVariant = Color(0xFF525252),
-    surfaceTint = Color(0xFF0369A1),
-    inverseSurface = Color(0xFF202020), inverseOnSurface = Color(0xFFF2F2F2),
-    error = Color(0xFFB3261E), onError = Color.White,
-    errorContainer = Color(0xFFFFDAD6), onErrorContainer = Color(0xFF410E0B),
-    outline = Color(0xFF777777), outlineVariant = Color(0xFFD4D4D4),
-    scrim = Color.Black, surfaceBright = Color(0xFFFFFFFF),
-    surfaceContainerLowest = Color(0xFFFFFFFF), surfaceContainerLow = Color(0xFFF2F2F2),
-    surfaceContainer = Color(0xFFEAEAEA), surfaceContainerHigh = Color(0xFFE0E0E0),
-    surfaceContainerHighest = Color(0xFFD6D6D6), surfaceDim = Color(0xFFE4E4E4),
-) else darkColorScheme(
-    primary = Color(0xFF5BC8FF), onPrimary = Color(0xFF062033),
-    primaryContainer = Color(0xFF0B3A52), onPrimaryContainer = Color(0xFFD9F2FF),
-    inversePrimary = Color(0xFF0369A1),
-    secondary = Color(0xFFBDBDBD), onSecondary = Color(0xFF202020),
-    secondaryContainer = Color(0xFF303030), onSecondaryContainer = Color(0xFFF2F2F2),
-    tertiary = Color(0xFF5BC8FF), onTertiary = Color(0xFF062033),
-    tertiaryContainer = Color(0xFF202020), onTertiaryContainer = Color(0xFFF2F2F2),
-    background = Color(0xFF101010), onBackground = Color(0xFFF2F2F2),
-    surface = Color(0xFF101010), onSurface = Color(0xFFF2F2F2),
-    surfaceVariant = Color(0xFF303030), onSurfaceVariant = Color(0xFFBDBDBD),
-    surfaceTint = Color(0xFF5BC8FF),
-    inverseSurface = Color(0xFFF2F2F2), inverseOnSurface = Color(0xFF101010),
-    error = Color(0xFFFFB4AB), onError = Color(0xFF690005),
-    errorContainer = Color(0xFF93000A), onErrorContainer = Color(0xFFFFDAD6),
-    outline = Color(0xFF777777), outlineVariant = Color(0xFF303030),
-    scrim = Color.Black, surfaceBright = Color(0xFF383838),
-    surfaceContainerLowest = Color(0xFF0A0A0A), surfaceContainerLow = Color(0xFF161616),
-    surfaceContainer = Color(0xFF1C1C1C), surfaceContainerHigh = Color(0xFF202020),
-    surfaceContainerHighest = Color(0xFF2A2A2A), surfaceDim = Color(0xFF101010),
-)
-
-fun schemeFor(context: Context, seedHex: String?, dark: Boolean): ColorScheme =
-    if (seedHex.equals(SEED_NBTUBE, ignoreCase = true)) {
-        nbTubeScheme(dark)
-    } else if (seedHex == null && ThemeSettings.wallpaperAvailable) {
-        if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-    } else if (seedHex.equals(SEED_YOUTUBE, ignoreCase = true)) {
-        youTubeScheme(dark)
-    } else if (seedHex.equals(SEED_LAGOON, ignoreCase = true)) {
-        lagoonScheme(dark)
-    } else {
-        val seedValue = seedHex ?: SEED_CREAM_ROSE
-        completeLedgiiScheme(seedValue, seedScheme(seedValue, dark))
-    }
-
+// Surface Mode Overrides (Part 2.2)
 fun ColorScheme.amoled(): ColorScheme = copy(
     background = Color.Black,
     surface = Color.Black,
     surfaceDim = Color.Black,
     surfaceContainerLowest = Color.Black,
-    surfaceContainerLow = androidx.compose.ui.graphics.lerp(surfaceContainerLow, Color.Black, 0.55f),
-    surfaceContainer = androidx.compose.ui.graphics.lerp(surfaceContainer, Color.Black, 0.45f),
-    surfaceContainerHigh = androidx.compose.ui.graphics.lerp(surfaceContainerHigh, Color.Black, 0.35f),
-    surfaceContainerHighest = androidx.compose.ui.graphics.lerp(surfaceContainerHighest, Color.Black, 0.25f),
-    surfaceVariant = androidx.compose.ui.graphics.lerp(surfaceVariant, Color.Black, 0.25f),
-    surfaceBright = androidx.compose.ui.graphics.lerp(surfaceBright, Color.Black, 0.25f),
+    surfaceBright = Color(0xFF1A1A1A),
+    surfaceContainerLow = Color(0xFF0E0E10),
+    surfaceContainer = Color(0xFF141416),
+    surfaceContainerHigh = Color(0xFF1C1C1F),
+    surfaceContainerHighest = Color(0xFF26262A),
+    surfaceVariant = Color(0xFF26262A),
+    outlineVariant = Color.White.copy(alpha = 0.16f),
 )
 
-fun themedScheme(context: Context, seedHex: String?, dark: Boolean): ColorScheme =
-    schemeFor(context, seedHex, dark).let { if (dark && ThemeSettings.amoled) it.amoled() else it }
+fun ColorScheme.amoledPlus(): ColorScheme = copy(
+    background = Color.Black,
+    surface = Color.Black,
+    surfaceDim = Color.Black,
+    surfaceBright = Color.Black,
+    surfaceContainerLowest = Color.Black,
+    surfaceContainerLow = Color.Black,
+    surfaceContainer = Color.Black,
+    surfaceContainerHigh = Color.Black,
+    surfaceContainerHighest = Color.Black,
+    surfaceVariant = Color.Black,
+    outlineVariant = Color.White.copy(alpha = 0.18f),
+)
+
+fun themedScheme(context: Context, seedHex: String?, dark: Boolean): ColorScheme {
+    val base = when {
+        ThemeSettings.dynamicColor && ThemeSettings.wallpaperAvailable -> {
+            val sys = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+            applyDynamicPaletteStyle(sys, ThemeSettings.dynamicPaletteStyle, dark)
+        }
+        seedHex != null && seedHex.startsWith("#") -> {
+            val parsed = runCatching { Color(android.graphics.Color.parseColor(seedHex)) }.getOrDefault(PaletteStyle.DEFAULT_TEAL.primarySeed)
+            buildColorSchemeFromTriple(parsed, parsed, parsed, dark)
+        }
+        ThemeSettings.paletteStyle == PaletteStyle.CUSTOM -> {
+            val (p, s, t) = customPaletteTriple(ThemeSettings.customHue, ThemeSettings.customSaturation)
+            buildColorSchemeFromTriple(p, s, t, dark, ThemeSettings.customTint)
+        }
+        else -> {
+            val p = ThemeSettings.paletteStyle
+            buildColorSchemeFromTriple(p.primarySeed, p.secondarySeed, p.tertiarySeed, dark)
+        }
+    }
+    return when {
+        dark && ThemeSettings.amoledBlack && ThemeSettings.amoledPlus -> base.amoledPlus()
+        dark && ThemeSettings.amoledBlack -> base.amoled()
+        else -> base
+    }
+}
 
 fun Modifier.themedPageBackground(
     scheme: ColorScheme,
     surface: Color = scheme.surface,
     dark: Boolean = true,
-): Modifier = if ((dark && ThemeSettings.amoled) || ThemeSettings.seed.equals(SEED_YOUTUBE, ignoreCase = true)) {
+): Modifier = if (dark && ThemeSettings.amoledBlack) {
     drawBehind { drawRect(surface) }
 } else {
-    val topGlow = scheme.primary.copy(alpha = if (dark) 0.08f else 0.06f)
-    val bottomGlow = scheme.tertiary.copy(alpha = if (dark) 0.05f else 0.04f)
+    val topGlow = scheme.primary.copy(alpha = if (dark) 0.06f else 0.04f)
+    val bottomGlow = scheme.tertiary.copy(alpha = if (dark) 0.04f else 0.03f)
     drawBehind {
         drawRect(surface)
         drawRect(
@@ -592,11 +745,15 @@ fun Modifier.themedPageBackground(
 }
 
 @Composable
-fun isDarkTheme(): Boolean = when (ThemeSettings.mode) {
-    "dark" -> true
-    "light" -> false
-    else -> isSystemInDarkTheme()
+fun isDarkTheme(): Boolean = when (ThemeSettings.themeMode) {
+    ThemeMode.DARK -> true
+    ThemeMode.LIGHT -> false
+    ThemeMode.AUTO -> isSystemInDarkTheme()
 }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AppTheme(content: @Composable () -> Unit) = MyTubeTheme(content)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -604,14 +761,18 @@ fun MyTubeTheme(content: @Composable () -> Unit) {
     val dark = isDarkTheme()
     val context = LocalContext.current
     val scheme = themedScheme(context, ThemeSettings.seed, dark)
+    val typography = buildExpressiveTypography(
+        boldHeaders = ThemeSettings.boldHeaders,
+        oneUiScale = ThemeSettings.oneUiScale,
+        titleScale = ThemeSettings.titleScale,
+        textScale = ThemeSettings.textScale,
+    )
     SystemBars(dark, scheme.surface)
-    MaterialTheme(colorScheme = scheme, shapes = ExpressiveShapes, typography = Typography()) {
+    MaterialTheme(colorScheme = scheme, shapes = ExpressiveShapes, typography = typography) {
         CompositionLocalProvider(
-
+            LocalAppThemeSettings provides ThemeSettings,
             LocalRippleConfiguration provides null,
-
             LocalContentColor provides scheme.onSurface,
-
             LocalTextStyle provides LocalTextStyle.current.merge(OwnDirectionText),
             content = content,
         )
@@ -623,12 +784,13 @@ internal val OwnDirectionText = TextStyle(textDirection = TextDirection.Content,
 @Composable
 fun rememberRtlLanguage(): Boolean {
     val locale = LocalConfiguration.current.locales[0]
-    return remember(locale) { android.text.TextUtils.getLayoutDirectionFromLocale(locale) == android.view.View.LAYOUT_DIRECTION_RTL }
+    return remember(locale) {
+        android.text.TextUtils.getLayoutDirectionFromLocale(locale) == android.view.View.LAYOUT_DIRECTION_RTL
+    }
 }
 
 object StatusBarOverVideo {
     var on by mutableStateOf(false)
-
     var shorts by mutableStateOf(false)
 }
 
@@ -640,6 +802,11 @@ private fun SystemBars(dark: Boolean, windowBg: Color) {
     val navOverVideo = StatusBarOverVideo.shorts
     SideEffect {
         val window = (view.context as? Activity)?.window ?: return@SideEffect
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        @Suppress("DEPRECATION")
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        @Suppress("DEPRECATION")
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
         val controller = WindowCompat.getInsetsController(window, view)
         controller.isAppearanceLightStatusBars = !dark && !overVideo
         controller.isAppearanceLightNavigationBars = !dark && !navOverVideo

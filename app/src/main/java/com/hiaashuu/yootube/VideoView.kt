@@ -54,8 +54,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.displayCutout
@@ -86,6 +88,7 @@ import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.ui.graphics.luminance
@@ -485,7 +488,7 @@ fun VideoContent(
         val enabled = controlsVisible && interactive
 
         if (!controlsVisible && !state.isPlaying && (state.isBuffering || state.hidesStaleVideo || (state.loading && state.details == null))) {
-            CircularProgressIndicator(color = Color.White, strokeWidth = 3.dp, modifier = Modifier.align(Alignment.Center).size(36.dp))
+            GoogleExpressiveLoadingIndicator(size = 44.dp, contained = false, color = Color.White, modifier = Modifier.align(Alignment.Center))
         }
         val botWait = 0f
         if (botWait > 0f) {
@@ -594,15 +597,6 @@ fun VideoContent(
                                 },
                             )
                         }
-                        OverlayTile(
-                            stringResource(R.string.video_captions), enabled, tool, filled = state.captions.on,
-                            onClick = { touched(); controlsVisible = false; state.sheet = PlayerSheet.Captions },
-                        ) { ink -> Icon(Icons.Rounded.ClosedCaption, null, tint = ink, modifier = Modifier.size(tool * 0.52f)) }
-                        OverlayTile(
-                            stringResource(R.string.video_quality), enabled, tool,
-                            onClick = { touched(); controlsVisible = false; state.sheet = PlayerSheet.Quality },
-                        ) { ink -> Icon(Icons.Rounded.HighQuality, null, tint = ink, modifier = Modifier.size(tool * 0.52f)) }
-
                         OverlayTile(stringResource(R.string.video_audio_only), enabled, tool, filled = AudioOnly.enabled, onClick = { touched(); state.setAudioOnly(!AudioOnly.enabled) }) { ink ->
                             Icon(Icons.Outlined.Headphones, null, tint = ink, modifier = Modifier.size(tool * 0.5f))
                         }
@@ -618,6 +612,15 @@ fun VideoContent(
                                 Icon(Icons.Rounded.Comment, null, tint = ink, modifier = Modifier.size(tool * 0.5f))
                             }
                         }
+
+                        OverlayTile(
+                            stringResource(R.string.video_captions), enabled, tool, filled = state.captions.on,
+                            onClick = { touched(); controlsVisible = false; state.sheet = PlayerSheet.Captions },
+                        ) { ink -> Icon(Icons.Rounded.ClosedCaption, null, tint = ink, modifier = Modifier.size(tool * 0.52f)) }
+                        OverlayTile(
+                            stringResource(R.string.video_quality), enabled, tool,
+                            onClick = { touched(); controlsVisible = false; state.sheet = PlayerSheet.Quality },
+                        ) { ink -> Icon(Icons.Rounded.HighQuality, null, tint = ink, modifier = Modifier.size(tool * 0.52f)) }
                     }
                     if (fullscreen) {
 
@@ -633,6 +636,15 @@ fun VideoContent(
                                 },
                             )
                         }
+                        OverlayTile(stringResource(R.string.video_audio_only), enabled, tool, filled = AudioOnly.enabled, onClick = { touched(); state.setAudioOnly(!AudioOnly.enabled) }) { ink ->
+                            Icon(Icons.Outlined.Headphones, null, tint = ink, modifier = Modifier.size(tool * 0.5f))
+                        }
+                        if (pip?.supported == true) {
+                            OverlayTile(stringResource(R.string.video_pip), enabled, tool, onClick = {
+                                controlsVisible = false
+                                if (!pip.enter(state.videoAspect)) state.actionMessage = str(R.string.video_pip_off)
+                            }) { ink -> Icon(Icons.Rounded.PictureInPictureAlt, null, tint = ink, modifier = Modifier.size(tool * 0.5f)) }
+                        }
                         OverlayTile(
                             stringResource(R.string.video_captions), enabled, tool, filled = state.captions.on || drop == DropKind.Captions,
                             onClick = { touched(); toggleDrop(DropKind.Captions, 1) },
@@ -641,12 +653,6 @@ fun VideoContent(
                             stringResource(R.string.video_quality), enabled, tool, filled = drop == DropKind.Quality,
                             onClick = { touched(); toggleDrop(DropKind.Quality, 1) },
                         ) { ink -> Icon(Icons.Rounded.HighQuality, null, tint = ink, modifier = Modifier.size(tool * 0.52f)) }
-                        if (pip?.supported == true) {
-                            OverlayTile(stringResource(R.string.video_pip), enabled, tool, onClick = {
-                                controlsVisible = false
-                                if (!pip.enter(state.videoAspect)) state.actionMessage = str(R.string.video_pip_off)
-                            }) { ink -> Icon(Icons.Rounded.PictureInPictureAlt, null, tint = ink, modifier = Modifier.size(tool * 0.5f)) }
-                        }
                         val changed = !PlaybackSpeed.isNormal(state.speed) || state.captions.on || state.isDubbedAudio
                         Box {
                             OverlayTile(
@@ -680,7 +686,13 @@ fun VideoContent(
                     horizontalArrangement = Arrangement.spacedBy(if (fullscreen) 32.dp else 18.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    OverlaySeek(-1, enabled, seek) { touched(); state.seekBy(-SeekStep.ms) }
+                    val prevEnabled = enabled && state.canPlayPrevious
+                    Box(Modifier.graphicsLayer { alpha = if (prevEnabled) 1f else 0.4f }) {
+                        OverlayTransport(forward = false, enabled = prevEnabled, size = seek) {
+                            touched()
+                            state.playPrevious()
+                        }
+                    }
                     OverlayPlay(
                         playing = state.isPlaying,
                         buffering = state.isBuffering || (state.loading && state.details == null),
@@ -688,9 +700,12 @@ fun VideoContent(
                         enabled = enabled,
                     ) { touched(); state.togglePlay() }
 
-                    val atEdge = state.isLive && state.atLiveEdge
-                    Box(Modifier.graphicsLayer { alpha = if (atEdge) 0.4f else 1f }) {
-                        OverlaySeek(1, enabled && !atEdge, seek) { touched(); state.seekBy(SeekStep.ms) }
+                    val nextEnabled = enabled && state.canPlayNext && !state.isLive
+                    Box(Modifier.graphicsLayer { alpha = if (nextEnabled) 1f else 0.4f }) {
+                        OverlayTransport(forward = true, enabled = nextEnabled, size = seek) {
+                            touched()
+                            state.playNextUp()
+                        }
                     }
                 }
 
@@ -699,6 +714,10 @@ fun VideoContent(
                         .padding(start = 14.dp, end = 8.dp, bottom = if (fullscreen) 6.dp else 14.dp),
                 ) {
                     var scrubPreview by remember { mutableStateOf<Long?>(null) }
+                    if (fullscreen && scrubPreview != null) {
+                        SeekbarThumbPreview(state, scrubPreview!!)
+                        Spacer(Modifier.height(6.dp))
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (state.isLive) Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
 
@@ -928,7 +947,10 @@ fun AudioOnlyStage(
                     translationX = -side * (1f - gather()) * (gap + (play + skip) / 2).toPx()
                 }
                 val tile = c.surfaceContainerHighest
-                Box(Modifier.slide(-1)) { OverlaySeek(-1, interactive, skip, tile) { state.seekBy(-SeekStep.ms) } }
+                val prevEnabled = interactive && state.canPlayPrevious
+                Box(Modifier.slide(-1).graphicsLayer { alpha = if (prevEnabled) 1f else 0.4f }) {
+                    OverlayTransport(forward = false, enabled = prevEnabled, size = skip, tile = tile) { state.playPrevious() }
+                }
                 Box(Modifier.graphicsLayer { val k = lerpF(0.6f, 1f, gather()); scaleX = k; scaleY = k }) {
                     OverlayPlay(
                         playing = state.isPlaying,
@@ -937,7 +959,10 @@ fun AudioOnlyStage(
                         enabled = interactive,
                     ) { state.togglePlay() }
                 }
-                Box(Modifier.slide(1)) { OverlaySeek(1, interactive, skip, tile) { state.seekBy(SeekStep.ms) } }
+                val nextEnabled = interactive && state.canPlayNext && !state.isLive
+                Box(Modifier.slide(1).graphicsLayer { alpha = if (nextEnabled) 1f else 0.4f }) {
+                    OverlayTransport(forward = true, enabled = nextEnabled, size = skip, tile = tile) { state.playNextUp() }
+                }
             }
 
             Column(
@@ -948,6 +973,10 @@ fun AudioOnlyStage(
                     .graphicsLayer { translationY = (1f - gather()) * 16.dp.toPx() },
             ) {
                 var scrubPreview by remember { mutableStateOf<Long?>(null) }
+                if (scrubPreview != null) {
+                    SeekbarThumbPreview(state, scrubPreview!!)
+                    Spacer(Modifier.height(4.dp))
+                }
                 Row(Modifier.height(34.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(formatDuration(scrubPreview ?: state.positionMs), color = c.onSurface, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Text(
@@ -1097,6 +1126,36 @@ private fun OverlayAudioButton(
 }
 
 @Composable
+private fun OverlayTransport(
+    forward: Boolean,
+    enabled: Boolean,
+    size: Dp,
+    tile: Color = MaterialTheme.colorScheme.surfaceVariant,
+    onClick: () -> Unit,
+) {
+    val c = MaterialTheme.colorScheme
+    val view = LocalView.current
+    Box(
+        Modifier
+            .size(size)
+            .clip(CircleShape)
+            .pressable(enabled = enabled) {
+                view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                onClick()
+            }
+            .background(tile),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = if (forward) Icons.Rounded.SkipNext else Icons.Rounded.SkipPrevious,
+            contentDescription = stringResource(if (forward) R.string.video_next else R.string.ui_back),
+            tint = c.onSurface,
+            modifier = Modifier.size(size * 0.52f),
+        )
+    }
+}
+
+@Composable
 private fun OverlaySeek(side: Int, enabled: Boolean, size: Dp, tile: Color = MaterialTheme.colorScheme.surfaceVariant, onSeek: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val view = LocalView.current
@@ -1137,7 +1196,7 @@ private fun OverlayPlay(playing: Boolean, buffering: Boolean, size: Dp, enabled:
         contentAlignment = Alignment.Center,
     ) {
         if (buffering) {
-            CircularProgressIndicator(color = c.onPrimary, strokeWidth = 3.dp, modifier = Modifier.size(size * 0.4f))
+            GoogleExpressiveLoadingIndicator(size = size * 0.48f, contained = false, color = c.onPrimary)
         } else {
             Icon(
                 if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
@@ -1267,6 +1326,67 @@ fun Modifier.videoEdge(state: PlayerState, edge: EdgeScrub, enabled: Boolean, sh
                 if (x1 > x0) drawRect(seg.category.color, Offset(x0, top), Size(x1 - x0, h), alpha = a)
             }
             drawCircle(c.primary, radius = knob.dp.toPx(), center = Offset(played, top + h / 2f), alpha = a)
+        }
+    }
+}
+
+@Composable
+private fun SeekbarThumbPreview(state: PlayerState, ms: Long) {
+    val c = MaterialTheme.colorScheme
+    val sheets = rememberStoryboardSheets(state)
+    val duration = state.seekSpanMs.coerceAtLeast(1L)
+    val fraction = (ms.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+    val board = state.details?.storyboards?.lastOrNull()
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .layout { measurable, constraints ->
+                val p = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                layout(constraints.maxWidth, p.height) {
+                    val margin = 4.dp.toPx()
+                    val x = (constraints.maxWidth * fraction - p.width / 2f)
+                        .coerceIn(margin, (constraints.maxWidth - p.width - margin).coerceAtLeast(margin))
+                    p.place(x.roundToInt(), 0)
+                }
+            },
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (board != null) {
+                val aspect = (board.frameWidth.toFloat() / board.frameHeight.coerceAtLeast(1)).coerceIn(0.8f, 2.4f)
+                val thumbH = 74.dp
+                val thumbW = thumbH * aspect
+                StoryboardThumb(
+                    sheets,
+                    state.details?.storyboards.orEmpty(),
+                    ms,
+                    duration,
+                    Modifier
+                        .size(width = thumbW, height = thumbH)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(c.surfaceContainerHigh),
+                )
+                Spacer(Modifier.height(4.dp))
+            }
+            Row(
+                Modifier
+                    .clip(CircleShape)
+                    .background(c.surfaceContainerHigh)
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(formatDuration(ms), color = c.onSurface, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                state.chapterAt(ms)?.let {
+                    Text(
+                        " · $it",
+                        color = c.onSurfaceVariant,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 160.dp),
+                    )
+                }
+            }
         }
     }
 }
@@ -1501,33 +1621,62 @@ fun QualitySheet(state: PlayerState, onDismiss: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val details = state.details ?: return
     val chosen = QualityPreference.height
+    val count = 1 + details.qualities.size
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = c.surfaceContainerLow,
     ) {
-
-        Column(Modifier.verticalScroll(rememberScrollState())) {
-        Text(
-            stringResource(R.string.video_quality),
-            fontFamily = RoundedHeavy, fontWeight = FontWeight.ExtraBold, fontSize = 21.sp,
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
-        )
-        state.playingFormat?.let {
-            Text(
-                stringResource(R.string.video_quality_playing, it),
-                color = c.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
-            )
-        }
-        val playingNow = (state.decodedHeight?.let { "${it}p" } ?: details.quality)?.let { " · " + stringResource(R.string.video_quality_auto_playing, it) }.orEmpty()
-        QualityRow(stringResource(R.string.video_quality_auto), stringResource(R.string.video_quality_auto_best) + playingNow, chosen == null) {
-            state.setQuality(null); onDismiss()
-        }
-        details.qualities.forEach { h ->
-            QualityRow("${h}p", qualityTag(h), chosen == h) { state.setQuality(h); onDismiss() }
-        }
-        Spacer(Modifier.height(28.dp))
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 20.dp),
+        ) {
+            Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                Text(
+                    text = "PLAYBACK QUALITY",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = c.primary,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = stringResource(R.string.video_quality),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = c.onSurface,
+                )
+                state.playingFormat?.let {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        stringResource(R.string.video_quality_playing, it),
+                        color = c.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            val playingNow = (state.decodedHeight?.let { "${it}p" } ?: details.quality)?.let { " · " + stringResource(R.string.video_quality_auto_playing, it) }.orEmpty()
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                QualityRow(
+                    title = stringResource(R.string.video_quality_auto),
+                    subtitle = stringResource(R.string.video_quality_auto_best) + playingNow,
+                    selected = chosen == null,
+                    position = cardPositionOf(0, count),
+                ) {
+                    state.setQuality(null); onDismiss()
+                }
+                details.qualities.forEachIndexed { idx, h ->
+                    QualityRow(
+                        title = "${h}p",
+                        subtitle = qualityTag(h),
+                        selected = chosen == h,
+                        position = cardPositionOf(idx + 1, count),
+                    ) { state.setQuality(h); onDismiss() }
+                }
+            }
         }
     }
 }
@@ -1542,25 +1691,44 @@ fun AudioSheet(state: PlayerState, onDismiss: () -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = c.surfaceContainerLow,
     ) {
-        Column(Modifier.verticalScroll(rememberScrollState())) {
-            Text(
-                stringResource(R.string.video_audio_track),
-                fontFamily = RoundedHeavy, fontWeight = FontWeight.ExtraBold, fontSize = 21.sp,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
-            )
-            tracks.forEach { track ->
-                QualityRow(
-                    title = track.title(tracks),
-                    subtitle = track.tagText(),
-                    selected = active?.id == track.id,
-                ) {
-                    state.setAudioTrack(track)
-                    onDismiss()
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 20.dp),
+        ) {
+            Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                Text(
+                    text = "AUDIO TRACK",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = c.primary,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    stringResource(R.string.video_audio_track),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = c.onSurface,
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                tracks.forEachIndexed { idx, track ->
+                    QualityRow(
+                        title = track.title(tracks),
+                        subtitle = track.tagText(),
+                        selected = active?.id == track.id,
+                        position = cardPositionOf(idx, tracks.size),
+                    ) {
+                        state.setAudioTrack(track)
+                        onDismiss()
+                    }
                 }
             }
-            Spacer(Modifier.height(28.dp))
         }
     }
 }
@@ -2087,25 +2255,67 @@ internal fun qualityTag(height: Int): String? = when {
 }
 
 @Composable
-internal fun QualityRow(title: String, subtitle: String?, selected: Boolean, onClick: () -> Unit) {
+internal fun QualityRow(
+    title: String,
+    subtitle: String?,
+    selected: Boolean,
+    position: CardPosition = CardPosition.Single,
+    onClick: () -> Unit,
+) {
     val c = MaterialTheme.colorScheme
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .pressable(pressedScale = 0.98f, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 2.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(if (selected) c.primaryContainer else c.primaryContainer.copy(alpha = 0f))
-            .padding(horizontal = 12.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    GroupedCard(
+        position = position,
+        containerColor = if (selected) c.primaryContainer else c.surfaceContainerHigh,
+        borderColor = if (selected) c.primary else null,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+        onClick = onClick,
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = if (selected) c.onPrimaryContainer else c.onSurface)
-            if (subtitle != null) {
-                Text(subtitle, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = if (selected) c.onPrimaryContainer.copy(alpha = 0.75f) else c.onSurfaceVariant)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CircularIconWell(
+                icon = Icons.Rounded.HighQuality,
+                size = 38.dp,
+                iconSize = 19.dp,
+                containerColor = if (selected) c.primary else c.surfaceContainerHighest,
+                contentColor = if (selected) c.onPrimary else c.onSurfaceVariant,
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                    color = if (selected) c.onPrimaryContainer else c.onSurface,
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (selected) c.onPrimaryContainer.copy(alpha = 0.8f) else c.onSurfaceVariant,
+                    )
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            if (selected) {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(c.primary),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = stringResource(R.string.video_selected),
+                        tint = c.onPrimary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
             }
         }
-        if (selected) Icon(Icons.Rounded.Check, stringResource(R.string.video_selected), tint = c.onPrimaryContainer)
     }
 }
 
@@ -2424,10 +2634,11 @@ private fun EmbeddedYouTubePlayer(
             Box(Modifier.fillMaxSize().background(Color.Black)) {
                 Thumbnail(thumbnailUrl, Modifier.fillMaxSize(), radius = 0)
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)))
-                CircularProgressIndicator(
+                GoogleExpressiveLoadingIndicator(
+                    size = 42.dp,
+                    contained = false,
                     color = Color.White,
-                    strokeWidth = 3.dp,
-                    modifier = Modifier.align(Alignment.Center).size(34.dp),
+                    modifier = Modifier.align(Alignment.Center),
                 )
             }
         }
@@ -2641,7 +2852,7 @@ fun MorphPlayButton(
         contentAlignment = Alignment.Center,
     ) {
         if (buffering) {
-            CircularProgressIndicator(color = content, strokeWidth = 3.dp, modifier = Modifier.size(size * 0.42f))
+            GoogleExpressiveLoadingIndicator(size = size * 0.48f, contained = false, color = content)
         } else {
             Icon(
                 if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,

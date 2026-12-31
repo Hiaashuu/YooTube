@@ -15,17 +15,16 @@ object Net {
 
     val client: OkHttpClient by lazy {
         OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
-
-            .connectionPool(okhttp3.ConnectionPool(8, 5, TimeUnit.MINUTES))
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .connectionPool(okhttp3.ConnectionPool(16, 5, TimeUnit.MINUTES))
             .build()
     }
 
     val extractorClient: OkHttpClient by lazy {
         client.newBuilder().callTimeout(EXTRACTOR_CALL_TIMEOUT_S, TimeUnit.SECONDS).build()
     }
-    private const val EXTRACTOR_CALL_TIMEOUT_S = 20L
+    private const val EXTRACTOR_CALL_TIMEOUT_S = 15L
 
     internal val extractorCalls: MutableSet<okhttp3.Call> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 

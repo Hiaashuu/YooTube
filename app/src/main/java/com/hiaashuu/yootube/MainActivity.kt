@@ -36,6 +36,7 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.tappableElement
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
@@ -226,7 +227,7 @@ enum class Tab(
 }
 
 private val MiniWidth = 368.dp
-private val MiniGap = 8.dp
+private val MiniGap = 4.dp
 
 @Composable
 fun MyTubeApp() {
@@ -418,9 +419,11 @@ fun MyTubeApp() {
     }
 
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val tappableBottom = WindowInsets.tappableElement.asPaddingValues().calculateBottomPadding()
+    val imeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
 
-    val stackBottom = navBottom.coerceAtLeast(8.dp) +
-        if (WindowInsets.tappableElement.asPaddingValues().calculateBottomPadding() > 0.dp) 10.dp else 0.dp
+    val stackBottom = maxOf(navBottom, tappableBottom).coerceAtLeast(10.dp) +
+        if (tappableBottom > 0.dp) 8.dp else 0.dp
     var optionsFor by remember { mutableStateOf<VideoItem?>(null) }
 
     var optionsPlaylist by remember { mutableStateOf<PlaylistRef?>(null) }
@@ -428,11 +431,23 @@ fun MyTubeApp() {
     var trailPickerFor by remember { mutableStateOf<VideoItem?>(null) }
 
     val hasMini = player.current != null && tab != Tab.Shorts
+    val barExtra = if (!wide && PlayerControls.inBar && hasMini) PlayerBarRaise else 0.dp
 
-    val contentPadding = if (wide) PaddingValues(bottom = stackBottom + (if (hasMini) MiniHeight + MiniGap else 0.dp) + 16.dp)
-    else PaddingValues(
-        bottom = stackBottom + NavHeight + (if (hasMini) MiniHeight + MiniGap else 0.dp) + 16.dp,
-    )
+    val contentPadding = if (wide) {
+        PaddingValues(
+            bottom = maxOf(
+                stackBottom + (if (hasMini) MiniHeight + MiniGap else 0.dp) + 32.dp,
+                imeBottom + 24.dp,
+            ),
+        )
+    } else {
+        PaddingValues(
+            bottom = maxOf(
+                stackBottom + NavHeight + barExtra + (if (hasMini) MiniHeight + MiniGap else 0.dp) + 32.dp,
+                imeBottom + 24.dp,
+            ),
+        )
+    }
 
     val railStart = WindowInsets.safeDrawing.only(WindowInsetsSides.Start).asPaddingValues().calculateStartPadding(LayoutDirection.Ltr)
     val showRail = wide && tab != Tab.Shorts
@@ -937,12 +952,13 @@ fun MyTubeApp() {
                 modifier = Modifier
 
                     .align(if (wide) Alignment.BottomEnd else Alignment.BottomCenter)
-                    .padding(start = 16.dp, end = 16.dp + if (wide) endInset else 0.dp, bottom = if (wide) stackBottom else stackBottom + NavHeight + MiniGap)
+                    .padding(start = 16.dp, end = 16.dp + if (wide) endInset else 0.dp, bottom = if (wide) stackBottom else stackBottom + 10.dp + NavHeight + MiniGap)
                     .widthIn(max = MiniWidth)
 
                     .graphicsLayer {
-                        val away = maxOf(settingsAway, navHiddenAmount)
-                        translationY = dismiss.value + away * (MiniHeight + MiniGap + NavHeight + stackBottom + 24.dp).toPx()
+                        val away = settingsAway
+                        val compactShift = if (wide) 0f else navHiddenAmount * 14.dp.toPx()
+                        translationY = dismiss.value + compactShift + away * (MiniHeight + MiniGap + NavHeight + stackBottom + 24.dp).toPx()
 
                         alpha = (if (showPlayer) 0f else 1f) * (1f - (dismiss.value / (dismissDistance * 1.6f)).coerceIn(0f, 1f)) * (1f - away)
                     }
@@ -995,7 +1011,7 @@ fun MyTubeApp() {
             if (reduced) snap() else tween(280, easing = Motion.Emphasized), label = "barAside",
         )
 
-        val navAway = { maxOf(settingsAway, navHiddenAmount, if (PlayerControls.inBar) barAside else maxOf(barAside, ramp(morph.progress.value, 0f, 0.5f))) }
+        val navAway = { maxOf(settingsAway, if (PlayerControls.inBar) barAside else maxOf(barAside, ramp(morph.progress.value, 0f, 0.5f))) }
 
         if (playerBar.isOpen && playerOpen) {
             Box(
@@ -1013,24 +1029,6 @@ fun MyTubeApp() {
         }
 
         if (!tabletop && !tv && (!wide || (PlayerControls.inBar && showPlayer && !showFullscreen))) Box(Modifier.fillMaxSize()) {
-
-            if (!wide) {
-                Box(
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .height(NavHeight + stackBottom)
-                        .graphicsLayer {
-                            val resting = 1f - ramp(morph.progress.value, 0f, 0.25f)
-                            val shown = (1f - shortsMorph.value) * (1f - navAway()) * resting
-                            alpha = shown
-                            translationY = navAway() * (NavHeight + stackBottom + 24.dp).toPx()
-                        }
-                        .background(c.surface),
-                ) {
-                    Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(0.5.dp).background(c.outlineVariant))
-                }
-            }
             NavPill(
                 selected = tab,
                 onSelect = ::selectTab,
@@ -1040,14 +1038,13 @@ fun MyTubeApp() {
                 bar = playerBar,
                 onFullscreen = { toggleFullscreen() },
                 shorts = { shortsMorph.value },
+                compact = navHiddenAmount,
                 tabsEnabled = !shortsShown && !wide,
-
                 fade = { (1f - navAway()) * if (wide) ramp(morph.progress.value, 0.55f, 0.95f) else 1f },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(start = 16.dp, end = 16.dp, bottom = stackBottom)
+                    .padding(start = 16.dp, end = 16.dp, bottom = stackBottom + 10.dp)
                     .graphicsLayer {
-
                         translationY = navAway() * (NavHeight + PlayerBarRaise + stackBottom + 24.dp).toPx()
                     },
             )

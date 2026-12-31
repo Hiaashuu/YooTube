@@ -11,6 +11,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -22,10 +23,13 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,6 +60,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -66,6 +71,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
+import androidx.compose.material.icons.rounded.BrightnessAuto
+import androidx.compose.material.icons.rounded.Colorize
 import androidx.compose.material.icons.rounded.WatchLater
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.Add
@@ -502,14 +509,57 @@ private fun FrontPane(
 ) {
     SettingsPageFrame(
         title = stringResource(R.string.settings_title),
+        subtitle = "PREFERENCES",
         summary = null,
         scroll = scroll,
         find = null,
         onBack = onClose,
         onSearch = null,
+        trailingActions = { ThemeTogglePill() },
     ) {
         SearchField(query, onQuery, searchFocus)
         if (query.isBlank()) FrontPage(player, selected, onOpenGroup) else Results(query, onPick)
+    }
+}
+
+@Composable
+private fun ThemeTogglePill() {
+    val c = MaterialTheme.colorScheme
+    val settings = LocalAppThemeSettings.current
+    val modes = listOf(
+        ThemeMode.AUTO to Icons.Rounded.BrightnessAuto,
+        ThemeMode.LIGHT to Icons.Rounded.LightMode,
+        ThemeMode.DARK to Icons.Rounded.DarkMode,
+    )
+    androidx.compose.material3.Surface(
+        shape = CircleShape,
+        color = c.surfaceContainerHigh,
+        border = if (settings.cardBorders) BorderStroke(1.dp, c.outlineVariant.copy(alpha = 0.65f)) else null,
+    ) {
+        Row(
+            modifier = Modifier.padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            modes.forEach { (mode, icon) ->
+                val active = settings.themeMode == mode
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(if (active) c.primary else Color.Transparent)
+                        .clickable { settings.chooseThemeMode(mode) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = mode.label,
+                        tint = if (active) c.onPrimary else c.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -523,9 +573,10 @@ private fun SettingsPageFrame(
     find: Find?,
     onBack: () -> Unit,
     findSeq: Int = 0,
-
+    subtitle: String? = null,
     inPanel: Boolean = false,
     onSearch: (suspend () -> Unit)? = null,
+    trailingActions: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
@@ -534,9 +585,10 @@ private fun SettingsPageFrame(
     val statusTop = if (inPanel) 0.dp else WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val surface = if (inPanel) c.surfaceContainerLow else c.surface
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val headerBarHeight = 68.dp
     if (find != null) {
         find.scroll = scroll
-        find.topPx = with(density) { (statusTop + BarHeight + 12.dp).toPx() }
+        find.topPx = with(density) { (statusTop + headerBarHeight + 12.dp).toPx() }
         LaunchedEffect(find, findSeq) { find.reach() }
     }
     val pageBg = if (inPanel) Modifier.background(surface) else Modifier.themedPageBackground(c, surface, dark)
@@ -549,14 +601,13 @@ private fun SettingsPageFrame(
                 .onGloballyPositioned { find?.content = it }
                 .padding(horizontal = if (inPanel) 20.dp else 16.dp),
         ) {
-            Spacer(Modifier.height(statusTop + BarHeight))
+            Spacer(Modifier.height(statusTop + headerBarHeight))
             if (summary != null) {
                 Text(
                     summary,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = c.onSurfaceVariant,
-                    fontSize = 13.5.sp,
-                    lineHeight = 18.sp,
-                    modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 6.dp),
+                    modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 8.dp),
                 )
             }
             content()
@@ -567,40 +618,55 @@ private fun SettingsPageFrame(
         Column(
             Modifier
                 .fillMaxWidth()
-                .background(if (scrolled) surface.copy(alpha = 0.94f) else Color.Transparent),
+                .background(if (scrolled) surface.copy(alpha = 0.96f) else Color.Transparent),
         ) {
             Row(
                 Modifier
                     .fillMaxWidth()
                     .padding(top = statusTop)
-                    .height(BarHeight)
-                    .padding(start = 4.dp, end = 4.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(48.dp).pressable(onClick = onBack), contentAlignment = Alignment.Center) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.ui_back), tint = c.onSurface)
-                }
-                Text(
-                    title,
-                    modifier = Modifier.weight(1f).padding(start = 4.dp),
-                    color = c.onSurface,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                CircularActionIconButton(
+                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = stringResource(R.string.ui_back),
+                    onClick = onBack,
                 )
-                val searchAction = onSearch
-                if (searchAction != null) {
-                    Box(
-                        Modifier.size(48.dp).pressable { scope.launch { searchAction() } },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(Icons.Rounded.Search, stringResource(R.string.settings_search), tint = c.onSurface)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Black,
+                        color = c.onSurface,
+                        maxLines = 1,
+                        modifier = Modifier.basicMarquee(),
+                    )
+                    if (!subtitle.isNullOrBlank()) {
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = c.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
-            }
-            if (scrolled) {
-                Box(Modifier.fillMaxWidth().height(1.dp).background(c.outlineVariant.copy(alpha = 0.35f)))
+                Spacer(Modifier.width(12.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val searchAction = onSearch
+                    if (searchAction != null) {
+                        CircularActionIconButton(
+                            icon = Icons.Rounded.Search,
+                            contentDescription = stringResource(R.string.settings_search),
+                            onClick = { scope.launch { searchAction() } },
+                        )
+                    }
+                    trailingActions?.invoke()
+                }
             }
         }
     }
@@ -609,6 +675,7 @@ private fun SettingsPageFrame(
 @Composable
 private fun SearchField(query: String, onQuery: (String) -> Unit, focus: FocusRequester) {
     val c = MaterialTheme.colorScheme
+    val settings = LocalAppThemeSettings.current
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     val view = LocalView.current
@@ -620,26 +687,32 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, focus: FocusRe
     }
     Row(
         Modifier
-            .padding(top = 4.dp)
+            .padding(top = 6.dp)
             .fillMaxWidth()
             .heightIn(min = 52.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(c.surfaceContainer)
-            .border(1.dp, c.outlineVariant.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
-            .padding(start = 16.dp, end = 6.dp),
+            .clip(CircleShape)
+            .background(c.surfaceContainerHigh)
+            .then(if (settings.cardBorders) Modifier.border(1.dp, c.outlineVariant.copy(alpha = 0.65f), CircleShape) else Modifier)
+            .padding(start = 16.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Rounded.Search, null, tint = c.primary, modifier = Modifier.size(21.dp))
+        Icon(Icons.Rounded.Search, null, tint = c.primary, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(12.dp))
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (query.isEmpty()) {
-                Text(stringResource(R.string.settings_search), color = c.onSurfaceVariant, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    stringResource(R.string.settings_search),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = c.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             BasicTextField(
                 value = query,
                 onValueChange = onQuery,
                 singleLine = true,
-                textStyle = LocalTextStyle.current.merge(TextStyle(color = c.onSurface, fontSize = 16.sp)),
+                textStyle = LocalTextStyle.current.merge(MaterialTheme.typography.bodyLarge.copy(color = c.onSurface)),
                 cursorBrush = SolidColor(c.primary),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { done() }, onDone = { done() }),
@@ -647,30 +720,101 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, focus: FocusRe
             )
         }
         if (query.isNotEmpty()) {
-            Box(Modifier.size(48.dp).pressable { onQuery("") }, contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Close, stringResource(R.string.ui_clear_search), tint = c.onSurfaceVariant, modifier = Modifier.size(20.dp))
-            }
+            CircularActionIconButton(
+                icon = Icons.Rounded.Close,
+                contentDescription = stringResource(R.string.ui_clear_search),
+                onClick = { onQuery("") },
+                size = 34.dp,
+                iconSize = 18.dp,
+                containerColor = c.surfaceContainerHighest,
+                contentColor = c.onSurfaceVariant,
+            )
         } else {
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(8.dp))
         }
     }
 }
 
 @Composable
 private fun FrontPage(player: PlayerState, selected: SettingsGroup?, onOpenGroup: (SettingsGroup) -> Unit) {
+    val c = MaterialTheme.colorScheme
     AccountCard { onOpenGroup(SettingsGroup.AccountPrivacy) }
     QuickToggles(player)
-    GroupLabel(stringResource(R.string.settings_all_groups))
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SettingsGroup.entries.forEach { group ->
-            GroupRow(
+    Text(
+        text = "PREFERENCE CATEGORIES",
+        style = MaterialTheme.typography.labelMedium,
+        color = c.primary,
+        modifier = Modifier.padding(start = 12.dp, top = 22.dp, bottom = 8.dp),
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        val groups = SettingsGroup.entries
+        groups.forEachIndexed { index, group ->
+            val isSelected = group == selected
+            SettingsGroupRow(
+                position = cardPositionOf(index, groups.size),
                 icon = group.icon,
                 title = stringResource(group.titleRes),
-                line = groupSummary(group),
-                isSelected = group == selected,
+                subtitle = groupSummary(group),
+                containerColor = if (isSelected) c.primaryContainer else c.surfaceContainerHigh,
+                borderColor = if (isSelected) c.primary else null,
                 onClick = { onOpenGroup(group) },
             )
         }
+    }
+    Spacer(Modifier.height(16.dp))
+    // Hero About Card (Part 8.1)
+    GroupedCard(
+        position = CardPosition.Single,
+        containerColor = c.primaryContainer.copy(alpha = 0.42f),
+        onClick = { onOpenGroup(SettingsGroup.DiagnosticsAbout) },
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            GoogleExpressiveLoadingIndicator(size = 48.dp, contained = true)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "YooTube",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Black,
+                        color = c.onSurface,
+                    )
+                    RoundedBadgeTag(text = "v${BuildConfig.VERSION_NAME.substringBefore("-")}")
+                }
+                Text(
+                    text = "MATERIAL 3 EXPRESSIVE",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = c.primary,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(c.surfaceContainerHighest),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    tint = c.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = "Private, expressive YouTube client with dynamic Material You theming, local playlists, and background playback.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = c.onSurfaceVariant,
+        )
     }
 }
 
@@ -922,46 +1066,69 @@ private fun ContactCard(player: PlayerState) {
 private fun AccountCard(onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val profile = Account.profile
-    Row(
-        Modifier
-            .padding(top = 14.dp)
-            .fillMaxWidth()
-            .pressable(pressedScale = 0.98f, onClick = onClick)
-            .clip(RoundedCornerShape(OuterCorner))
-            .background(c.primaryContainer)
-            .padding(20.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    GroupedCard(
+        position = CardPosition.Single,
+        modifier = Modifier.padding(top = 14.dp),
+        containerColor = c.primaryContainer.copy(alpha = 0.55f),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
+        onClick = onClick,
     ) {
-        if (profile != null) {
-            ChannelAvatar(profile.avatar, profile.name, size = 56)
-        } else {
-            Box(Modifier.size(56.dp).clip(CircleShape).background(c.surfaceContainer), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Person, null, tint = c.primary, modifier = Modifier.size(30.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (profile != null) {
+                ChannelAvatar(profile.avatar, profile.name, size = 54)
+            } else {
+                CircularIconWell(
+                    icon = Icons.Rounded.Person,
+                    size = 54.dp,
+                    iconSize = 26.dp,
+                    containerColor = c.primary,
+                    contentColor = c.onPrimary,
+                )
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    profile?.name ?: stringResource(R.string.ui_sign_in),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = c.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    if (profile != null) {
+                        profile.handle ?: stringResource(R.string.settings_full_sync)
+                    } else {
+                        stringResource(R.string.ui_account_pitch_title)
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = c.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(c.surfaceContainerHighest),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Rounded.ChevronRight, null, tint = c.onSurfaceVariant, modifier = Modifier.size(18.dp))
             }
         }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                profile?.name ?: stringResource(R.string.ui_sign_in),
-                color = c.onPrimaryContainer, fontWeight = FontWeight.Bold, fontSize = 16.sp,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(5.dp))
-            Text(
-                if (profile != null) stringResource(R.string.settings_full_sync) else stringResource(R.string.ui_account_pitch_title),
-                color = c.onPrimaryContainer.copy(alpha = 0.75f), fontSize = 12.5.sp,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Icon(Icons.Rounded.ChevronRight, null, tint = c.onPrimaryContainer.copy(alpha = 0.7f))
     }
 }
 
 @Composable
 private fun QuickToggles(player: PlayerState) {
     val context = LocalContext.current
-    Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             QuickToggle(Icons.Rounded.Headphones, stringResource(R.string.bar_audio_only), AudioOnly.enabled, Modifier.weight(1f)) {
                 player.setAudioOnly(!AudioOnly.enabled)
             }
@@ -969,7 +1136,7 @@ private fun QuickToggles(player: PlayerState) {
                 SponsorBlock.updateEnabled(!SponsorBlock.enabled)
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             QuickToggle(Icons.Rounded.SlowMotionVideo, stringResource(R.string.ui_shorts), ShortsSetting.enabled, Modifier.weight(1f)) {
                 ShortsSetting.set(context, !ShortsSetting.enabled)
             }
@@ -983,25 +1150,36 @@ private fun QuickToggles(player: PlayerState) {
 @Composable
 private fun QuickToggle(icon: ImageVector, label: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    val background by animateColorAsState(if (on) c.primary else c.surfaceContainerHigh, tween(260), label = "quickBg")
-    val content by animateColorAsState(if (on) c.onPrimary else c.onSurface, tween(260), label = "quickFg")
+    val settings = LocalAppThemeSettings.current
+    val corner = if (settings.oneUiScale) 28.dp else 24.dp
+    val shape = RoundedCornerShape(corner)
+    val background by animateColorAsState(if (on) c.primaryContainer else c.surfaceContainerHigh, tween(220), label = "quickBg")
+    val content by animateColorAsState(if (on) c.onPrimaryContainer else c.onSurface, tween(220), label = "quickFg")
     Row(
         modifier
-            .pressable(pressedScale = 0.95f, onClick = onClick)
-            .clip(RoundedCornerShape(22.dp))
+            .clip(shape)
+            .pressable(pressedScale = 0.96f, onClick = onClick)
+            .then(if (settings.cardBorders) Modifier.border(1.dp, c.outlineVariant.copy(alpha = 0.65f), shape) else Modifier)
             .drawBehind { drawRect(background) }
-            .then(if (!on) Modifier.border(1.dp, c.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(22.dp)) else Modifier)
-            .heightIn(min = 68.dp)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .heightIn(min = 66.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = content, modifier = Modifier.size(22.dp))
+        CircularIconWell(
+            icon = icon,
+            size = 38.dp,
+            iconSize = 19.dp,
+            containerColor = if (on) c.primary else c.surfaceContainerHighest,
+            contentColor = if (on) c.onPrimary else c.onSurfaceVariant,
+        )
         Spacer(Modifier.width(12.dp))
-        Column {
-            Text(label, color = content, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(Modifier.weight(1f)) {
+            Text(label, color = content, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 stringResource(if (on) R.string.settings_on else R.string.settings_off),
-                color = content.copy(alpha = 0.75f), fontSize = 12.sp, maxLines = 1,
+                color = if (on) c.onPrimaryContainer.copy(alpha = 0.78f) else c.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
             )
         }
     }
@@ -1020,16 +1198,14 @@ private fun GroupLabel(text: String) {
 
 @Composable
 private fun Joined(count: Int, item: @Composable (index: Int, shape: Shape) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(JoinGap)) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         for (i in 0 until count) item(i, joinedShape(i, count))
     }
 }
 
-private fun joinedShape(index: Int, count: Int): Shape {
-    val top = if (index == 0) OuterCorner else InnerCorner
-    val bottom = if (index == count - 1) OuterCorner else InnerCorner
-    return RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
-}
+@Composable
+private fun joinedShape(index: Int, count: Int): Shape =
+    rememberGroupedCardShape(cardPositionOf(index, count))
 
 @Composable
 private fun CategoryTiles(pages: List<SettingsPage>, selected: SettingsPage?, onOpen: (SettingsPage) -> Unit) {
@@ -1050,36 +1226,51 @@ private fun Tile(
     onClick: () -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
-
+    val settings = LocalAppThemeSettings.current
     val lit by animateFloatAsState(if (selected) 1f else 0f, tween(260), label = "tileLit")
-    val background = lerp(c.surfaceContainer, c.primaryContainer, lit)
+    val background = lerp(c.surfaceContainerHigh, c.primaryContainer, lit)
     val content = lerp(LocalContentColor.current, c.onPrimaryContainer, lit)
     val muted = lerp(c.onSurfaceVariant, c.onPrimaryContainer.copy(alpha = 0.8f), lit)
     Row(
         Modifier
             .fillMaxWidth()
-            .pressable(pressedScale = 0.98f, onClick = onClick)
             .clip(shape)
+            .pressable(pressedScale = 0.98f, onClick = onClick)
+            .then(
+                when {
+                    selected -> Modifier.border(1.5.dp, c.primary, shape)
+                    settings.cardBorders -> Modifier.border(1.dp, c.outlineVariant.copy(alpha = 0.65f), shape)
+                    else -> Modifier
+                },
+            )
             .drawBehind { drawRect(background) }
-            .heightIn(min = 78.dp)
-            .padding(horizontal = 17.dp, vertical = 14.dp),
+            .heightIn(min = 74.dp)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconSquare(icon)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             if (crumb != null) {
-                Text(crumb, color = c.primary, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(crumb, color = c.primary, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(2.dp))
             }
-            Text(title, color = content, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(title, color = content, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (line != null) {
-                Spacer(Modifier.height(4.dp))
-                Text(line, color = muted, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(3.dp))
+                Text(line, color = muted, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
-        Spacer(Modifier.width(8.dp))
-        Icon(Icons.Rounded.ChevronRight, null, tint = muted, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(12.dp))
+        Box(
+            modifier = Modifier
+                .size(32.dp)
+                .clip(CircleShape)
+                .background(c.surfaceContainerHighest),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Rounded.ChevronRight, null, tint = muted, modifier = Modifier.size(18.dp))
+        }
     }
 }
 
@@ -1089,10 +1280,11 @@ private fun Tile(icon: ImageVector, title: String, line: String?, shape: Shape, 
 
 @Composable
 private fun IconSquare(icon: ImageVector) {
-    val c = MaterialTheme.colorScheme
-    Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(c.secondaryContainer), contentAlignment = Alignment.Center) {
-        Icon(icon, null, tint = c.primary, modifier = Modifier.size(22.dp))
-    }
+    CircularIconWell(
+        icon = icon,
+        size = 42.dp,
+        iconSize = 20.dp,
+    )
 }
 
 internal fun android.content.Context.openOrSay(intent: Intent, onMessage: (String) -> Unit) {
@@ -1183,8 +1375,11 @@ private fun captionShowLabel(show: CaptionSettings.Show): String = when (show) {
 
 @Composable
 private fun themeName(): String {
-    val seed = ThemeSettings.seed ?: return stringResource(R.string.ui_theme_wallpaper)
-    return BRAND_THEMES.firstOrNull { it.hex.equals(seed, ignoreCase = true) }?.name ?: seed
+    val settings = LocalAppThemeSettings.current
+    if (settings.dynamicColor && settings.wallpaperAvailable) {
+        return "${stringResource(R.string.ui_theme_wallpaper)} (${settings.dynamicPaletteStyle.label})"
+    }
+    return settings.paletteStyle.label
 }
 
 @Composable
@@ -1203,8 +1398,14 @@ private fun phoneLanguageLabel(): String {
 }
 
 @Composable
-private fun updateStatus(): String = AppUpdate.available?.let { stringResource(R.string.settings_update_available, it.version) }
-    ?: stringResource(if (AppUpdate.checking) R.string.settings_checking else R.string.settings_up_to_date)
+private fun updateStatus(): String = when {
+    AppUpdate.available != null -> stringResource(R.string.settings_update_available, AppUpdate.available!!.version)
+    AppUpdate.checking -> stringResource(R.string.settings_checking)
+    AppUpdate.lastError != null -> "Check failed (${AppUpdate.lastError}) · Tap to retry"
+    AppUpdate.latestVersion != null -> "${stringResource(R.string.settings_up_to_date)} (latest: v${AppUpdate.latestVersion})"
+    AppUpdate.checkedOnce -> "${stringResource(R.string.settings_up_to_date)} · Tap to recheck"
+    else -> "Tap to check GitHub releases"
+}
 
 private class Entry(
     val page: SettingsPage?,
@@ -1392,8 +1593,9 @@ private class Find(var key: String?, private val reduced: Boolean = false) {
 private val LocalFind = staticCompositionLocalOf<Find?> { null }
 
 @Composable
-private fun SettingBox(key: String?, shape: Shape, modifier: Modifier = Modifier, padding: Dp = 18.dp, content: @Composable ColumnScope.() -> Unit) {
+private fun SettingBox(key: String?, shape: Shape, modifier: Modifier = Modifier, padding: Dp = 16.dp, content: @Composable ColumnScope.() -> Unit) {
     val c = MaterialTheme.colorScheme
+    val settings = LocalAppThemeSettings.current
     val find = LocalFind.current
     val glow = remember { Animatable(0f) }
     if (key != null && find != null) {
@@ -1409,8 +1611,9 @@ private fun SettingBox(key: String?, shape: Shape, modifier: Modifier = Modifier
             .fillMaxWidth()
             .onGloballyPositioned { if (key != null) find?.rows?.put(key, it) }
             .clip(shape)
-            .drawBehind { drawRect(lerp(c.surfaceContainer, c.primaryContainer, glow.value)) }
-            .padding(horizontal = padding, vertical = 15.dp),
+            .then(if (settings.cardBorders) Modifier.border(1.dp, c.outlineVariant.copy(alpha = 0.65f), shape) else Modifier)
+            .drawBehind { drawRect(lerp(c.surfaceContainerHigh, c.primaryContainer, glow.value)) }
+            .padding(horizontal = padding, vertical = 14.dp),
         content = content,
     )
 }
@@ -1430,11 +1633,10 @@ private fun SwitchSetting(
     val rtl = rememberRtlLanguage()
     val toggle = @Composable {
         CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
-            Switch(checked = checked, onCheckedChange = onChange, enabled = enabled, colors = SwitchDefaults.colors(checkedTrackColor = c.primary))
+            ExpressiveSwitch(checked = checked, onCheckedChange = onChange, enabled = enabled)
         }
     }
     SettingBox(key, shape, Modifier.pressable(enabled = enabled, pressedScale = 0.98f) { onChange(!checked) }) {
-
         Row(Modifier.graphicsLayer { alpha = if (enabled) 1f else 0.4f }, verticalAlignment = Alignment.CenterVertically) {
             if (rtl) {
                 toggle()
@@ -1445,9 +1647,9 @@ private fun SwitchSetting(
                 Spacer(Modifier.width(14.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Spacer(Modifier.height(3.dp))
-                Text(line, color = c.onSurfaceVariant, fontSize = 13.sp, lineHeight = 18.sp)
+                Text(title, style = MaterialTheme.typography.titleMedium, color = c.onSurface)
+                Spacer(Modifier.height(2.dp))
+                Text(line, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
             }
             if (!rtl) {
                 Spacer(Modifier.width(12.dp))
@@ -1476,10 +1678,10 @@ private fun <T> ChipsSetting(
                 Spacer(Modifier.width(14.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(title, style = MaterialTheme.typography.titleMedium, color = c.onSurface)
                 if (line != null) {
-                    Spacer(Modifier.height(3.dp))
-                    Text(line, color = c.onSurfaceVariant, fontSize = 13.sp, lineHeight = 18.sp)
+                    Spacer(Modifier.height(2.dp))
+                    Text(line, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
                 }
             }
         }
@@ -1491,18 +1693,33 @@ private fun <T> ChipsSetting(
 @Composable
 private fun <T> Chips(options: List<Pair<T, String>>, selected: T, enabled: Boolean = true, onPick: (T) -> Unit) {
     val c = MaterialTheme.colorScheme
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        options.forEach { (value, label) ->
-            val on = value == selected
-            Box(
-                Modifier
-                    .pressable(enabled = enabled) { onPick(value) }
-                    .clip(RoundedCornerShape(if (on) 18.dp else 10.dp))
-
-                    .background(if (on) c.primary else c.surfaceContainerHighest)
-                    .padding(horizontal = 16.dp, vertical = 9.dp),
-            ) {
-                Text(label, color = if (on) c.onPrimary else c.onSurfaceVariant, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, softWrap = false)
+    if (options.size in 2..4 && enabled) {
+        ExpressiveSegmentedControl(
+            options = options.map { it.first },
+            selected = selected,
+            onSelect = onPick,
+            label = { v -> options.firstOrNull { it.first == v }?.second.orEmpty() },
+        )
+    } else {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            options.forEach { (value, label) ->
+                val on = value == selected
+                Box(
+                    Modifier
+                        .clip(CircleShape)
+                        .pressable(enabled = enabled) { onPick(value) }
+                        .background(if (on) c.primaryContainer else c.surfaceContainerLowest.copy(alpha = 0.7f))
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                ) {
+                    Text(
+                        label,
+                        color = if (on) c.onPrimaryContainer else c.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
             }
         }
     }
@@ -1516,11 +1733,20 @@ private fun LinkSetting(key: String, shape: Shape, icon: ImageVector, title: Str
             IconSquare(icon)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Spacer(Modifier.height(3.dp))
-                Text(line, color = c.onSurfaceVariant, fontSize = 13.sp, lineHeight = 18.sp)
+                Text(title, style = MaterialTheme.typography.titleMedium, color = c.onSurface)
+                Spacer(Modifier.height(2.dp))
+                Text(line, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
             }
-            Icon(Icons.Rounded.ChevronRight, null, tint = c.onSurfaceVariant, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(12.dp))
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(c.surfaceContainerHighest),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Rounded.ChevronRight, null, tint = c.onSurfaceVariant, modifier = Modifier.size(18.dp))
+            }
         }
     }
 }
@@ -1542,9 +1768,9 @@ private fun PlaybackPage(player: PlayerState) {
 
     val tv = LocalWindowLayout.current.tv
     val controls = when {
-        tv -> listOf(1)
-        pipSupported -> listOf(0, 1, 2, 3)
-        else -> listOf(0, 1, 2)
+        tv -> listOf(1, 4)
+        pipSupported -> listOf(0, 1, 2, 3, 4)
+        else -> listOf(0, 1, 2, 4)
     }
     val picture = if (tv) listOf(0, 1, 3, 4, 5) else listOf(0, 1, 2, 3, 4, 5)
     Spacer(Modifier.height(14.dp))
@@ -1575,13 +1801,20 @@ private fun PlaybackPage(player: PlayerState) {
                 ChaptersStayOpen.on,
                 icon = Icons.AutoMirrored.Rounded.FormatListBulleted,
             ) { ChaptersStayOpen.set(it) }
-            else -> SwitchSetting(
+            3 -> SwitchSetting(
                 "pip", shape,
                 stringResource(R.string.settings_auto_pip_title),
                 stringResource(R.string.settings_auto_pip_line),
                 AutoPip.on,
                 icon = Icons.Rounded.PictureInPictureAlt,
             ) { AutoPip.set(it) }
+            else -> SwitchSetting(
+                "auto_next", shape,
+                "Auto-play next video",
+                "Automatically play the next queued or related video when one finishes",
+                AutoNextVideo.on,
+                icon = Icons.Rounded.FastForward,
+            ) { AutoNextVideo.set(it) }
         }
     }
     Spacer(Modifier.height(14.dp))
@@ -2581,83 +2814,321 @@ private fun FocusPage() {
     Note(stringResource(R.string.settings_focus_note))
 }
 
+private enum class SurfaceContrastOption(
+    val title: String,
+    val subtitle: String,
+    val mode: ThemeMode,
+    val amoled: Boolean,
+    val plus: Boolean,
+) {
+    FOLLOW_SYSTEM("Follow system", "Match your device light or dark appearance", ThemeMode.AUTO, false, false),
+    M3_DARK("Material 3 Dark", "Rich tonal dark surfaces tinted toward your palette", ThemeMode.DARK, false, false),
+    LIGHT("Light mode", "Crisp light surfaces with subtle tonal depth", ThemeMode.LIGHT, false, false),
+    AMOLED_BLACK("AMOLED Black", "Pure #000000 canvas with elevated tonal cards", ThemeMode.DARK, true, false),
+    AMOLED_PLUS("AMOLED+", "All-black #000000 surfaces across every container", ThemeMode.DARK, true, true),
+}
+
 @Composable
 private fun AppearancePage() {
     val c = MaterialTheme.colorScheme
-    val context = LocalContext.current
-    val dark = isDarkTheme()
-    Spacer(Modifier.height(14.dp))
-    Joined(5) { i, shape ->
-        if (i == 0) {
-            ChipsSetting(
-                "mode", shape, stringResource(R.string.settings_mode), null,
-                listOf("system", "light", "dark").map { it to modeLabel(it) },
-                ThemeSettings.mode,
-                icon = Icons.Rounded.DarkMode,
-            ) { ThemeSettings.chooseMode(it) }
-        } else if (i == 1) {
+    val settings = LocalAppThemeSettings.current
+    var iconSurfaceExpanded by rememberSaveable { mutableStateOf(false) }
+    var textGeometryExpanded by rememberSaveable { mutableStateOf(false) }
+    var showSurfaceSheet by remember { mutableStateOf(false) }
+    var showCustomPicker by remember { mutableStateOf(false) }
 
-            val light = ThemeSettings.mode == "light"
-            SwitchSetting(
-                "amoled", shape, stringResource(R.string.settings_amoled_title),
-                stringResource(if (light) R.string.settings_amoled_light_line else R.string.settings_amoled_line),
-                ThemeSettings.amoled, icon = Icons.Rounded.Contrast, enabled = !light,
-            ) { ThemeSettings.chooseAmoled(it) }
-        } else if (i == 3) {
+    val currentSurfaceOption = when {
+        settings.themeMode == ThemeMode.AUTO -> SurfaceContrastOption.FOLLOW_SYSTEM
+        settings.themeMode == ThemeMode.LIGHT -> SurfaceContrastOption.LIGHT
+        settings.amoledBlack && settings.amoledPlus -> SurfaceContrastOption.AMOLED_PLUS
+        settings.amoledBlack -> SurfaceContrastOption.AMOLED_BLACK
+        else -> SurfaceContrastOption.M3_DARK
+    }
 
-            SwitchSetting(
-                "ambient", shape, stringResource(R.string.settings_ambient_title),
-                stringResource(R.string.settings_ambient_line),
-                Ambient.on, icon = Icons.Rounded.LightMode,
-            ) { Ambient.set(it) }
-        } else if (i == 2) {
-            SettingBox("theme", shape) {
+    Spacer(Modifier.height(10.dp))
+
+    // Group 1: Dynamic Color, Dynamic Shades, 18 Palette Styles, One UI Style
+    val showDynamicShades = settings.dynamicColor && settings.wallpaperAvailable
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        SettingsGroupRow(
+            position = if (settings.wallpaperAvailable) CardPosition.Top else CardPosition.Single,
+            icon = Icons.Rounded.AutoAwesome,
+            title = "Use system theme color",
+            subtitle = if (settings.wallpaperAvailable) {
+                "Derive Material You colors from your wallpaper"
+            } else {
+                "Requires Android 12 or newer"
+            },
+            onClick = { if (settings.wallpaperAvailable) settings.chooseDynamicColor(!settings.dynamicColor) },
+            trailingContent = {
+                ExpressiveSwitch(
+                    checked = settings.dynamicColor && settings.wallpaperAvailable,
+                    enabled = settings.wallpaperAvailable,
+                    onCheckedChange = { settings.chooseDynamicColor(it) },
+                )
+            },
+        )
+
+        if (showDynamicShades) {
+            GroupedCard(position = CardPosition.Middle) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconSquare(Icons.Rounded.Palette)
-                    Spacer(Modifier.width(14.dp))
-                    Text(stringResource(R.string.settings_theme), fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                    CircularIconWell(icon = Icons.Rounded.Tune, size = 38.dp, iconSize = 19.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Dynamic palette shade", style = MaterialTheme.typography.titleMedium, color = c.onSurface)
+                        Text(
+                            settings.dynamicPaletteStyle.label,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = c.onSurfaceVariant,
+                        )
+                    }
                 }
-                Spacer(Modifier.height(14.dp))
-                val wallpaper = stringResource(R.string.ui_theme_wallpaper)
-                val choices = buildList {
-                    if (ThemeSettings.wallpaperAvailable) add(null to wallpaper)
-                    BRAND_THEMES.forEach { add(it.hex to it.name) }
-                }
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    choices.forEach { (hex, name) ->
-                        val selected = ThemeSettings.seed?.lowercase() == hex?.lowercase()
-                        val scheme = themedScheme(context, hex, dark)
-                        Column(Modifier.width(72.dp).pressable { ThemeSettings.choose(hex) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                Spacer(Modifier.height(12.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(DynamicPaletteStyle.entries) { shade ->
+                        val selected = settings.dynamicPaletteStyle == shade
+                        Column(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { settings.chooseDynamicPaletteStyle(shade) }
+                                .padding(4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
                             Box(
-                                Modifier
-                                    .size(56.dp)
-                                    .clip(if (selected) CookieShape else CircleShape)
-                                    .background(scheme.surface)
-                                    .padding(5.dp)
-                                    .clip(if (selected) CookieShape else CircleShape)
-                                    .background(
-                                        Brush.linearGradient(
-                                            0f to scheme.primary, 0.5f to scheme.primary,
-                                            0.5f to scheme.primaryContainer, 1f to scheme.primaryContainer,
-                                        ),
-                                    ),
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(shade.swatch)
+                                    .then(if (selected) Modifier.border(2.5.dp, c.onSurface, CircleShape) else Modifier),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                if (selected) Icon(Icons.Rounded.Check, stringResource(R.string.ui_selected), tint = scheme.onPrimary, modifier = Modifier.size(22.dp))
+                                if (selected) {
+                                    Icon(Icons.Rounded.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                                }
                             }
-                            Spacer(Modifier.height(6.dp))
+                            Spacer(Modifier.height(4.dp))
                             Text(
-                                name, fontSize = 11.5.sp, maxLines = 1, softWrap = false,
-                                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                color = if (selected) c.onSurface else c.onSurfaceVariant,
+                                text = shade.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (selected) c.primary else c.onSurfaceVariant,
                             )
                         }
                     }
                 }
             }
+        }
+
+        GroupedCard(position = CardPosition.Middle) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularIconWell(icon = Icons.Rounded.Palette, size = 38.dp, iconSize = 19.dp)
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    text = "Palette style (${PaletteStyle.entries.size})",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = c.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                if (!settings.dynamicColor) {
+                    RoundedBadgeTag(text = settings.paletteStyle.label.uppercase())
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(PaletteStyle.entries) { style ->
+                    val selected = !settings.dynamicColor && settings.paletteStyle == style
+                    PaletteStyleTile(
+                        style = style,
+                        selected = selected,
+                        onClick = { settings.choosePaletteStyle(style) },
+                    )
+                }
+            }
+            AnimatedVisibility(visible = !settings.dynamicColor && settings.paletteStyle == PaletteStyle.CUSTOM) {
+                Column(Modifier.padding(top = 14.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Hue (${settings.customHue.toInt()}°)", style = MaterialTheme.typography.labelLarge, color = c.onSurface)
+                        CircularActionIconButton(
+                            icon = Icons.Rounded.Colorize,
+                            contentDescription = "Open HEX color picker",
+                            onClick = { showCustomPicker = true },
+                            size = 34.dp,
+                            iconSize = 18.dp,
+                        )
+                    }
+                    ExpressiveSteppedSlider(
+                        value = settings.customHue / 360f,
+                        onValueChange = { settings.updateCustomColor(it * 360f, settings.customSaturation) },
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "Saturation (${(settings.customSaturation * 100).toInt()}%)",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = c.onSurface,
+                    )
+                    ExpressiveSteppedSlider(
+                        value = (settings.customSaturation - 0.2f) / 0.8f,
+                        onValueChange = { settings.updateCustomColor(settings.customHue, 0.2f + it * 0.8f) },
+                    )
+                }
+            }
+        }
+
+        SettingsGroupRow(
+            position = CardPosition.Bottom,
+            icon = Icons.Rounded.ZoomOutMap,
+            title = "One UI style",
+            subtitle = "Extra-large 28dp card corners and bold display scale",
+            badge = "ONE UI",
+            onClick = { settings.chooseOneUiScale(!settings.oneUiScale) },
+            trailingContent = {
+                ExpressiveSwitch(
+                    checked = settings.oneUiScale,
+                    onCheckedChange = { settings.chooseOneUiScale(it) },
+                )
+            },
+        )
+    }
+
+    Spacer(Modifier.height(14.dp))
+
+    // Group 2: Icon & surface style
+    ExpandableSectionGroup(
+        title = "Icon & surface style",
+        icon = Icons.Rounded.Contrast,
+        expanded = iconSurfaceExpanded,
+        onToggle = { iconSurfaceExpanded = !iconSurfaceExpanded },
+        collapsedCountBadge = "${settings.iconStyle.label} · ${settings.twoToneColorMode.label}",
+    ) {
+        GroupedCard(position = CardPosition.Middle) {
+            Text("Icon style", style = MaterialTheme.typography.titleMedium, color = c.onSurface)
+            Spacer(Modifier.height(10.dp))
+            ExpressiveSegmentedControl(
+                options = IconVisualStyle.entries,
+                selected = settings.iconStyle,
+                onSelect = { settings.chooseIconStyle(it) },
+                label = { it.label },
+            )
+        }
+        GroupedCard(position = CardPosition.Middle) {
+            Text("Two-tone icon colors", style = MaterialTheme.typography.titleMedium, color = c.onSurface)
+            Spacer(Modifier.height(10.dp))
+            ExpressiveSegmentedControl(
+                options = TwoToneColorMode.entries,
+                selected = settings.twoToneColorMode,
+                onSelect = { settings.chooseTwoToneColorMode(it) },
+                label = { it.label },
+            )
+        }
+        SettingsGroupRow(
+            position = CardPosition.Middle,
+            icon = Icons.Rounded.DarkMode,
+            title = "Dark & Surface Mode",
+            subtitle = currentSurfaceOption.title,
+            onClick = { showSurfaceSheet = true },
+        )
+        SettingsGroupRow(
+            position = CardPosition.Bottom,
+            icon = Icons.Rounded.BrightnessMedium,
+            title = "Card borders",
+            subtitle = "Subtle 1dp outline on grouped cards",
+            onClick = { settings.chooseCardBorders(!settings.cardBorders) },
+            trailingContent = {
+                ExpressiveSwitch(
+                    checked = settings.cardBorders,
+                    onCheckedChange = { settings.chooseCardBorders(it) },
+                )
+            },
+        )
+    }
+
+    Spacer(Modifier.height(14.dp))
+
+    // Group 3: Text & geometry
+    ExpandableSectionGroup(
+        title = "Text & geometry",
+        icon = Icons.Rounded.Tune,
+        expanded = textGeometryExpanded,
+        onToggle = { textGeometryExpanded = !textGeometryExpanded },
+        collapsedCountBadge = "${settings.textScale.label} · ${settings.titleScale.label}",
+    ) {
+        SettingsGroupRow(
+            position = CardPosition.Middle,
+            icon = Icons.Rounded.CheckCircle,
+            title = "Bold typography",
+            subtitle = "Extra-bold display and headline weights",
+            onClick = { settings.chooseBoldHeaders(!settings.boldHeaders) },
+            trailingContent = {
+                ExpressiveSwitch(
+                    checked = settings.boldHeaders,
+                    onCheckedChange = { settings.chooseBoldHeaders(it) },
+                )
+            },
+        )
+        GroupedCard(position = CardPosition.Middle) {
+            Text("Overall app text size", style = MaterialTheme.typography.titleMedium, color = c.onSurface)
+            Spacer(Modifier.height(10.dp))
+            ExpressiveSegmentedControl(
+                options = TextScalePreset.entries,
+                selected = settings.textScale,
+                onSelect = { settings.chooseTextScale(it) },
+                label = { it.label },
+            )
+        }
+        GroupedCard(position = CardPosition.Bottom) {
+            Text("Title size boost", style = MaterialTheme.typography.titleMedium, color = c.onSurface)
+            Spacer(Modifier.height(10.dp))
+            ExpressiveSegmentedControl(
+                options = TitleSizePreset.entries,
+                selected = settings.titleScale,
+                onSelect = { settings.chooseTitleScale(it) },
+                label = { it.label },
+            )
+        }
+    }
+
+    Spacer(Modifier.height(14.dp))
+
+    // Group 4: YooTube Ambient & App Icon
+    Joined(2) { i, shape ->
+        if (i == 0) {
+            SwitchSetting(
+                "ambient", shape, stringResource(R.string.settings_ambient_title),
+                stringResource(R.string.settings_ambient_line),
+                Ambient.on, icon = Icons.Rounded.LightMode,
+            ) { Ambient.set(it) }
         } else {
             AppIconSetting(shape)
         }
+    }
+
+    if (showSurfaceSheet) {
+        ExpressiveListBottomSheet(
+            eyebrow = "SURFACE & CONTRAST",
+            title = "Dark & Surface Mode",
+            items = SurfaceContrastOption.entries,
+            selected = currentSurfaceOption,
+            itemTitle = { it.title },
+            itemSubtitle = { it.subtitle },
+            onSelect = { opt ->
+                settings.chooseSurfaceMode(opt.mode, opt.amoled, opt.plus)
+                showSurfaceSheet = false
+            },
+            onDismiss = { showSurfaceSheet = false },
+        )
+    }
+
+    if (showCustomPicker) {
+        AdvancedColorPickerDialog(
+            initialHue = settings.customHue,
+            initialSaturation = settings.customSaturation,
+            initialTint = settings.customTint,
+            onApply = { h, s, t -> settings.updateCustomColor(h, s, t) },
+            onDismiss = { showCustomPicker = false },
+        )
     }
 }
 
@@ -2832,39 +3303,56 @@ private fun SavedCard() {
 private fun AccountPage(onSignIn: () -> Unit, onSignedOut: () -> Unit, onContinue: () -> Unit = {}) {
     val c = MaterialTheme.colorScheme
     val state = accountUiState(Account.profile, Account.accounts)
-    Spacer(Modifier.height(14.dp))
+    var showClearSearchDialog by remember { mutableStateOf(false) }
+
+    Spacer(Modifier.height(10.dp))
     SavedCard()
     Spacer(Modifier.height(14.dp))
+
     when (state) {
-        AccountUiState.Guest -> Joined(1) { _, shape ->
-            SettingBox("account_guest", shape, padding = 20.dp) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier.size(52.dp).clip(CircleShape).background(c.primaryContainer),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(Icons.Rounded.Person, null, tint = c.onPrimaryContainer, modifier = Modifier.size(28.dp))
-                    }
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            stringResource(R.string.account_guest_title),
-                            fontFamily = RoundedHeavy, fontWeight = FontWeight.ExtraBold, fontSize = 19.sp,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            stringResource(R.string.account_guest_body),
-                            color = c.onSurfaceVariant, fontSize = 13.5.sp, lineHeight = 19.sp,
-                        )
-                    }
+        AccountUiState.Guest -> GroupedCard(
+            position = CardPosition.Single,
+            containerColor = c.primaryContainer.copy(alpha = 0.42f),
+            contentPadding = PaddingValues(20.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularIconWell(
+                    icon = Icons.Rounded.Person,
+                    size = 56.dp,
+                    iconSize = 28.dp,
+                    containerColor = c.primary,
+                    contentColor = c.onPrimary,
+                )
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        stringResource(R.string.account_guest_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = c.onSurface,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        stringResource(R.string.account_guest_body),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = c.onSurfaceVariant,
+                    )
                 }
-                Spacer(Modifier.height(18.dp))
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    PillButton(stringResource(R.string.ui_sign_in_with_google), onSignIn)
+            }
+            Spacer(Modifier.height(18.dp))
+            BalancedButtonRow {
+                androidx.compose.material3.OutlinedButton(
+                    onClick = onContinue,
+                    modifier = Modifier.weight(1f),
+                    shape = CircleShape,
+                ) {
+                    Text(stringResource(R.string.account_guest_continue), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Spacer(Modifier.height(10.dp))
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    PillButton(stringResource(R.string.account_guest_continue), onContinue, tonal = true)
+                androidx.compose.material3.Button(
+                    onClick = onSignIn,
+                    modifier = Modifier.weight(1f),
+                    shape = CircleShape,
+                ) {
+                    Text(stringResource(R.string.ui_sign_in_with_google), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -2889,77 +3377,156 @@ private fun AccountPage(onSignIn: () -> Unit, onSignedOut: () -> Unit, onContinu
                     refreshFailed = result.getOrNull() == null
                 }
             }
-            Joined(2) { i, shape ->
-                if (i == 0) {
-                    SettingBox("account", shape, padding = 20.dp) {
-                        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                            ChannelAvatar(profile.avatar, profile.name, size = 72)
-                            Spacer(Modifier.height(12.dp))
-                            Text(
-                                profile.name, fontFamily = RoundedHeavy, fontWeight = FontWeight.ExtraBold,
-                                fontSize = 20.sp, textAlign = TextAlign.Center,
-                            )
-                            profile.handle?.let { Text(it, color = c.onSurfaceVariant, fontSize = 14.sp) }
-                            Box(
-                                Modifier
-                                    .padding(top = 4.dp)
-                                    .heightIn(min = 44.dp)
-                                    .semantics { role = Role.Button }
-                                    .pressable { refresh() }
-                                    .clip(CircleShape)
-                                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (refreshing) {
-                                        CircularProgressIndicator(
-                                            color = c.primary, strokeWidth = 2.5.dp,
-                                            modifier = Modifier.size(15.dp),
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            stringResource(R.string.account_refresh_checking),
-                                            color = c.onSurfaceVariant, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold,
-                                        )
-                                    } else {
-                                        Icon(Icons.Rounded.Refresh, null, tint = c.primary, modifier = Modifier.size(16.dp))
-                                        Spacer(Modifier.width(5.dp))
-                                        Text(
-                                            stringResource(R.string.account_refresh),
-                                            color = c.primary, fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold,
-                                        )
-                                    }
-                                }
-                            }
-                            if (refreshFailed) {
+
+            GroupedCard(
+                position = CardPosition.Single,
+                containerColor = c.primaryContainer.copy(alpha = 0.42f),
+                contentPadding = PaddingValues(20.dp),
+            ) {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    ChannelAvatar(profile.avatar, profile.name, size = 78)
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        profile.name,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Black,
+                        color = c.onSurface,
+                        textAlign = TextAlign.Center,
+                    )
+                    profile.handle?.let {
+                        Spacer(Modifier.height(4.dp))
+                        RoundedBadgeTag(
+                            text = it,
+                            containerColor = c.surfaceContainerHigh,
+                            contentColor = c.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Box(
+                        Modifier
+                            .clip(CircleShape)
+                            .background(c.surfaceContainerHigh)
+                            .pressable { refresh() }
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (refreshing) {
+                                GoogleExpressiveLoadingIndicator(size = 18.dp, contained = false)
+                                Spacer(Modifier.width(8.dp))
                                 Text(
-                                    stringResource(R.string.account_refresh_failed),
-                                    color = c.onSurfaceVariant, fontSize = 12.5.sp, lineHeight = 17.sp,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.padding(top = 2.dp),
+                                    stringResource(R.string.account_refresh_checking),
+                                    color = c.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
+                            } else {
+                                Icon(Icons.Rounded.Refresh, null, tint = c.primary, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    stringResource(R.string.account_refresh),
+                                    color = c.primary,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
                                 )
                             }
-                            Spacer(Modifier.height(12.dp))
-                            if (state.accounts.size > 1) {
-                                PillButton(stringResource(R.string.ui_account_switch), { AccountSwitcher.open = true }, Icons.Rounded.SwapHoriz)
-                                Spacer(Modifier.height(10.dp))
-                            } else {
-                                PillButton(stringResource(R.string.ui_account_add), { AccountSwitcher.open = true }, Icons.Rounded.Add)
-                                Spacer(Modifier.height(10.dp))
-                            }
-                            PillButton(stringResource(R.string.ui_sign_out), { Account.signOut(); onSignedOut() }, Icons.AutoMirrored.Rounded.Logout)
                         }
                     }
-                } else {
-                    SettingBox("sync", shape) {
-                        Row(verticalAlignment = Alignment.Top) {
-                            Icon(Icons.Rounded.Sync, null, tint = c.primary, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(12.dp))
-                            Text(stringResource(R.string.settings_sync_note), color = c.onSurfaceVariant, fontSize = 13.sp, lineHeight = 18.sp)
+                    if (refreshFailed) {
+                        Text(
+                            stringResource(R.string.account_refresh_failed),
+                            color = c.error,
+                            style = MaterialTheme.typography.bodyMedium,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(top = 6.dp),
+                        )
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    BalancedButtonRow {
+                        androidx.compose.material3.Button(
+                            onClick = { AccountSwitcher.open = true },
+                            modifier = Modifier.weight(1f),
+                            shape = CircleShape,
+                        ) {
+                            Icon(
+                                if (state.accounts.size > 1) Icons.Rounded.SwapHoriz else Icons.Rounded.Add,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                stringResource(if (state.accounts.size > 1) R.string.ui_account_switch else R.string.ui_account_add),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = { Account.signOut(); onSignedOut() },
+                            modifier = Modifier.weight(1f),
+                            shape = CircleShape,
+                            colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = c.error),
+                        ) {
+                            Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.ui_sign_out), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
             }
         }
+    }
+
+    Spacer(Modifier.height(16.dp))
+    Text(
+        text = "PRIVACY & DATA",
+        style = MaterialTheme.typography.labelMedium,
+        color = c.primary,
+        modifier = Modifier.padding(start = 12.dp, bottom = 8.dp),
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        SettingsGroupRow(
+            position = CardPosition.Top,
+            icon = Icons.Rounded.VisibilityOff,
+            title = "Guest / Incognito mode",
+            subtitle = "Browse without using your signed-in account or saving history",
+            onClick = { GuestMode.set(!GuestMode.active) },
+            trailingContent = {
+                ExpressiveSwitch(
+                    checked = GuestMode.active,
+                    onCheckedChange = { GuestMode.set(it) },
+                )
+            },
+        )
+        SettingsGroupRow(
+            position = CardPosition.Middle,
+            icon = Icons.Rounded.Sync,
+            title = "Account sync",
+            subtitle = stringResource(R.string.settings_sync_note),
+            trailingContent = null,
+        )
+        SettingsGroupRow(
+            position = CardPosition.Bottom,
+            icon = Icons.Rounded.AutoDelete,
+            title = "Clear search history",
+            subtitle = "Remove all saved local search queries",
+            iconContainerColor = c.errorContainer,
+            iconContentColor = c.onErrorContainer,
+            onClick = { showClearSearchDialog = true },
+        )
+    }
+
+    if (showClearSearchDialog) {
+        ExpressiveDialog(
+            icon = Icons.Rounded.AutoDelete,
+            title = "Clear search history?",
+            text = "This removes all local search queries stored on this device.",
+            onDismiss = { showClearSearchDialog = false },
+            confirmLabel = "Clear",
+            dismissLabel = "Cancel",
+            destructive = true,
+            onConfirm = {
+                SearchHistory.clear()
+                showClearSearchDialog = false
+            },
+        )
     }
 }
 

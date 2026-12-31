@@ -1,6 +1,7 @@
 package com.hiaashuu.yootube
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.animation.animateColorAsState
@@ -51,8 +52,10 @@ import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.LibraryAdd
+import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.ThumbDown
@@ -400,7 +403,7 @@ fun PlayerScreen(
                     } else if (state.relatedLoading) {
                         item(key = "relatedLoading") {
                             Box(Modifier.fillMaxWidth().padding(top = 40.dp), Alignment.Center) {
-                                CircularProgressIndicator(color = c.primary, strokeWidth = 4.dp, modifier = Modifier.size(32.dp))
+                                GoogleExpressiveLoadingIndicator(size = 42.dp, contained = true)
                             }
                         }
                     } else if (state.relatedError != null) {
@@ -556,7 +559,7 @@ private fun MoreVideosColumn(state: PlayerState, onOpen: (VideoItem) -> Unit, co
         }
         if (related.isEmpty() && state.relatedLoading) item(key = "relatedLoading") {
             Box(Modifier.fillMaxWidth().padding(top = 40.dp), Alignment.Center) {
-                CircularProgressIndicator(color = c.primary, strokeWidth = 4.dp, modifier = Modifier.size(32.dp))
+                GoogleExpressiveLoadingIndicator(size = 42.dp, contained = true)
             }
         }
         if (related.isEmpty() && !state.relatedLoading && state.relatedError != null) item(key = "relatedError") {
@@ -958,20 +961,21 @@ private fun ActionMessage(state: PlayerState, modifier: Modifier) {
 @Composable
 fun MiniPlayer(state: PlayerState, onExpand: () -> Unit, modifier: Modifier = Modifier, showVideo: Boolean = true) {
     val c = MaterialTheme.colorScheme
+    val settings = LocalAppThemeSettings.current
     val item = state.current ?: return
-    val shape = RoundedCornerShape(MiniRadius)
+    val shape = CircleShape
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(MiniHeight)
             .pressable(pressedScale = 0.98f, onClick = onExpand)
-            .shadow(16.dp, shape, ambientColor = Color.Black.copy(alpha = 0.12f), spotColor = Color.Black.copy(alpha = 0.18f))
+            .shadow(10.dp, shape, ambientColor = Color.Black.copy(alpha = 0.14f), spotColor = Color.Black.copy(alpha = 0.22f))
             .clip(shape)
-            .background(c.surfaceContainerHighest)
+            .then(if (settings.cardBorders) Modifier.border(1.dp, c.outlineVariant.copy(alpha = 0.65f), shape) else Modifier)
+            .background(c.surfaceContainerHigh)
     ) {
-        Row(Modifier.fillMaxSize().padding(start = MiniThumbStart, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-
-            Box(Modifier.size(width = MiniThumbWidth, height = MiniThumbHeight).clip(RoundedCornerShape(MiniThumbRadius))) {
+        Row(Modifier.fillMaxSize().padding(start = 10.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(width = MiniThumbWidth, height = MiniThumbHeight).clip(RoundedCornerShape(16.dp))) {
                 if (showVideo) {
                     Box(Modifier.fillMaxSize().background(Color.Black))
                     Thumbnail(item.thumbnail, Modifier.fillMaxSize(), radius = 0)
@@ -996,27 +1000,67 @@ private fun RowScope.MiniDetails(state: PlayerState, interactive: Boolean) {
     Box(Modifier.weight(1f).fillMaxHeight()) {
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(item.title, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(item.channel, modifier = Modifier.channelMarquee(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    item.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = c.onSurface,
+                    maxLines = 1,
+                    modifier = Modifier.basicMarquee(),
+                )
+                Text(
+                    item.channel,
+                    modifier = Modifier.channelMarquee(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = c.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             Spacer(Modifier.width(8.dp))
-            MorphPlayButton(
-                playing = state.isPlaying,
-                buffering = state.isBuffering,
-                size = 46.dp,
-                container = c.primary,
-                content = c.onPrimary,
-                enabled = interactive,
-                onClick = state::togglePlay,
-            )
-            Box(Modifier.size(40.dp).pressable(enabled = interactive, onClick = state::close), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Close, stringResource(R.string.player_close), tint = c.onSurfaceVariant)
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .background(c.primary)
+                    .pressable(enabled = interactive, onClick = state::togglePlay),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    contentDescription = null,
+                    tint = c.onPrimary,
+                    modifier = Modifier.size(22.dp),
+                )
             }
+            Spacer(Modifier.width(6.dp))
+            val nextEnabled = interactive && state.canPlayNext && !state.isLive
+            CircularActionIconButton(
+                icon = Icons.Rounded.SkipNext,
+                contentDescription = stringResource(R.string.video_next),
+                onClick = { if (nextEnabled) state.playNextUp() },
+                size = 36.dp,
+                iconSize = 18.dp,
+                containerColor = c.surfaceContainerHighest,
+                contentColor = if (nextEnabled) c.onSurface else c.onSurfaceVariant.copy(alpha = 0.4f),
+                enabled = nextEnabled,
+            )
+            Spacer(Modifier.width(6.dp))
+            CircularActionIconButton(
+                icon = Icons.Rounded.Close,
+                contentDescription = stringResource(R.string.player_close),
+                onClick = { if (interactive) state.close() },
+                size = 36.dp,
+                iconSize = 18.dp,
+                containerColor = c.surfaceContainerHighest,
+                contentColor = c.onSurfaceVariant,
+                enabled = interactive,
+            )
         }
         val progress = if (state.seekSpanMs > 0) (state.shownPositionMs.toFloat() / state.seekSpanMs).coerceIn(0f, 1f) else 0f
         Box(
-            Modifier.align(Alignment.BottomStart).padding(end = 96.dp, bottom = 7.dp)
-                .fillMaxWidth().height(4.dp).clip(CircleShape).background(c.primary.copy(alpha = 0.18f)),
+            Modifier.align(Alignment.BottomStart).padding(end = 136.dp, bottom = 6.dp)
+                .fillMaxWidth().height(3.5.dp).clip(CircleShape).background(c.primary.copy(alpha = 0.20f)),
         ) {
             Box(Modifier.fillMaxHeight().fillMaxWidth(progress).clip(CircleShape).background(c.primary))
         }

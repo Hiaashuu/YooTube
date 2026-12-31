@@ -412,7 +412,7 @@ fun CommentsCard(state: CommentsState, onOpen: () -> Unit) {
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            state.loading -> CircularProgressIndicator(color = c.primary, strokeWidth = 3.dp, modifier = Modifier.size(22.dp))
+            state.loading -> GoogleExpressiveLoadingIndicator(size = 24.dp, contained = false, color = c.primary)
             state.error != null -> Text(state.error.orEmpty(), color = c.onSurfaceVariant, fontSize = 13.5.sp)
             else -> Text(stringResource(if (Account.signedIn) R.string.comments_none_add_first else R.string.comments_none), color = c.onSurfaceVariant, fontSize = 13.5.sp)
         }
@@ -453,7 +453,7 @@ fun CommentsPanel(state: CommentsState, partialTop: Dp, onClose: () -> Unit, onS
             items(state.comments, key = { it.id }) { comment -> CommentRow(comment, state) }
             if (state.loading || state.hasMore) item {
                 Box(Modifier.fillMaxWidth().padding(20.dp), Alignment.Center) {
-                    CircularProgressIndicator(color = c.primary, strokeWidth = 3.dp, modifier = Modifier.size(26.dp))
+                    GoogleExpressiveLoadingIndicator(size = 34.dp, contained = true)
                 }
             }
             if (!state.loading && state.comments.isEmpty()) item {
@@ -617,7 +617,7 @@ fun LazyListScope.inlineComments(state: CommentsState) {
 
             LaunchedEffect(state.comments.size) { state.loadMore() }
             Box(Modifier.fillMaxWidth().padding(20.dp), Alignment.Center) {
-                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary, strokeWidth = 3.dp, modifier = Modifier.size(26.dp))
+                GoogleExpressiveLoadingIndicator(size = 34.dp, contained = true)
             }
         }
         state.comments.isEmpty() -> item(key = "commentsNone") {
@@ -655,7 +655,7 @@ fun CommentsColumn(state: CommentsState, onClose: () -> Unit, modifier: Modifier
                 state.loading || state.hasMore -> item(key = "fcMore") {
                     LaunchedEffect(state.comments.size) { state.loadMore() }
                     Box(Modifier.fillMaxWidth().padding(16.dp), Alignment.Center) {
-                        CircularProgressIndicator(color = c.primary, strokeWidth = 3.dp, modifier = Modifier.size(22.dp))
+                        GoogleExpressiveLoadingIndicator(size = 28.dp, contained = true)
                     }
                 }
                 state.comments.isEmpty() -> item(key = "fcNone") {
@@ -733,7 +733,7 @@ private fun Composer(state: CommentsState) {
                     .background(if (canSend) c.primary else c.surfaceContainerHighest),
                 contentAlignment = Alignment.Center,
             ) {
-                if (state.posting) CircularProgressIndicator(color = c.onPrimary, strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                if (state.posting) GoogleExpressiveLoadingIndicator(size = 20.dp, contained = false, color = c.onPrimary)
                 else Icon(Icons.AutoMirrored.Rounded.Send, stringResource(R.string.comments_post), tint = if (canSend) c.onPrimary else c.onSurfaceVariant, modifier = Modifier.size(20.dp))
             }
         }
@@ -754,7 +754,7 @@ private fun CommentTranslate(comment: Comment, state: CommentsState) {
             .padding(top = 3.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (busy) CircularProgressIndicator(color = c.primary, strokeWidth = 2.dp, modifier = Modifier.size(12.dp))
+        if (busy) GoogleExpressiveLoadingIndicator(size = 14.dp, contained = false, color = c.primary)
         else Icon(Icons.Rounded.Translate, null, tint = c.onSurfaceVariant, modifier = Modifier.size(13.dp))
         Spacer(Modifier.width(5.dp))
         Text(
@@ -859,7 +859,7 @@ private fun CommentRow(comment: Comment, state: CommentsState, isReply: Boolean 
                     )
                     if (busy) {
                         Spacer(Modifier.width(8.dp))
-                        CircularProgressIndicator(color = c.primary, strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
+                        GoogleExpressiveLoadingIndicator(size = 16.dp, contained = false, color = c.primary)
                     }
                 }
             }

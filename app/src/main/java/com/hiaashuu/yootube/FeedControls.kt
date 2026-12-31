@@ -595,10 +595,11 @@ fun UnwatchedChip() {
 
 @Composable
 fun NotificationsAction(onClick: () -> Unit) {
-    val c = MaterialTheme.colorScheme
-    Box(Modifier.size(40.dp).pressable(onClick = onClick), contentAlignment = Alignment.Center) {
-        Icon(Icons.Rounded.NotificationsNone, stringResource(R.string.ui_notifications_title), tint = c.onSurface, modifier = Modifier.size(24.dp))
-    }
+    CircularActionIconButton(
+        icon = Icons.Rounded.NotificationsNone,
+        contentDescription = stringResource(R.string.ui_notifications_title),
+        onClick = onClick,
+    )
 }
 
 @Composable

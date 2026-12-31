@@ -400,6 +400,7 @@ object StreamCache {
                 if (it.streamType == StreamType.POST_LIVE_STREAM) PostLiveManifests.prepare(it, picked)
                 entries[id] = Entry(it, System.currentTimeMillis())
                 Net.noteMediaHost((picked.video ?: picked.muxed)?.content)
+                Net.prewarmMediaConnection()
                 AppLog.i(
                     "MyTube",
                     "links for $id in ${SystemClock.elapsedRealtime() - startedAt} ms${if (it.streamType == StreamType.POST_LIVE_STREAM) " (live stream that just ended)" else if (StreamSelection.isLive(it)) " (live now, ${if (it.hlsUrl.isNotBlank()) "HLS" else "DASH"})" else ""}: " +
@@ -422,7 +423,7 @@ object StreamCache {
         }
     }
 
-    private val prefetcher = Executors.newSingleThreadExecutor()
+    private val prefetcher = Executors.newFixedThreadPool(3)
 
     fun prefetch(id: String) {
         if (get(id) != null || inflight.containsKey(id)) return

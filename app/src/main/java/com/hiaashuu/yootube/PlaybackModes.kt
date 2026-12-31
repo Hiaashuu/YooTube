@@ -160,6 +160,26 @@ object BackgroundPlay {
     }
 }
 
+object AutoNextVideo {
+    private const val KEY = "auto_next_video"
+    private var prefs: SharedPreferences? = null
+
+    var on by mutableStateOf(true)
+        private set
+
+    fun init(context: Context) {
+        prefs = context.getSharedPreferences("playback", Context.MODE_PRIVATE)
+        on = prefs?.getBoolean(KEY, true) != false
+        UpNextHold.setHold(!on)
+    }
+
+    fun set(value: Boolean) {
+        on = value
+        prefs?.edit()?.putBoolean(KEY, value)?.apply()
+        UpNextHold.setHold(!value)
+    }
+}
+
 object ChaptersStayOpen {
     private const val KEY = "chapters_stay_open"
     private var prefs: SharedPreferences? = null

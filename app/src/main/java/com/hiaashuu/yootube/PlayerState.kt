@@ -226,8 +226,7 @@ class PlayerState(private val scope: CoroutineScope) {
         get() = upNextCountdown(
             positionMs = positionMs,
             durationMs = durationMs,
-
-            hasNext = queue.isNotEmpty() && !isLive,
+            hasNext = AutoNextVideo.on && queue.isNotEmpty() && !isLive,
             isPlaying = isPlaying,
             cancelled = upNextCancelledFor != null && upNextCancelledFor == current?.id,
         )
@@ -520,8 +519,35 @@ class PlayerState(private val scope: CoroutineScope) {
         continueIfEnded(player)
     }
 
+    private fun nextRelatedVideo(): VideoItem? =
+        (related.ifEmpty { details?.related.orEmpty() })
+            .firstOrNull { !FeedFilters.blocksChannel(it) && !Dismissed.hides(it) && it.id != current?.id }
+
+    val canPlayNext: Boolean
+        get() = queue.isNotEmpty() || nextRelatedVideo() != null
+
+    val canPlayPrevious: Boolean
+        get() = (controller?.currentMediaItemIndex ?: 0) > 0 || positionMs > 3_000L
+
     fun playNextUp() {
-        if (queue.isNotEmpty()) playFromQueue(0)
+        if (queue.isNotEmpty()) {
+            playFromQueue(0)
+        } else {
+            nextRelatedVideo()?.let { open(it, expand = false) }
+        }
+    }
+
+    fun playPrevious() {
+        val player = controller ?: return
+        if (player.currentMediaItemIndex > 0) {
+            upNextCancelledFor = null
+            UpNextHold.setHold(!AutoNextVideo.on)
+            player.seekToPreviousMediaItem()
+            if (player.playbackState == Player.STATE_IDLE) player.prepare()
+            player.play()
+        } else {
+            seekTo(0L)
+        }
     }
 
     fun chapterAt(ms: Long): String? =
@@ -530,7 +556,7 @@ class PlayerState(private val scope: CoroutineScope) {
     fun playFromQueue(index: Int) {
         val player = controller ?: return
         upNextCancelledFor = null
-        UpNextHold.setHold(false)
+        UpNextHold.setHold(!AutoNextVideo.on)
         player.seekTo(player.currentMediaItemIndex + 1 + index, 0L)
         if (player.playbackState == Player.STATE_IDLE) player.prepare()
         player.play()
@@ -1246,7 +1272,11 @@ class PlayerState(private val scope: CoroutineScope) {
         return onId != id
     }
 
+    private var autoAdvancedFor: String? = null
+
     internal fun syncFromPlayer() {
+        SessionNextBridge.hasNext = { canPlayNext && !isLive }
+        SessionNextBridge.onNext = { playNextUp() }
         val player = controller ?: return
         if (engineOnOther(player)) {
             isPlaying = false
@@ -1272,6 +1302,22 @@ class PlayerState(private val scope: CoroutineScope) {
         speed = player.playbackParameters.speed
         liveBehindMs = player.liveBehindMs()
         liveEdgeMs = player.liveEdgeMs()
+        val curId = current?.id
+        if (player.playbackState == Player.STATE_ENDED &&
+            AutoNextVideo.on &&
+            !isLive &&
+            queue.isEmpty() &&
+            curId != null &&
+            upNextCancelledFor != curId &&
+            autoAdvancedFor != curId
+        ) {
+            val next = nextRelatedVideo()
+            if (next != null) {
+                autoAdvancedFor = curId
+                open(next, expand = false)
+                return
+            }
+        }
         if (videoStale && !AudioOnly.enabled && player.playbackState == Player.STATE_READY &&
             (player.isPlaying || player.currentPosition > 0L) &&
             (android.os.SystemClock.elapsedRealtime() - staleAtMs >= 300L || aspectFromFrames)

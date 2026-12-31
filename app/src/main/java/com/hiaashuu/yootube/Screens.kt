@@ -187,16 +187,11 @@ fun HomeScreen(
         Box(Modifier.fillMaxWidth().background(c.surface)) {
             ScreenHeader(title = "YooTube", brandMark = true) {
                 UpdateAction()
-                if (signedIn) Box(Modifier.size(40.dp).pressable { showFit = true }, contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Schedule, stringResource(R.string.timefit_action), tint = c.onSurface, modifier = Modifier.size(22.dp))
-                }
                 if (signedIn) NotificationsAction(onNotifications)
-                CircleAction(Icons.Rounded.Search, stringResource(R.string.app_tab_search), onSearch)
                 AccountAction(onAccount)
                 SettingsAction(onSettings)
             }
         }
-        Box(Modifier.fillMaxWidth().height(0.5.dp).background(c.outlineVariant))
         Box(Modifier.weight(1f).fillMaxWidth()) {
         FeedList(home, contentPadding, onOpen, videos = filteredVideos, filtered = filtersActive,
             state = state,
@@ -212,6 +207,7 @@ fun HomeScreen(
                         showInfo = showDiscoveryInfo,
                         onToggleInfo = { showDiscoveryInfo = !showDiscoveryInfo },
                         onSignIn = onSignIn,
+                        onTimeFit = if (signedIn) ({ showFit = true }) else null,
                     )
                 }
 
@@ -226,8 +222,7 @@ fun HomeScreen(
                                 ContinueWatchingCard(video) { onOpen(video) }
                             }
                         }
-                        Spacer(Modifier.height(14.dp))
-                        Box(Modifier.fillMaxWidth().height(0.5.dp).background(c.outlineVariant))
+                        Spacer(Modifier.height(10.dp))
                     }
                 }
 
@@ -294,6 +289,7 @@ private fun YouTubeHomeChipBar(
     showInfo: Boolean,
     onToggleInfo: () -> Unit,
     onSignIn: () -> Unit,
+    onTimeFit: (() -> Unit)? = null,
 ) {
     val c = MaterialTheme.colorScheme
     val mode = lib.effectiveDiscoveryMode
@@ -312,32 +308,30 @@ private fun YouTubeHomeChipBar(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-
             Row(
                 modifier = Modifier
-                    .height(32.dp)
+                    .height(34.dp)
+                    .clip(CircleShape)
                     .pressable(onClick = {
                         if (signedIn) lib.setDiscoveryMode(if (mode == DiscoveryMode.Explore) DiscoveryMode.ForYou else DiscoveryMode.Explore)
                         else onToggleInfo()
                     })
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(if (!signedIn && showInfo) c.onSurface else c.surfaceVariant)
-                    .padding(horizontal = 10.dp),
+                    .background(if (!signedIn && showInfo) c.primaryContainer else c.surfaceContainerHigh)
+                    .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
                     Icons.Rounded.Public,
                     contentDescription = stringResource(R.string.home_mode_explore_country, country),
-                    tint = if (!signedIn && showInfo) c.surface else c.onSurface,
+                    tint = if (!signedIn && showInfo) c.onPrimaryContainer else c.onSurface,
                     modifier = Modifier.size(16.dp),
                 )
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(5.dp))
                 Text(
                     if (signedIn && mode == DiscoveryMode.ForYou) stringResource(R.string.home_mode_for_you)
                     else countryCode,
-                    color = if (!signedIn && showInfo) c.surface else c.onSurface,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    color = if (!signedIn && showInfo) c.onPrimaryContainer else c.onSurface,
+                    style = MaterialTheme.typography.labelLarge,
                     maxLines = 1,
                 )
                 if (hasNotice) {
@@ -345,8 +339,34 @@ private fun YouTubeHomeChipBar(
                     Icon(
                         Icons.Rounded.Info,
                         contentDescription = null,
-                        tint = if (!signedIn && showInfo) c.surface else c.primary,
+                        tint = if (!signedIn && showInfo) c.onPrimaryContainer else c.primary,
                         modifier = Modifier.size(14.dp).pressable(onClick = onToggleInfo),
+                    )
+                }
+            }
+
+            if (onTimeFit != null) {
+                Row(
+                    modifier = Modifier
+                        .height(34.dp)
+                        .clip(CircleShape)
+                        .pressable(onClick = onTimeFit)
+                        .background(c.surfaceContainerHigh)
+                        .padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        Icons.Rounded.Schedule,
+                        contentDescription = stringResource(R.string.timefit_action),
+                        tint = c.primary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        stringResource(R.string.timefit_action),
+                        color = c.onSurface,
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
                     )
                 }
             }
@@ -867,7 +887,7 @@ fun LibraryScreen(
                         }
                     }
                     lib.history.loading -> Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) {
-                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary, strokeWidth = 4.dp, modifier = Modifier.size(28.dp))
+                        GoogleExpressiveLoadingIndicator(size = 48.dp, contained = true)
                     }
                     else -> Text(
                         lib.history.error ?: stringResource(R.string.ui_history_empty),

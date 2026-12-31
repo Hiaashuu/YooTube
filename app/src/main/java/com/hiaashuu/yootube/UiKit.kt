@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -147,71 +148,52 @@ fun ScreenHeader(
     brandMark: Boolean = false,
     actions: @Composable () -> Unit = {},
 ) {
+    val c = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp)
-            .height(48.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (brandMark) {
             BrandMark()
-            Spacer(Modifier.width(7.dp))
-            val wordmarkColor = MaterialTheme.colorScheme.onSurface
-            val wordmarkStyle = TextStyle(
-                fontFamily = FontFamily.SansSerif,
-                fontWeight = FontWeight.Black,
-                fontSize = 21.sp,
-                lineHeight = 21.sp,
-                letterSpacing = (-0.3).sp,
-                color = wordmarkColor,
-            )
-            val strokePx = with(LocalDensity.current) { 0.75.dp.toPx() }
+            Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Box {
-                    Text(
-                        text = title,
-                        style = wordmarkStyle.copy(
-                            drawStyle = Stroke(width = strokePx, join = StrokeJoin.Round),
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = title,
-                        style = wordmarkStyle,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
                 Text(
-                    text = "HIAASHUU",
-                    modifier = Modifier.padding(start = 2.dp, top = 1.dp),
+                    text = title,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Black,
+                    color = c.onSurface,
+                    maxLines = 1,
+                    modifier = Modifier.basicMarquee(),
+                )
+                Text(
+                    text = "H I A A S H U U",
                     fontFamily = FontFamily.SansSerif,
                     fontWeight = FontWeight.Thin,
-                    fontSize = 7.sp,
-                    lineHeight = 8.5.sp,
-                    letterSpacing = 2.8.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
+                    fontSize = 8.5.sp,
+                    letterSpacing = 1.4.sp,
+                    color = c.onSurfaceVariant.copy(alpha = 0.78f),
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         } else {
             Text(
                 text = title,
-                modifier = Modifier.weight(1f),
-                fontFamily = FontFamily.SansSerif,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 22.sp,
-                letterSpacing = (-0.4).sp,
-                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier
+                    .weight(1f)
+                    .basicMarquee(),
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Black,
+                color = c.onSurface,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
         }
+        Spacer(Modifier.width(12.dp))
         Row(
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) { actions() }
     }
@@ -224,41 +206,34 @@ fun SettingsAction(onClick: () -> Unit) {
 
 @Composable
 fun BrandMark() {
-    val c = MaterialTheme.colorScheme
-
     Box(
         modifier = Modifier
-            .width(30.dp)
-            .height(21.dp),
+            .width(34.dp)
+            .height(24.dp),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             painter = androidx.compose.ui.res.painterResource(R.drawable.ic_brand_badge),
             contentDescription = null,
-            tint = c.primary,
+            tint = Color(0xFFFF0033),
             modifier = Modifier.fillMaxSize(),
         )
         Icon(
             imageVector = Icons.Rounded.PlayArrow,
             contentDescription = null,
-            tint = c.onPrimary,
-            modifier = Modifier.size(16.dp),
+            tint = Color.White,
+            modifier = Modifier.size(17.dp),
         )
     }
 }
 
 @Composable
 fun CircleAction(icon: ImageVector, contentDescription: String, onClick: () -> Unit) {
-    val c = MaterialTheme.colorScheme
-    Box(
-        modifier = Modifier
-            .size(40.dp)
-            .pressable(onClick = onClick)
-            .clip(CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, contentDescription, tint = c.onSurface, modifier = Modifier.size(23.dp))
-    }
+    CircularActionIconButton(
+        icon = icon,
+        contentDescription = contentDescription,
+        onClick = onClick,
+    )
 }
 
 @Composable
@@ -472,25 +447,25 @@ fun ChannelAvatar(url: String?, name: String, size: Int = 40) {
     }
 }
 
-val VideoCardInset = PaddingValues(top = 0.dp, bottom = 12.dp)
-val VideoCardCorner = 0.dp
+val VideoCardInset = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+val VideoCardCorner = 24.dp
 
 @Composable
 fun VideoCard(video: VideoItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
+    val settings = LocalAppThemeSettings.current
     val menu = LocalVideoMenu.current
 
     val tv = LocalWindowLayout.current.tv
     var focused by remember { mutableStateOf(false) }
     val lift by animateFloatAsState(if (focused) 1f else 0f, tween(160), label = "cardLift")
-    val isYouTubeTheme = ThemeSettings.seed.equals(SEED_YOUTUBE, ignoreCase = true)
-    val cardCorner = if (isYouTubeTheme) 0.dp else 14.dp
+    val cardCorner = if (settings.oneUiScale) 28.dp else 24.dp
     val shape = RoundedCornerShape(cardCorner)
-    val cardPadding = if (isYouTubeTheme) VideoCardInset else PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-    val cardBg = when {
-        lift > 0f -> androidx.compose.ui.graphics.lerp(c.surfaceContainerLow, c.surfaceContainerHigh, lift)
-        isYouTubeTheme -> Color.Transparent
-        else -> c.surfaceContainerLow
+    val cardPadding = VideoCardInset
+    val cardBg = if (lift > 0f) {
+        androidx.compose.ui.graphics.lerp(c.surfaceContainerHigh, c.surfaceContainerHighest, lift)
+    } else {
+        c.surfaceContainerHigh
     }
 
     val opener = remember { FocusRequester() }
@@ -501,36 +476,36 @@ fun VideoCard(video: VideoItem, onClick: () -> Unit, modifier: Modifier = Modifi
             .prefetchOnPress(video.id)
             .onFocusChanged { focused = it.isFocused }
             .then(if (tv) Modifier.focusRequester(opener) else Modifier)
+            .clip(shape)
             .pressable(pressedScale = 0.99f, focusedScale = 1.04f, focusTone = false, onLongClick = { menu(video) }) {
                 if (tv) TvFocusMemory.opener = opener
                 onClick()
             }
-            .graphicsLayer { shadowElevation = 18.dp.toPx() * lift; this.shape = shape; clip = lift > 0f || !isYouTubeTheme; ambientShadowColor = Color.Black; spotShadowColor = Color.Black }
-            .then(if (!isYouTubeTheme) Modifier.border(0.75.dp, c.outlineVariant.copy(alpha = 0.45f), shape) else Modifier)
+            .graphicsLayer { shadowElevation = 18.dp.toPx() * lift; this.shape = shape; clip = true; ambientShadowColor = Color.Black; spotShadowColor = Color.Black }
+            .then(if (settings.cardBorders) Modifier.border(1.dp, c.outlineVariant.copy(alpha = 0.65f), shape) else Modifier)
             .background(cardBg),
     ) {
         Box {
-            Thumbnail(video.thumbnail, Modifier.fillMaxWidth().aspectRatio(16f / 9f), radius = if (isYouTubeTheme) 0 else 14, blur = video.spoiler)
-            QueuedBadge(video.id, Modifier.align(Alignment.TopStart).padding(8.dp))
-            VideoCornerBadge(video, Modifier.align(Alignment.BottomEnd).padding(8.dp))
+            Thumbnail(video.thumbnail, Modifier.fillMaxWidth().aspectRatio(16f / 9f), radius = if (settings.oneUiScale) 24 else 20, blur = video.spoiler)
+            QueuedBadge(video.id, Modifier.align(Alignment.TopStart).padding(10.dp))
+            VideoCornerBadge(video, Modifier.align(Alignment.BottomEnd).padding(10.dp))
             ResumeBar(video.id, Modifier.align(Alignment.BottomStart))
         }
         Row(
-            modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 6.dp),
+            modifier = Modifier.padding(start = 14.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.Top,
         ) {
             val openChannel = LocalChannelOpener.current
 
             Box(Modifier.pressable(enabled = video.channelUrl != null && !tv) { video.channelUrl?.let(openChannel) }) {
-                ChannelAvatar(video.avatar, video.channel, size = 36)
+                ChannelAvatar(video.avatar, video.channel, size = 38)
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     video.title,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 15.5.sp,
-                    lineHeight = 20.sp,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     color = c.onSurface,
@@ -546,8 +521,8 @@ fun VideoCard(video: VideoItem, onClick: () -> Unit, modifier: Modifier = Modifi
                 Box(
                     Modifier
                         .size(36.dp)
-                        .pressable(onClick = { menu(video) })
-                        .clip(CircleShape),
+                        .clip(CircleShape)
+                        .pressable(onClick = { menu(video) }),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -672,16 +647,26 @@ fun EmptyState(
         modifier = modifier.fillMaxWidth().padding(horizontal = 36.dp, vertical = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(
-            modifier = Modifier.size(72.dp).clip(SunnyShape).background(c.primaryContainer),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, contentDescription = null, tint = c.onPrimaryContainer, modifier = Modifier.size(32.dp))
-        }
+        CircularIconWell(
+            icon = icon,
+            size = 80.dp,
+            iconSize = 36.dp,
+        )
         Spacer(Modifier.height(18.dp))
-        Text(title, fontFamily = RoundedHeavy, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, textAlign = TextAlign.Center)
+        Text(
+            title,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Black,
+            color = c.onSurface,
+            textAlign = TextAlign.Center,
+        )
         Spacer(Modifier.height(8.dp))
-        Text(body, color = c.onSurfaceVariant, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+        Text(
+            body,
+            style = MaterialTheme.typography.bodyMedium,
+            color = c.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
         if (action != null) {
             Spacer(Modifier.height(20.dp))
             action()
@@ -692,23 +677,24 @@ fun EmptyState(
 @Composable
 fun PillButton(text: String, onClick: () -> Unit, icon: ImageVector? = null, tonal: Boolean = false) {
     val c = MaterialTheme.colorScheme
+    val settings = LocalAppThemeSettings.current
     val bg = if (tonal) c.surfaceContainerHighest else c.primary
     val fg = if (tonal) c.onSurface else c.onPrimary
     Row(
         modifier = Modifier
-            .pressable(onClick = onClick)
-            .height(44.dp)
+            .heightIn(min = 44.dp)
             .clip(CircleShape)
+            .pressable(onClick = onClick)
             .background(bg)
-            .then(if (tonal) Modifier.border(1.dp, c.outlineVariant.copy(alpha = 0.6f), CircleShape) else Modifier)
-            .padding(horizontal = 20.dp),
+            .then(if (tonal && settings.cardBorders) Modifier.border(1.dp, c.outlineVariant.copy(alpha = 0.65f), CircleShape) else Modifier)
+            .padding(horizontal = 20.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
             Icon(icon, null, tint = fg, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
         }
-        Text(text, color = fg, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text(text, color = fg, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
     }
 }
 

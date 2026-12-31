@@ -340,7 +340,7 @@ fun ChannelScreen(
                 action = { PillButton(stringResource(R.string.ui_try_again), state::load) },
             ) }
             d == null -> Box(Modifier.fillMaxWidth().padding(top = top + 60.dp), Alignment.Center) {
-                CircularProgressIndicator(color = c.primary, strokeWidth = 4.dp, modifier = Modifier.size(36.dp))
+                GoogleExpressiveLoadingIndicator(size = 46.dp, contained = true)
             }
             else -> LazyColumn(state = list, contentPadding = contentPadding.withTop(top)) {
                 item(key = ProfileKey) { ChannelProfile(state, d, onMessage) }
@@ -528,7 +528,7 @@ private fun LazyListScope.feedTail(more: Boolean, error: String?, retry: () -> U
         }
         more -> item {
             Box((if (alone) Modifier.fillParentMaxHeight() else Modifier).fillMaxWidth().padding(28.dp), Alignment.TopCenter) {
-                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary, strokeWidth = 4.dp, modifier = Modifier.size(32.dp))
+                GoogleExpressiveLoadingIndicator(size = 42.dp, contained = true)
             }
         }
     }

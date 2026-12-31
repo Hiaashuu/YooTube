@@ -54,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
@@ -159,6 +160,7 @@ internal fun NavPill(
     onFullscreen: () -> Unit,
     modifier: Modifier = Modifier,
     shorts: () -> Float = { 0f },
+    compact: Float = 0f,
     tabsEnabled: Boolean = true,
     fade: () -> Float = { 1f },
 ) {
@@ -225,43 +227,43 @@ internal fun NavPill(
     Box(modifier.widthIn(max = NavWidth).height(NavHeight).fillMaxWidth().onPlaced { anchors.outer = it }) {
         Box(
             modifier = Modifier
-
                 .layout { measurable, constraints ->
                     val full = constraints.maxWidth
-                    val compact = CompactBarWidth.toPx().coerceAtMost(maxBarWidth)
+                    val compactMaxW = (full * 0.78f).coerceAtLeast(240.dp.toPx())
+                    val dockW = lerpF(full.toFloat(), compactMaxW, compact)
+                    val dockH = lerpF(constraints.maxHeight.toFloat(), 50.dp.toPx(), compact)
+                    val compactBar = CompactBarWidth.toPx().coerceAtMost(maxBarWidth)
                     val p = progress()
                     val t = FastOutSlowInEasing.transform(ramp(p, NarrowStart, NarrowEnd))
-                    val restW = lerpF(full.toFloat(), compact, t)
+                    val restW = lerpF(dockW, compactBar, t)
                     val g = FastOutSlowInEasing.transform(ramp(p, GrowStart, GrowEnd))
-                    val restH = lerpF(constraints.maxHeight.toFloat(), PlayerBarHeight.toPx(), g)
+                    val restH = lerpF(dockH, PlayerBarHeight.toPx(), g)
                     val size = playerBarSize(bar, player, restW, restH, maxBarWidth, barGate(p))
                     val w = size.width.roundToInt()
                     val h = size.height.roundToInt()
-                    anchors.fullWidth = full
+                    anchors.fullWidth = dockW.roundToInt()
                     val placeable = measurable.measure(Constraints.fixed(w, h))
 
                     val below = playerBarBelow(bar, barGate(p)).roundToInt()
                     layout(full, constraints.maxHeight) { placeable.place((full - w) / 2, constraints.maxHeight - h + below) }
                 }
-
                 .graphicsLayer {
                     val p = progress()
-
                     translationY = -PlayerBarLift.toPx() * backOut(ramp(p, LiftStart, LiftEnd), LiftOvershoot) -
                         playerBarScrubLift(bar, barGate(p))
                     shape = playerBarShape(bar, size, barGate(p), progress = p)
                     clip = true
-
                     alpha = fade()
-
-                    shadowElevation = lerpF(DockRestElevation.toPx(), playerBarElevation(bar, barGate(p)), ramp(p, LiftStart, LiftEnd)) *
+                    val restShadow = 8.dp.toPx() * (1f - shortsBarFade(shorts()))
+                    shadowElevation = lerpF(restShadow, playerBarElevation(bar, barGate(p)), ramp(p, LiftStart, LiftEnd)) *
                         (1f - shortsBarFade(shorts()))
                     ambientShadowColor = Color.Black
                     spotShadowColor = Color.Black
                 }
                 .drawBehind {
                     val p = progress()
-                    val base = lerp(c.surface, c.surfaceVariant, ramp(p, 0.12f, 0.72f))
+                    val restColor = c.surfaceContainerHigh.copy(alpha = 0.96f)
+                    val base = lerp(restColor, c.surfaceVariant, ramp(p, 0.12f, 0.72f))
                     drawRect(base, alpha = 1f - shortsBarFade(shorts()))
                 }
                 .playerBarGestures(bar, player, enabled = controlsActive, view = view, gate = gate, onPick = onPick),
@@ -317,9 +319,10 @@ internal fun NavPill(
                     val slotPx = if (shown.isEmpty()) 0f else
                         (tabsWidth - with(density) { DockGap.toPx() } * (shown.size - 1)) / shown.size
                     val labelRoom = slotPx - with(density) { 4.dp.toPx() }
+                    val labelAlpha = (1f - compact * 1.8f).coerceIn(0f, 1f)
                     shown.forEachIndexed { i, t ->
                         val active = t == selected
-                        val ink = if (active) c.onSurface else c.onSurfaceVariant
+                        val ink = if (active) c.onPrimaryContainer else c.onSurfaceVariant
 
                         val fullPx = if (tabsWidth <= 0) 0f else
                             labelMeasurer.measure(t.label, labelStyle.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, softWrap = false).size.width.toFloat()
@@ -330,7 +333,8 @@ internal fun NavPill(
                                     .weight(1f)
                                     .fillMaxHeight()
                                     .onPlaced { anchors.tabs[t.ordinal] = it }
-
+                                    .clip(CircleShape)
+                                    .then(if (active) Modifier.background(c.primaryContainer) else Modifier)
                                     .graphicsLayer {
                                         val sp = shorts()
                                         val d = shortsTabDrop(sp, i)
@@ -339,11 +343,10 @@ internal fun NavPill(
                                         scaleX = 1f - 0.15f * d
                                         scaleY = scaleX
                                     }
-
                                     .then(
                                         if (controlsActive || !tabsEnabled) Modifier
                                         else Modifier
-                                            .pressable(pressedScale = 0.9f, focusedScale = 1.04f, focusCorner = DockTileCorner) {
+                                            .pressable(pressedScale = 0.9f, focusedScale = 1.04f, focusCorner = 24.dp) {
                                                 view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                                                 onSelect(t)
                                             }
@@ -364,19 +367,24 @@ internal fun NavPill(
                                         if (active) t.selectedIcon else t.icon,
                                         contentDescription = null,
                                         tint = ink,
-                                        modifier = Modifier.size(21.dp),
+                                        modifier = Modifier.size(lerpF(21f, 22f, compact).dp),
                                     )
-                                    Spacer(Modifier.height(1.dp))
-                                    Text(
-                                        label,
-                                        style = labelStyle.copy(fontWeight = if (active) FontWeight.Bold else FontWeight.Medium),
-                                        color = if (active) c.onSurface else c.onSurfaceVariant,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 1.dp),
-                                    )
+                                    if (labelAlpha > 0.02f) {
+                                        Spacer(Modifier.height((1f - compact).coerceAtLeast(0f).dp))
+                                        Text(
+                                            label,
+                                            style = labelStyle.copy(fontWeight = if (active) FontWeight.Bold else FontWeight.Medium),
+                                            color = ink,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis,
+                                            textAlign = TextAlign.Center,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 2.dp)
+                                                .graphicsLayer { alpha = labelAlpha },
+                                        )
+                                    }
                                 }
                             }
                         }

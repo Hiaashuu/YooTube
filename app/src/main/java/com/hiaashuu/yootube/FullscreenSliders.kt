@@ -288,9 +288,9 @@ internal fun fromSlider(slider: Float): Float {
     return (n / 12f).coerceIn(0f, 1f)
 }
 
-private const val SwipeRangeShare = 0.4f
-private val RangeMin = 130.dp
-private val RangeMax = 260.dp
+private const val SwipeRangeShare = 0.72f
+private val RangeMin = 240.dp
+private val RangeMax = 400.dp
 
 internal const val SideShare = 0.25f
 
@@ -531,6 +531,13 @@ fun BoxScope.LevelStack(sliders: FullscreenSliders) {
     ).associateWith { rememberVectorPainter(it) }
     val autoLabel = androidx.compose.ui.res.stringResource(R.string.video_level_auto)
 
+    val targetLevel = if (!sliders.auto || sliders.shown == FullscreenSliders.Kind.Volume) sliders.level.coerceIn(0f, 1f) else 0f
+    val smoothLevel by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = targetLevel,
+        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 600f),
+        label = "sliderFill",
+    )
+
     Canvas(Modifier.fillMaxSize()) {
         motion.frame
         val kind = motion.shownKind ?: return@Canvas
@@ -541,7 +548,7 @@ fun BoxScope.LevelStack(sliders: FullscreenSliders) {
 
         val laneShare = if (size.width / d < 520f) (if (volume) 0.78f else 0.22f) else (if (volume) 0.70f else 0.30f)
         val auto = !volume && sliders.auto
-        val level = if (auto) 0f else sliders.level.coerceIn(0f, 1f)
+        val level = if (auto) 0f else (if (reduced) targetLevel else smoothLevel).coerceIn(0f, 1f)
         val pct = sliders.percent
         val isZero = pct <= 0 && !auto
 
@@ -553,10 +560,10 @@ fun BoxScope.LevelStack(sliders: FullscreenSliders) {
         val settle = if (sliders.shown == null && !reduced) (1f - alpha) * 5f else 0f
         val u = d * (if (size.height / d < 320f) 0.85f else 1f) * (1f - min(0.08f, abs(motion.lift) * 0.007f))
 
-        val barW = 46f * u
-        val barH = 166f * u
+        val barW = 30f * u
+        val barH = 156f * u
         val radius = barW / 2f
-        val pad = 4f * u
+        val pad = 3f * u
         val ox = size.width * laneShare + nudgeOffset(motion.nudge) * u
         val oy = size.height / 2f + (motion.lift + settle) * d - up * 6f * u - down * 6f * u
 
@@ -699,7 +706,7 @@ fun BoxScope.LevelStack(sliders: FullscreenSliders) {
             }
             val turn = if (reduced || auto || volume) 0f else level * 60f
             val bPop = 1f + 0.12f * motion.badgePop.tent()
-            glyph(icons.getValue(icon), Offset(ox, iconCenterY), 21f * u * bPop, iconTint, alpha, turn)
+            glyph(icons.getValue(icon), Offset(ox, iconCenterY), 15.5f * u * bPop, iconTint, alpha, turn)
         }
     }
 

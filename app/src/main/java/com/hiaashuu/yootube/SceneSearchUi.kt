@@ -247,7 +247,7 @@ fun SceneSearchSheet(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (indexing > 0) {
-                        CircularProgressIndicator(color = c.primary, strokeWidth = 2.dp, modifier = Modifier.size(14.dp))
+                        GoogleExpressiveLoadingIndicator(size = 16.dp, contained = false, color = c.primary)
                         Spacer(Modifier.width(8.dp))
                         Text(
                             stringResource(R.string.scene_search_indexing, indexing),
@@ -347,7 +347,7 @@ fun SceneSearchSheet(
                     action = { PillButton(stringResource(R.string.ui_try_again), { retry++ }) },
                 )
                 searching && results.isEmpty() -> Box(Modifier.fillMaxWidth().padding(36.dp), Alignment.Center) {
-                    CircularProgressIndicator(color = c.primary, strokeWidth = 4.dp, modifier = Modifier.size(30.dp))
+                    GoogleExpressiveLoadingIndicator(size = 40.dp, contained = true)
                 }
                 results.isEmpty() -> EmptyState(
                     icon = Icons.Rounded.SearchOff,

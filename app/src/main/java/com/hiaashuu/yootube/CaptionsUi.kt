@@ -410,7 +410,7 @@ fun TranscriptPanel(state: PlayerState, partialTop: Dp, onClose: () -> Unit) {
                 cap.tracks.isEmpty() -> TranscriptNote(stringResource(R.string.captions_no_transcript))
                 cues == null && cap.error != null -> TranscriptNote(cap.error.orEmpty())
                 cues == null -> Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.TopCenter) {
-                    CircularProgressIndicator(color = c.primary, strokeWidth = 3.dp, modifier = Modifier.size(26.dp))
+                    GoogleExpressiveLoadingIndicator(size = 34.dp, contained = true)
                 }
                 cues.isEmpty() -> TranscriptNote(stringResource(R.string.captions_no_lines))
                 else -> TranscriptList(state, cues, query.trim()) { query = "" }

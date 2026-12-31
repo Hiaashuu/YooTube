@@ -238,8 +238,29 @@ internal fun shortsSignInPromptFor(action: ShortsAccountAction, signedIn: Boolea
     }
 }
 
+private val ShortPromoTag = Regex(
+    "(?:^|\\s)#(?:ad|ads|sponsored|paidpartnership|promotion|collab)\\b|\\b(?:paid\\s+promotion|includes\\s+paid\\s+promotion|sponsored\\s+by|in\\s+partnership\\s+with|brand\\s+partnership)\\b",
+    RegexOption.IGNORE_CASE,
+)
+private val ShortAdBrands = Regex(
+    "\\b(?:bigbasket|big\\s*basket|blinkit|zepto|swiggy|zomato|dream11|my11circle|winzo|meesho|nykaa|lenskart|cred|phonepe|paytm|groww|upstox|policybazaar|byju|unacademy|vedantu|flipkart|amazon)\\b",
+    RegexOption.IGNORE_CASE,
+)
+private val ShortAdSignals = Regex(
+    "\\b(?:use\\s+code|coupon|discount|sale|offer|download\\s+now|order\\s+now|shop\\s+now|install\\s+now|link\\s+in\\s+bio|flat\\s+\\d+%|\\boff\\b|sponsored|promo)\\b",
+    RegexOption.IGNORE_CASE,
+)
+
+private fun isShortBrandAd(item: VideoItem, description: String?): Boolean {
+    val combined = listOfNotNull(item.title, item.channel, description).joinToString(" ")
+    if (ShortPromoTag.containsMatchIn(combined)) return true
+    if (ShortAdBrands.containsMatchIn(item.channel)) return true
+    if (ShortAdBrands.containsMatchIn(combined) && ShortAdSignals.containsMatchIn(combined)) return true
+    return false
+}
+
 @Stable
-class ShortsState(context: Context, private val scope: CoroutineScope) {
+class ShortsState(context: Context, internal val scope: CoroutineScope) {
     private val app = context.applicationContext
 
     private val viewed = HashSet<String>()
@@ -562,8 +583,20 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
         progress = 0f
         commentsOpen = false
         channelMenu = false
+        val id = items.getOrNull(page)?.id
+        if (id != null && failed.containsKey(id) && page + 1 < items.size) {
+            pageRequest = page + 1
+            return
+        }
         markShown()
         tick()
+    }
+
+    internal fun skipFilteredPage(videoId: String) {
+        val cur = items.getOrNull(index) ?: return
+        if (cur.id == videoId && index + 1 < items.size) {
+            pageRequest = index + 1
+        }
     }
 
     private fun markShown() {
@@ -879,9 +912,10 @@ class ShortsState(context: Context, private val scope: CoroutineScope) {
         detailJobs[id] = scope.launch {
             runCatching { YouTube.details(id, wait = false) }
                 .onSuccess {
-                    if (SafeFeedFilter.isBlocked(it.item)) {
-                        AppLog.i(TAG, "shorts: filtered $id by SafeFeedFilter")
+                    if (SafeFeedFilter.isBlocked(it.item) || FeedFilters.hides(it.item) || isShortBrandAd(it.item, it.description.text)) {
+                        AppLog.i(TAG, "shorts: filtered $id (SafeFeed / Ad)")
                         failed[id] = "Filtered by Safe feed"
+                        skipFilteredPage(id)
                         return@onSuccess
                     }
                     AppLog.i(TAG, "shorts: links for $id in ${SystemClock.elapsedRealtime() - startedAt} ms")
@@ -1131,6 +1165,9 @@ internal class ShortPlayer(context: Context, private val state: ShortsState) {
     @Volatile
     var capMs = Long.MAX_VALUE
 
+    private var sponsorSegments: List<SponsorBlock.Segment> = emptyList()
+    private var sponsorJob: Job? = null
+
     val lead: Long get() = if (prepared) (exo.bufferedPosition - exo.currentPosition).coerceAtLeast(0) else 0
 
     init {
@@ -1144,6 +1181,16 @@ internal class ShortPlayer(context: Context, private val state: ShortsState) {
                 }
                 state.poke()
             }
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int,
+            ) {
+                if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) {
+                    val v = id ?: return
+                    armSponsorSkips(v, sponsorSegments)
+                }
+            }
             override fun onVideoSizeChanged(videoSize: VideoSize) {
                 val v = id ?: return
                 if (videoSize.width > 0 && videoSize.height > 0) state.aspects[v] = videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height
@@ -1154,7 +1201,36 @@ internal class ShortPlayer(context: Context, private val state: ShortsState) {
         exo.setVideoFrameMetadataListener { _, releaseTimeNs, _, _ -> AvSync.onFrameReleased(releaseTimeNs) }
     }
 
+    private fun armSponsorSkips(videoId: String, segments: List<SponsorBlock.Segment>) {
+        if (!SponsorBlock.enabled || id != videoId || segments.isEmpty()) return
+        val itemIndex = exo.currentMediaItemIndex
+        val mainLooper = android.os.Looper.getMainLooper()
+        segments.forEach { segment ->
+            if (segment.action == SponsorBlock.Action.Auto) {
+                exo.createMessage { _, _ -> skipShortSegment(videoId, segment) }
+                    .setLooper(mainLooper)
+                    .setPosition(itemIndex, segment.startMs)
+                    .send()
+            }
+        }
+    }
+
+    private fun skipShortSegment(videoId: String, segment: SponsorBlock.Segment) {
+        if (!SponsorBlock.enabled || segment.action != SponsorBlock.Action.Auto) return
+        if (id != videoId || !prepared) return
+        if (exo.currentPosition > segment.endMs - 300) return
+        AppLog.i("MyTube", "SponsorBlock (shorts): skipping ${segment.category.key} ${segment.startMs}-${segment.endMs} in $videoId")
+        val dur = exo.duration
+        val target = if (dur != C.TIME_UNSET && segment.endMs >= dur - 250) 0L else segment.endMs
+        exo.seekTo(target)
+        SponsorBlock.recordSaved(segment.lengthMs)
+        SponsorBlock.lastSkip = SponsorBlock.Skip(videoId, segment)
+    }
+
     fun take(page: Int, videoId: String) {
+        sponsorJob?.cancel()
+        sponsorJob = null
+        sponsorSegments = emptyList()
         exo.stop()
         exo.clearMediaItems()
         index = page
@@ -1187,6 +1263,31 @@ internal class ShortPlayer(context: Context, private val state: ShortsState) {
         this.banked = banked
         exo.setMediaSource(source)
         exo.prepare()
+        sponsorJob?.cancel()
+        sponsorSegments = emptyList()
+        if (SponsorBlock.enabled && v.isNotBlank()) {
+            sponsorJob = state.scope.launch(Dispatchers.IO) {
+                val segments = SponsorBlock.fetch(v)
+                withContext(Dispatchers.Main) {
+                    if (id == v && prepared) {
+                        sponsorSegments = segments
+                        SponsorBlock.forUi[v] = segments
+                        val dur = exo.duration
+                        val adMs = segments.filter {
+                            it.action == SponsorBlock.Action.Auto &&
+                                (it.category == SponsorBlock.Category.Sponsor || it.category == SponsorBlock.Category.SelfPromo)
+                        }.sumOf { it.lengthMs }
+                        if (dur != C.TIME_UNSET && dur > 0L && adMs >= (dur * 0.75f).toLong()) {
+                            AppLog.i(TAG, "SponsorBlock (shorts): skipping full ad Short $v")
+                            SponsorBlock.recordSaved(adMs)
+                            state.skipFilteredPage(v)
+                        } else {
+                            armSponsorSkips(v, segments)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     fun retry(): Boolean {
@@ -1197,6 +1298,9 @@ internal class ShortPlayer(context: Context, private val state: ShortsState) {
     }
 
     fun unprepare() {
+        sponsorJob?.cancel()
+        sponsorJob = null
+        sponsorSegments = emptyList()
         exo.stop()
         prepared = false
         banked = false
@@ -1317,7 +1421,7 @@ fun ShortsScreen(
             when {
                 shorts.items.isNotEmpty() -> key(shorts.feedVersion) { ShortsPager(shorts, overlayBottom, progress) }
                 shorts.error != null && !shorts.loading -> ShortsProblem(shorts.error.orEmpty(), onRetry = shorts::refresh)
-                else -> CircularProgressIndicator(color = Ink, strokeWidth = 3.dp, modifier = Modifier.align(Alignment.Center).size(36.dp))
+                else -> GoogleExpressiveLoadingIndicator(size = 44.dp, contained = false, color = Ink, modifier = Modifier.align(Alignment.Center))
             }
         }
         if (shorts.commentsOpen) {
@@ -1432,6 +1536,11 @@ private fun ShortPage(shorts: ShortsState, page: Int, overlayBottom: Dp, barProg
     val failure = shorts.failed[item.id]
     val aspect = shorts.aspects[item.id] ?: details?.aspect ?: (9f / 16f)
     val onScreen = shorts.index == page
+    LaunchedEffect(item.id, failure, onScreen) {
+        if (onScreen && failure != null && page + 1 < shorts.items.size) {
+            shorts.pageRequest = page + 1
+        }
+    }
     DisposableEffect(page) { onDispose { shorts.forgetPage(page) } }
 
     val window = LocalWindowLayout.current
@@ -1582,7 +1691,7 @@ private fun ShortPage(shorts: ShortsState, page: Int, overlayBottom: Dp, barProg
                 Spacer(Modifier.height(6.dp))
                 Text(failure, color = Ink.copy(alpha = 0.8f), fontSize = 13.5.sp, textAlign = TextAlign.Center)
             }
-            onScreen && shorts.buffering -> CircularProgressIndicator(color = Ink, strokeWidth = 3.dp, modifier = Modifier.align(Alignment.Center).size(36.dp))
+            onScreen && shorts.buffering -> GoogleExpressiveLoadingIndicator(size = 44.dp, contained = false, color = Ink, modifier = Modifier.align(Alignment.Center))
         }
         val pausedAlpha by animateFloatAsState(if (onScreen && shorts.userPaused) 1f else 0f, tween(160), label = "shortPaused")
         Icon(

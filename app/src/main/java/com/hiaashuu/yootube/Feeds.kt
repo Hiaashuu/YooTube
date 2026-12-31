@@ -948,7 +948,7 @@ fun FeedList(
             showLoader && feed.loading && videos.isEmpty() -> item { FeedSkeleton(columns) }
             showLoader && (feed.loading || feed.hasMore) -> item {
                 Box(Modifier.fillMaxWidth().padding(28.dp), Alignment.Center) {
-                    CircularProgressIndicator(color = c.primary, strokeWidth = 4.dp, modifier = Modifier.size(32.dp))
+                    GoogleExpressiveLoadingIndicator(size = 42.dp, contained = true)
                 }
             }
         }

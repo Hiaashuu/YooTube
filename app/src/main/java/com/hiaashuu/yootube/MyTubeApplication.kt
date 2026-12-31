@@ -42,6 +42,7 @@ class MyTubeApplication : Application(), ImageLoaderFactory {
         SeekStep.init(this)
         ChaptersStayOpen.init(this)
         BackgroundPlay.init(this)
+        AutoNextVideo.init(this)
         AutoPip.init(this)
         LiveControls.init(this)
         LiveSetting.init(this)

@@ -18,6 +18,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.draw.clip
@@ -156,7 +157,7 @@ fun SignInScreen(onDone: () -> Unit, onCancel: () -> Unit) {
                     verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
                 ) {
                     if (error == null) {
-                        CircularProgressIndicator(color = c.primary, strokeWidth = 4.dp, modifier = Modifier.size(36.dp))
+                        GoogleExpressiveLoadingIndicator(size = 46.dp, contained = true)
                         Spacer(Modifier.height(16.dp))
                         Text(stringResource(R.string.ui_finishing_sign_in), fontWeight = FontWeight.Bold)
                     } else {
@@ -279,6 +280,7 @@ private fun confirmWithBiometrics(activity: Activity, title: String, line: Strin
 
 @Composable
 fun AccountAction(onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
     val profile = Account.profile
     if (profile == null) {
         CircleAction(Icons.Rounded.AccountCircle, stringResource(R.string.ui_sign_in), onClick)
@@ -286,7 +288,8 @@ fun AccountAction(onClick: () -> Unit) {
         Box(
             Modifier
                 .size(40.dp)
-
+                .clip(CircleShape)
+                .background(c.primaryContainer)
                 .pointerInput(Account.accounts.size) {
                     detectTapGestures(
                         onTap = { onClick() },
@@ -296,7 +299,7 @@ fun AccountAction(onClick: () -> Unit) {
                 },
             contentAlignment = Alignment.Center,
         ) {
-            ChannelAvatar(profile.avatar, profile.name, size = 28)
+            ChannelAvatar(profile.avatar, profile.name, size = 32)
         }
     }
 }
